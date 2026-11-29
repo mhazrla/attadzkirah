@@ -1,0 +1,219 @@
+import { assetText, type Env } from "./env";
+import { clean } from "./text";
+import type { Citation, Draft, Slide } from "./types";
+
+interface SurahIndexEntry {
+  number: number;
+  name: string;
+  file: string;
+  ayahs: number;
+}
+
+interface SurahFile {
+  number: number;
+  name: string;
+  ayahs: Array<{ n: number; ar: string; id: string }>;
+}
+
+let indexCache: SurahIndexEntry[] | null = null;
+
+async function surahIndex(env: Env): Promise<SurahIndexEntry[]> {
+  if (indexCache) return indexCache;
+  const raw = await assetText(env, "/a/quran/index.json");
+  indexCache = JSON.parse(raw) as SurahIndexEntry[];
+  return indexCache;
+}
+
+const normalizeName = (value: string | undefined): string =>
+  (value ?? "")
+    .toLowerCase()
+    .replace(/[’'`´]/g, "")
+    .replace(/[^a-z0-9]/g, "");
+
+/** "Al-Baqarah", "al baqara", "Baqarah", "2" all resolve to 2. */
+function resolveSurah(index: SurahIndexEntry[], input: string): SurahIndexEntry | null {
+  const raw = input.trim();
+  if (/^\d{1,3}$/.test(raw)) {
+    return index.find((s) => s.number === Number(raw)) ?? null;
+  }
+  const target = normalizeName(raw);
+  const exact = index.find((s) => normalizeName(s.name) === target);
+  if (exact) return exact;
+  const withoutArticle = target.replace(/^(al|ar|as|at|an|asy|az|ad|ath)/, "");
+  const loose = index.find((s) => {
+    const n = normalizeName(s.name);
+    return n.replace(/^(al|ar|as|at|an|asy|az|ad|ath)/, "") === withoutArticle;
+  });
+  if (loose) return loose;
+  const prefix = index.find((s) => normalizeName(s.name).startsWith(target) && target.length >= 4);
+  return prefix ?? null;
+}
+
+/** Parse "QS. Al-Baqarah: 261", "Al-Baqarah 261" or "2:261". */
+export function parseQuranRef(ref: string): { surah: string; ayah: number } | null {
+  const text = ref.replace(/^QS\.?\s*/i, "").trim();
+  const match = text.match(/^(.+?)\s*[:.\s]\s*(\d{1,3})$/);
+  if (!match) return null;
+  const surah = match[1]?.trim() ?? "";
+  const ayah = Number(match[2]);
+  if (!surah || !Number.isFinite(ayah) || ayah < 1) return null;
+  return { surah, ayah };
+}
+
+function quranCitation(citation: Citation | undefined): { surah: string; ayah: number } | null {
+  if (!citation) return null;
+  if (citation.surah && typeof citation.ayah === "number" && citation.ayah > 0) {
+    return { surah: citation.surah, ayah: citation.ayah };
+  }
+  return parseQuranRef(citation.ref ?? "");
+}
+
+const digits = (value: string | undefined): string => (value ?? "").replace(/[^\d]/g, "");
+
+/** Turn a slide into a plain point slide when its citation cannot be verified. */
+function degrade(slide: Slide, note: string, notes: string[]): Slide {
+  notes.push(note);
+  if (slide.role === "quote") {
+    // A quote stands on its own text; only the unusable source line is dropped.
+    return { ...slide, citation: undefined };
+  }
+  return {
+    role: "poin",
+    headline: slide.headline,
+    body: clean(slide.body || slide.translation || slide.sub || ""),
+    bg_prompt: slide.bg_prompt,
+  };
+}
+
+export interface VerifyResult {
+  draft: Draft;
+  notes: string[];
+}
+
+/**
+ * Replace every Qur'anic quotation with the canonical corpus text and rebuild
+ * each citation line from structured fields. Unverifiable citations are
+ * downgraded to plain slides instead of being printed.
+ */
+export async function verifyDraft(env: Env, draft: Draft): Promise<VerifyResult> {
+  const notes: string[] = [];
+  const index = await surahIndex(env);
+  const files = new Map<number, SurahFile>();
+
+  const slides: Slide[] = [];
+
+  for (const original of draft.slides) {
+    const slide: Slide = {
+      ...original,
+      headline: clean(original.headline),
+      sub: clean(original.sub),
+      body: clean(original.body),
+      arabic: original.arabic?.trim(),
+      translation: clean(original.translation),
+    };
+
+    if (!slide.citation || (slide.role !== "dalil" && slide.role !== "quote")) {
+      slides.push(slide);
+      continue;
+    }
+
+    const citation = slide.citation;
+
+    if (citation.type === "quran") {
+      const parsed = quranCitation(citation);
+      const surah = parsed ? resolveSurah(index, parsed.surah) : null;
+      if (!parsed || !surah) {
+        slides.push(degrade(slide, `Qur'an reference not found: "${citation.ref}"`, notes));
+        continue;
+      }
+      if (!files.has(surah.number)) {
+        files.set(
+          surah.number,
+          JSON.parse(await assetText(env, `/a/quran/${surah.file}`)) as SurahFile,
+        );
+      }
+      const ayah = files.get(surah.number)?.ayahs.find((a) => a.n === parsed.ayah);
+      if (!ayah) {
+        slides.push(degrade(slide, `Ayah not found: ${surah.name} ${parsed.ayah}`, notes));
+        continue;
+      }
+      slides.push({
+        ...slide,
+        arabic: ayah.ar,
+        translation: ayah.id,
+        citation: {
+          type: "quran",
+          surah: surah.name,
+          ayah: parsed.ayah,
+          ref: `QS. ${surah.name}: ${parsed.ayah}`,
+          verified: true,
+        },
+      });
+      continue;
+    }
+
+    if (citation.type === "hadith") {
+      const number = digits(citation.hadith_no);
+      const perawi = clean(citation.perawi);
+      const collection = clean(citation.kitab);
+      if (!number || !perawi || !collection) {
+        slides.push(
+          degrade(
+            slide,
+            `Hadith citation incomplete (needs collection, number, narrator): "${citation.ref}"`,
+            notes,
+          ),
+        );
+        continue;
+      }
+      slides.push({
+        ...slide,
+        citation: {
+          type: "hadith",
+          kitab: collection,
+          hadith_no: number,
+          perawi,
+          ref: `HR. ${collection} no. ${number}, dari ${perawi}`,
+          verified: false,
+        },
+      });
+      notes.push(`Hadith text not checked against a corpus: ${collection} no. ${number}`);
+      continue;
+    }
+
+    const kitab = clean(citation.kitab);
+    const jilid = digits(citation.jilid);
+    const halaman = digits(citation.halaman);
+    if (!kitab || !jilid || !halaman) {
+      slides.push(
+        degrade(
+          slide,
+          `Kitab citation incomplete (needs title, volume, page): "${citation.ref}"`,
+          notes,
+        ),
+      );
+      continue;
+    }
+    slides.push({
+      ...slide,
+      citation: {
+        type: "kitab",
+        kitab,
+        jilid,
+        halaman,
+        ref: `${kitab}, jilid ${jilid}, hlm. ${halaman}`,
+        verified: false,
+      },
+    });
+  }
+
+  return {
+    draft: { ...draft, slides },
+    notes,
+  };
+}
+
+/** Normalise a citation into one display line (used by the export file). */
+export function citationLine(citation: Citation | undefined): string {
+  return citation?.ref?.trim() ?? "";
+}

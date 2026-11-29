@@ -1,0 +1,12 @@
+{
+  "name": "attadzkirah",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "preview": "npx --prefix worker tsx scripts/preview.ts",
+    "shots": "python scripts/shot.py",
+    "test": "npx --prefix worker tsx test/run.ts",
+    "typecheck": "npx --prefix worker tsc --noEmit -p worker",
+    "deploy": "npm --prefix worker run deploy"
+  }
+}

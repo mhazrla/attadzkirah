@@ -1,0 +1,209 @@
+# At-Tadzkirah TV carousel bot
+
+A Telegram bot that turns a topic or a link into a ready-to-post carousel for
+**At-Tadzkirah TV**. Every run returns Instagram 4:5 slides, TikTok 9:16 slides,
+two captions, and a Markdown script with the sources and image prompts.
+
+The bot UI and this README are in English. The generated content is in
+Indonesian, because that is what the account publishes.
+
+```
+/buat Keutamaan sedekah
+```
+
+## What a run produces
+
+| Output | Detail |
+| --- | --- |
+| Instagram set | 1080 x 1350 PNG, 6 to 8 slides, sent as one album |
+| TikTok set | 1080 x 1920 PNG, same slides, same order |
+| Captions | One Instagram caption, one TikTok caption |
+| Script | `.md` file with headline, body, Arabic text, translation, source line and image prompt per slide |
+
+Images are generated, sent to Telegram, and dropped. Nothing is written to
+storage, and the bot keeps no image history.
+
+## How it works
+
+```
+Telegram webhook
+  -> Durable Object (one per chat), answers the webhook immediately
+  -> alarm runs the job
+       Gemini drafts the script as structured JSON
+       citations are verified against a local Qur'an corpus
+       Workers AI generates two background images
+       Browser Rendering screenshots each slide at both sizes
+       Telegram receives two albums, two captions and the .md file
+```
+
+Nothing is persisted between runs except the last job's text, which lives in
+the Durable Object so `/status`, `/export` and the Regenerate button work.
+
+### Models
+
+- Text: `gemini-3.5-flash-lite` with `gemini-3.6-flash` as fallback. Both are
+  on the free Gemini tier. Override with `AI_MODEL` and `AI_FALLBACK_MODEL`.
+- Backgrounds: `@cf/black-forest-labs/flux-1-schnell` on Workers AI, two
+  images per carousel (cover and dalil). Point and CTA slides use a solid
+  brand colour instead, so a failed image never breaks a carousel.
+- Rendering: Cloudflare Browser Rendering through `@cloudflare/puppeteer`.
+  One browser session renders every slide; each carousel costs roughly ten to
+  twenty seconds of browser time.
+
+### Citations
+
+Qur'an references are never trusted from the model. The Arabic text and the
+Indonesian translation are read from a bundled corpus of all 6236 ayahs and
+the model's wording is discarded. A reference that does not resolve becomes a
+plain point slide and is listed in the notes.
+
+```
+QS. Al-Baqarah: 261
+HR. Muslim no. 2588, dari Abu Hurairah
+Ihya' Ulumuddin, jilid 1, hlm. 23
+```
+
+Hadith and kitab lines are rebuilt from the collection, number, narrator,
+volume and page. Those two types are **formatted, not verified** against a
+corpus, and the notes say so.
+
+## Commands
+
+| Command | Purpose |
+| --- | --- |
+| `/buat <topic>` | Build a carousel from a topic |
+| `/isu <link>` | Build a carousel from a page you send |
+| `/gaya` | Choose a visual style |
+| `/status` | Show the last job |
+| `/export` | Resend the script as Markdown |
+| `/cancel` | Clear the current job |
+| `/help` | Usage |
+| `/id` | Print the chat id, for `OWNER_CHAT_ID` |
+
+After a carousel is delivered the bot offers **Regenerate**, **Text only**, and
+the two other styles.
+
+## Visual styles
+
+| Id | Look |
+| --- | --- |
+| `editorial` | Cream paper, deep green text, teal rules, dark CTA |
+| `bold` | Teal point slides, heavy headlines, yellow accents |
+| `dark` | Near-black canvas, cream text, muted gold |
+
+All three share one palette taken from the logo: `#00AE9C` teal, `#00786C`
+deep teal, `#0B2421` ink, `#F7F3E9` cream, `#FFEC3C` yellow, `#07211E`
+midnight, `#E8C766` muted gold. Text is fitted to its box by a small script,
+so a long headline shrinks instead of clipping.
+
+## Setup
+
+Requirements: Node 20 or newer, a Cloudflare account, a Telegram bot token, and
+a Gemini API key from Google AI Studio.
+
+```bash
+cd worker
+npm install
+npx wrangler login
+```
+
+Create the secrets:
+
+```bash
+npx wrangler secret put TELEGRAM_BOT_TOKEN
+npx wrangler secret put GEMINI_API_KEY
+npx wrangler secret put WEBHOOK_SECRET      # any long random string
+npx wrangler secret put OWNER_CHAT_ID       # optional, comma separated
+```
+
+`OWNER_CHAT_ID` restricts who can start jobs. Leave it unset and anyone who
+finds the bot can spend your quota.
+
+Deploy and register the webhook:
+
+```bash
+npx wrangler deploy
+curl https://<worker>.workers.dev/setup/<WEBHOOK_SECRET>
+curl https://<worker>.workers.dev/health
+```
+
+`/setup/<secret>` calls `setWebhook` with the secret token and registers the
+command list. Run it again after changing the domain.
+
+### Local development
+
+```bash
+cd worker
+cp .dev.vars.example .dev.vars   # then fill it in
+npx wrangler dev
+```
+
+The webhook needs a public URL, so use a tunnel and open
+`/setup/<WEBHOOK_SECRET>` on the tunnel host.
+
+## Preview without deploying
+
+`scripts/preview.ts` builds the real slide HTML from the real renderer using a
+fixed sample draft, and `scripts/shot.py` screenshots it with your local Chrome.
+
+```bash
+npm run preview   # writes preview/*.html
+npm run shots     # writes preview/shots/*.png
+```
+
+## Tests
+
+```bash
+npm test
+```
+
+Covers Qur'an reference parsing, surah name resolution, canonical text
+replacement, degradation of unverifiable citations, hadith and kitab
+formatting, text hygiene, and page construction.
+
+## Project layout
+
+```
+worker/
+  src/
+    index.ts      router, commands, callbacks, webhook
+    session.ts    Durable Object and alarm entry point
+    pipeline.ts   one full job: draft, verify, render, deliver
+    gemini.ts     prompt, response schema, model fallback
+    dalil.ts      citation parsing and verification
+    render.ts     Workers AI background and Browser Rendering
+    slides.ts     slide HTML and brand constants
+    styles.ts     base CSS, style sets, fit script
+    telegram.ts   Bot API calls and album upload
+    text.ts       cleaning and escaping
+  public/
+    quran/        114 surah files plus index.json
+    fonts/        Amiri Quran (Arabic), Plus Jakarta Sans (Latin), OFL
+    brand/        logo icon and wordmark
+scripts/
+  fetch-quran.mjs download and split the corpus
+  fetch-fonts.mjs download the typefaces
+  preview.ts      build preview pages
+  shot.py         screenshot the preview pages
+test/run.ts       local test suite
+```
+
+## Content rules
+
+The system prompt enforces them, but they are worth stating: no emoji or
+decorative glyphs anywhere; no fatwa on contested matters; no naming or
+accusing individuals; no partisan politics, takfir or sectarian attacks; no
+news claims that the source does not support; and no promise of reward or
+punishment beyond what the cited text says.
+
+## Limits
+
+- Hadith and kitab text is not checked against a corpus, only its metadata.
+- One job per chat at a time. Starting a new job replaces the last one.
+- The corpus is Indonesian-only, matching the account's audience.
+- Free tiers change. Check Gemini, Workers AI and Browser Rendering quotas
+  before pointing a large audience at the bot.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

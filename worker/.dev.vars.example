@@ -1,0 +1,9 @@
+# Copy to .dev.vars for `wrangler dev`. Never commit the filled file.
+TELEGRAM_BOT_TOKEN=
+GEMINI_API_KEY=
+WEBHOOK_SECRET=
+# Optional: comma separated chat ids allowed to start jobs.
+OWNER_CHAT_ID=
+# Optional overrides. Defaults are the free Gemini text models.
+AI_MODEL=gemini-3.5-flash-lite
+AI_FALLBACK_MODEL=gemini-3.6-flash

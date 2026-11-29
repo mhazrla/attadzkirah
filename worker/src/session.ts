@@ -1,0 +1,72 @@
+import type { Env } from "./env";
+import { runJob, type JobPatch } from "./pipeline";
+import type { JobState, StyleId } from "./types";
+
+const KEY = "job";
+
+/**
+ * One Durable Object per chat. Holds the last job (text only, never images)
+ * and runs the pipeline from an alarm so the webhook can answer immediately.
+ */
+export class JobDO {
+  constructor(
+    private state: DurableObjectState,
+    private env: Env,
+  ) {}
+
+  async fetch(request: Request): Promise<Response> {
+    let body: Record<string, unknown> = {};
+    try {
+      body = (await request.json()) as Record<string, unknown>;
+    } catch {
+      return Response.json({ error: "bad json" }, { status: 400 });
+    }
+
+    switch (body.op) {
+      case "start": {
+        const now = Date.now();
+        const job: JobState = {
+          id: crypto.randomUUID(),
+          chatId: Number(body.chatId),
+          kind: body.kind === "link" ? "link" : "topic",
+          text: String(body.text ?? "").slice(0, 4000),
+          style: (body.style as StyleId) ?? "editorial",
+          status: "queued",
+          createdAt: now,
+          updatedAt: now,
+        };
+        await this.state.storage.put(KEY, job);
+        await this.state.storage.setAlarm(now + 25);
+        return Response.json(job);
+      }
+
+      case "state": {
+        const job = (await this.state.storage.get<JobState>(KEY)) ?? null;
+        return Response.json(job);
+      }
+
+      case "clear": {
+        await this.state.storage.delete(KEY);
+        await this.state.storage.deleteAlarm();
+        return Response.json({ ok: true });
+      }
+
+      default:
+        return Response.json({ error: "bad op" }, { status: 400 });
+    }
+  }
+
+  async alarm(): Promise<void> {
+    const job = await this.state.storage.get<JobState>(KEY);
+    if (!job || job.status === "done") return;
+
+    const patch = async (next: JobPatch): Promise<JobState> => {
+      const current = (await this.state.storage.get<JobState>(KEY)) ?? job;
+      const merged: JobState = { ...current, ...next, updatedAt: Date.now() };
+      await this.state.storage.put(KEY, merged);
+      return merged;
+    };
+
+    await runJob(this.env, job, patch);
+  }
+}

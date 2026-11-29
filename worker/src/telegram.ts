@@ -1,0 +1,168 @@
+import type { Env } from "./env";
+
+interface TgResponse<T> {
+  ok: boolean;
+  result?: T;
+  description?: string;
+  parameters?: { retry_after?: number };
+}
+
+export async function tg<T = unknown>(
+  env: Env,
+  method: string,
+  payload: Record<string, unknown>,
+): Promise<T> {
+  const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/${method}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = (await res.json()) as TgResponse<T>;
+  if (!data.ok) throw new Error(`Telegram ${method}: ${data.description ?? res.status}`);
+  return data.result as T;
+}
+
+export interface InlineButton {
+  text: string;
+  callback_data: string;
+}
+
+export async function sendMessage(
+  env: Env,
+  chatId: number,
+  text: string,
+  buttons?: InlineButton[][],
+): Promise<number> {
+  const payload: Record<string, unknown> = {
+    chat_id: chatId,
+    text: text.length > 4096 ? `${text.slice(0, 4093)}...` : text,
+    disable_web_page_preview: true,
+  };
+  if (buttons) payload.reply_markup = { inline_keyboard: buttons };
+  const message = await tg<{ message_id: number }>(env, "sendMessage", payload);
+  return message.message_id;
+}
+
+export async function editMessageText(
+  env: Env,
+  chatId: number,
+  messageId: number,
+  text: string,
+  buttons?: InlineButton[][],
+): Promise<void> {
+  const payload: Record<string, unknown> = {
+    chat_id: chatId,
+    message_id: messageId,
+    text: text.length > 4096 ? `${text.slice(0, 4093)}...` : text,
+    disable_web_page_preview: true,
+  };
+  if (buttons) payload.reply_markup = { inline_keyboard: buttons };
+  try {
+    await tg(env, "editMessageText", payload);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (!/message is not modified/i.test(message)) throw error;
+  }
+}
+
+export async function deleteMessage(env: Env, chatId: number, messageId: number): Promise<void> {
+  try {
+    await tg(env, "deleteMessage", { chat_id: chatId, message_id: messageId });
+  } catch {
+    // Older than 48h or already gone; nothing to do.
+  }
+}
+
+export async function answerCallbackQuery(
+  env: Env,
+  id: string,
+  text?: string,
+): Promise<void> {
+  const payload: Record<string, unknown> = { callback_query_id: id };
+  if (text) payload.text = text;
+  await tg(env, "answerCallbackQuery", payload).catch(() => undefined);
+}
+
+export async function sendDocumentBytes(
+  env: Env,
+  chatId: number,
+  bytes: Uint8Array,
+  name: string,
+  mime: string,
+  caption?: string,
+): Promise<number> {
+  const form = new FormData();
+  form.append("chat_id", String(chatId));
+  form.append("document", new Blob([bytes], { type: mime }), name);
+  if (caption) form.append("caption", caption.slice(0, 1024));
+  const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendDocument`, {
+    method: "POST",
+    body: form,
+  });
+  const data = (await res.json()) as TgResponse<{ message_id: number }>;
+  if (!data.ok) throw new Error(`Telegram sendDocument: ${data.description ?? res.status}`);
+  return data.result?.message_id ?? 0;
+}
+
+/**
+ * Send slides as one album of documents. Documents avoid Telegram's JPEG
+ * recompression, which would soften the typography.
+ */
+export async function sendAlbum(
+  env: Env,
+  chatId: number,
+  items: Array<{ bytes: Uint8Array; name: string }>,
+): Promise<number[]> {
+  const ids: number[] = [];
+  for (let start = 0; start < items.length; start += 10) {
+    const chunk = items.slice(start, start + 10);
+    if (chunk.length === 1) {
+      const only = chunk[0]!;
+      ids.push(await sendDocumentBytes(env, chatId, only.bytes, only.name, "image/png"));
+      continue;
+    }
+    const form = new FormData();
+    form.append("chat_id", String(chatId));
+    form.append(
+      "media",
+      JSON.stringify(
+        chunk.map((_, i) => ({ type: "document", media: `attach://file${i}` })),
+      ),
+    );
+    chunk.forEach((item, i) => {
+      form.append(`file${i}`, new Blob([item.bytes], { type: "image/png" }), item.name);
+    });
+    const res = await fetch(
+      `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMediaGroup`,
+      { method: "POST", body: form },
+    );
+    const data = (await res.json()) as TgResponse<Array<{ message_id: number }>>;
+    if (!data.ok) throw new Error(`Telegram sendMediaGroup: ${data.description ?? res.status}`);
+    for (const message of data.result ?? []) ids.push(message.message_id);
+  }
+  return ids;
+}
+
+export function webhookSecretToken(env: Env): string {
+  return (env.WEBHOOK_SECRET || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 256);
+}
+
+export async function setWebhook(env: Env, url: string): Promise<unknown> {
+  return tg(env, "setWebhook", {
+    url,
+    drop_pending_updates: true,
+    allowed_updates: ["message", "callback_query"],
+    secret_token: webhookSecretToken(env),
+  });
+}
+
+export async function setMyCommands(
+  env: Env,
+  commands: Array<{ command: string; description: string }>,
+): Promise<unknown> {
+  return tg(env, "setMyCommands", { commands });
+}
+
+export async function getMe(env: Env): Promise<{ username?: string }> {
+  return tg<{ username?: string }>(env, "getMe", {});
+}
