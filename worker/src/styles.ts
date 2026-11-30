@@ -1,4 +1,4 @@
-import type { StyleId } from "./types";
+﻿import type { StyleId } from "./types";
 
 /**
  * Base layout: every slide is a fixed-size canvas rendered by Chromium, so
@@ -12,7 +12,7 @@ body{font-family:'Jakarta',system-ui,-apple-system,sans-serif;-webkit-font-smoot
 .r45{width:1080px;height:1350px}
 .r916{width:1080px;height:1920px}
 .bg{position:absolute;inset:0;background-size:cover;background-position:center;background-color:var(--midnight)}
-.bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,33,30,.18) 0%,rgba(7,33,30,.55) 52%,rgba(7,33,30,.93) 100%)}
+.bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,33,30,.32) 0%,rgba(7,33,30,.58) 52%,rgba(7,33,30,.93) 100%)}
 .bg.plain{background:none}
 .bg.plain::after{background:none}
 .l-cover .bg.plain,.l-dalil .bg.plain,.l-quote .bg.plain{background:var(--midnight)}
@@ -31,8 +31,13 @@ body{font-family:'Jakarta',system-ui,-apple-system,sans-serif;-webkit-font-smoot
 .translation{font-size:32px;line-height:1.55;opacity:.92}
 .citation{font-size:23px;letter-spacing:.03em;opacity:.8}
 .label{font-size:21px;letter-spacing:.24em;text-transform:uppercase;font-weight:700;color:var(--gold)}
+/* The big number is a watermark; the footer repeats the slide number, so the
+   style blocks dim it on purpose and the headline stays the only focal point. */
 .num{font-size:170px;line-height:.82;font-weight:800;letter-spacing:-.04em;color:var(--teal);opacity:.9}
 .foot{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;font-size:21px;opacity:.72;margin-top:30px}
+/* Dalil puts the citation inside the footer; fade only the page number. */
+.l-dalil .foot{opacity:1}
+.l-dalil .foot>span:last-child{opacity:.72}
 .rule{height:5px;width:110px;background:var(--gold)}
 .handles{display:flex;flex-direction:column;gap:8px;font-size:29px;font-weight:600}
 .wordmark{height:104px;width:auto}
@@ -52,7 +57,7 @@ body{font-family:'Jakarta',system-ui,-apple-system,sans-serif;-webkit-font-smoot
 const EDITORIAL = `
 .s-editorial{--cream:#F7F3E9;--ink:#0B2421}
 .s-editorial.l-poin{background:#F7F3E9}
-.s-editorial .num{color:#00786C;opacity:.22}
+.s-editorial .num{color:#00786C;opacity:.55}
 .s-editorial .rule{background:#00AE9C}
 .s-editorial .label{color:#E8C766}
 .s-editorial.l-cta{background:#0B2421;color:#F7F3E9}
@@ -65,9 +70,10 @@ const BOLD = `
 .s-bold{--cream:#F7F3E9;--ink:#0B2421}
 .s-bold .headline{font-weight:800;letter-spacing:-.03em}
 .s-bold.l-poin{background:#00AE9C;color:#07211E}
-.s-bold.l-poin .num{color:#07211E;opacity:.18;font-size:200px}
+.s-bold.l-poin .num{color:#07211E;opacity:.5;font-size:200px}
 .s-bold.l-poin .body{font-weight:600}
 .s-bold.l-poin .logo{filter:brightness(0) saturate(100%) opacity(.85)}
+.s-bold.l-poin .foot{opacity:1}
 .s-bold .rule{background:#FFEC3C;height:8px;width:140px}
 .s-bold.l-cta{background:#07211E;color:#F7F3E9}
 .s-bold.l-cta .headline{color:#FFEC3C}
