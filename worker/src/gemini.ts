@@ -1,11 +1,11 @@
-import type { Env } from "./env";
+﻿import type { Env } from "./env";
 import { clean } from "./text";
 import type { Draft, Slide } from "./types";
 
 const API = "https://generativelanguage.googleapis.com/v1beta/models";
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
-const FALLBACK_MODEL = "gemini-3.6-flash";
-const TIMEOUT_MS = 45_000;
+const FALLBACK_MODEL = "gemini-3.5-flash";
+const TIMEOUT_MS = 75_000;
 
 const SYSTEM = `You are the content editor for At-Tadzkirah TV, an Indonesian da'wah account that follows the understanding of the Salaf and publishes on Instagram and TikTok.
 
@@ -65,7 +65,6 @@ const SCHEMA = {
           headline: { type: "STRING" },
           sub: { type: "STRING" },
           body: { type: "STRING" },
-          arabic: { type: "STRING" },
           translation: { type: "STRING" },
           bg_prompt: { type: "STRING" },
           citation: {
@@ -117,7 +116,7 @@ export async function draftCarousel(env: Env, request: DraftRequest): Promise<Dr
 
   let lastError = "unknown error";
   for (const model of models) {
-    for (const useTools of request.kind === "link" ? [true, false] : [false]) {
+    for (const useTools of request.kind === "link" ? [true, true, false] : [false, false, false]) {
       try {
         const raw = await call(env, model, request, useTools);
         return normalize(raw, request);
@@ -151,11 +150,14 @@ async function call(
     systemInstruction: { parts: [{ text: SYSTEM }] },
     contents: [{ role: "user", parts: [{ text: userText }] }],
     generationConfig: {
-      temperature: 0.7,
+      temperature: 0.4,
       topP: 0.9,
-      maxOutputTokens: 8192,
+      maxOutputTokens: 65536,
       responseMimeType: "application/json",
       responseSchema: SCHEMA,
+      // Gemini 3 models think by default; this task does not need it and the
+      // thinking budget would otherwise be spent out of maxOutputTokens.
+      thinkingConfig: { thinkingLevel: "minimal" },
     },
   };
   if (useTools) body.tools = [{ urlContext: {} }];
@@ -163,27 +165,50 @@ async function call(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const res = await fetch(
-      `${API}/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`,
-      {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      },
-    );
-    const data = (await res.json()) as GeminiResponse;
+    let res = await send(model, env, body, controller.signal);
+    let data = (await res.json()) as GeminiResponse;
+    // Older models reject thinkingConfig; retry once without it.
+    if (res.status === 400 && /thinking/i.test(data.error?.message ?? "")) {
+      delete (body.generationConfig as Record<string, unknown>).thinkingConfig;
+      res = await send(model, env, body, controller.signal);
+      data = (await res.json()) as GeminiResponse;
+    }
     if (!res.ok) {
       throw new Error(`${model}: HTTP ${res.status} ${data.error?.message ?? ""}`.trim());
     }
-    const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
+    const candidate = data.candidates?.[0];
+    // Gemini 3 returns its reasoning as extra parts; only the answer counts.
+    const text = (candidate?.content?.parts ?? [])
+      .filter((part) => !(part as { thought?: boolean }).thought)
+      .map((part) => part.text ?? "")
+      .join("");
     if (!text.trim()) {
-      throw new Error(`${model}: empty response (${data.candidates?.[0]?.finishReason ?? "?"})`);
+      throw new Error(`${model}: empty response (${candidate?.finishReason ?? "?"})`);
+    }
+    if (candidate?.finishReason === "MAX_TOKENS") {
+      throw new Error(`${model}: response truncated at maxOutputTokens`);
     }
     return JSON.parse(text);
   } finally {
     clearTimeout(timer);
   }
+}
+
+function send(
+  model: string,
+  env: Env,
+  body: unknown,
+  signal: AbortSignal,
+): Promise<Response> {
+  return fetch(
+    `${API}/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+      signal,
+    },
+  );
 }
 
 function normalize(raw: unknown, request: DraftRequest): Draft {

@@ -112,7 +112,17 @@ export async function verifyDraft(env: Env, draft: Draft): Promise<VerifyResult>
       translation: clean(original.translation),
     };
 
-    if (!slide.citation || (slide.role !== "dalil" && slide.role !== "quote")) {
+    if (!slide.citation) {
+      // A dalil slide without a source would render as an empty card.
+      if (slide.role === "dalil") {
+        slides.push(degrade(slide, "Dalil slide arrived without a citation; shown as a point", notes));
+      } else {
+        slides.push(slide);
+      }
+      continue;
+    }
+
+    if (slide.role !== "dalil" && slide.role !== "quote") {
       slides.push(slide);
       continue;
     }

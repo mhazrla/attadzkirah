@@ -100,6 +100,93 @@ function outputButtons(job: JobState) {
   ];
 }
 
+export interface SelfTestResult {
+  stage: string;
+  error?: string;
+  slides: number;
+  notes: string[];
+  backgrounds: { cover: boolean; dalil: boolean };
+  errors: string[];
+  images: Array<{ name: string; bytes: number }>;
+  ms: { draft: number; prepare: number; render: number; total: number };
+  browserMs: number;
+}
+
+/**
+ * Exercise the full pipeline once without Telegram: draft, citation check,
+ * backgrounds, render. Used to verify a fresh deployment. Nothing is stored
+ * and nothing is sent.
+ */
+export async function selfTest(env: Env): Promise<SelfTestResult> {
+  const started = Date.now();
+  const style: StyleId = "editorial";
+  const result: SelfTestResult = {
+    stage: "draft",
+    slides: 0,
+    notes: [],
+    backgrounds: { cover: false, dalil: false },
+    errors: [],
+    images: [],
+    ms: { draft: 0, prepare: 0, render: 0, total: 0 },
+    browserMs: 0,
+  };
+
+  try {
+    const draft = await draftCarousel(env, {
+      kind: "topic",
+      text: "Keutamaan sedekah",
+      style: STYLE_LABELS[style] ?? style,
+    });
+    const drafted = Date.now();
+    result.ms.draft = drafted - started;
+    result.stage = "verify";
+
+    const { draft: verified, notes } = await verifyDraft(env, draft);
+    result.slides = verified.slides.length;
+    result.notes = notes;
+    result.stage = "backgrounds";
+
+    const [coverBg, dalilBg] = await Promise.all([
+      generateBackground(env, pickPrompt(verified, "cover", FALLBACK_COVER_PROMPT)),
+      generateBackground(env, pickPrompt(verified, "dalil", FALLBACK_DALIL_PROMPT)),
+    ]);
+    result.backgrounds = { cover: Boolean(coverBg.dataUrl), dalil: Boolean(dalilBg.dataUrl) };
+    result.errors = [coverBg.error, dalilBg.error].filter((e): e is string => Boolean(e));
+    result.stage = "build";
+
+    const page = buildPage({
+      draft: verified,
+      style,
+      backgrounds: { cover: coverBg.dataUrl ?? undefined, dalil: dalilBg.dataUrl ?? undefined },
+      fonts: await fonts(env),
+      logos: await logos(env),
+    });
+    const prepared = Date.now();
+    result.ms.prepare = prepared - drafted;
+
+    const targets: Array<{ id: string; name: string }> = [];
+    (["ig", "tiktok"] as Ratio[]).forEach((ratio) => {
+      page.slides[ratio].forEach((selector, i) => {
+        targets.push({ id: selector, name: `${ratio}-${String(i + 1).padStart(2, "0")}.png` });
+      });
+    });
+
+    result.stage = "render";
+    const rendered = await renderSlides(env, page.html, targets);
+    const done = Date.now();
+    result.ms.render = done - prepared;
+    result.ms.total = done - started;
+    result.browserMs = rendered.browserMs;
+    result.images = rendered.shots.map((s) => ({ name: s.name, bytes: s.bytes.length }));
+    result.stage = "done";
+  } catch (error) {
+    result.error = error instanceof Error ? error.message : String(error);
+    result.ms.total = Date.now() - started;
+  }
+
+  return result;
+}
+
 export async function runJob(
   env: Env,
   job: JobState,

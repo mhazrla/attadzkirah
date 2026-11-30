@@ -11,9 +11,10 @@ export interface Env {
   JOBS: DurableObjectNamespace;
 }
 
-/** Fetch a file from the Worker's static assets. */
+/** Fetch a file from the Worker's static assets. Public paths carry the /a/ prefix. */
 export function asset(env: Env, path: string): Promise<Response> {
-  return env.ASSETS.fetch(new Request(`https://assets.local${path}`));
+  const internal = path.startsWith("/a/") ? path.slice(2) : path;
+  return env.ASSETS.fetch(new Request(`https://assets.local${internal}`));
 }
 
 export async function assetText(env: Env, path: string): Promise<string> {

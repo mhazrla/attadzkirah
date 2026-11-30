@@ -1,5 +1,5 @@
 import type { Env } from "./env";
-import { buildMarkdown } from "./pipeline";
+import { buildMarkdown, selfTest } from "./pipeline";
 import { BRAND } from "./slides";
 import { STYLE_IDS, STYLE_LABELS } from "./styles";
 import {
@@ -236,6 +236,21 @@ export default {
         brand: BRAND.name,
         styles: STYLE_IDS,
       });
+    }
+
+    if (url.pathname.startsWith("/selftest/")) {
+      const secret = url.pathname.slice("/selftest/".length);
+      if (!env.WEBHOOK_SECRET || secret !== env.WEBHOOK_SECRET) {
+        return new Response("not found", { status: 404 });
+      }
+      try {
+        return Response.json(await selfTest(env));
+      } catch (error) {
+        return Response.json(
+          { error: error instanceof Error ? error.message : String(error) },
+          { status: 500 },
+        );
+      }
     }
 
     if (url.pathname.startsWith("/setup/")) {

@@ -41,8 +41,11 @@ the Durable Object so `/status`, `/export` and the Regenerate button work.
 
 ### Models
 
-- Text: `gemini-3.5-flash-lite` with `gemini-3.6-flash` as fallback. Both are
+- Text: `gemini-3.5-flash-lite` with `gemini-3.5-flash` as fallback. Both are
   on the free Gemini tier. Override with `AI_MODEL` and `AI_FALLBACK_MODEL`.
+  The draft runs at temperature 0.4 with minimal reasoning: at higher
+  temperatures the model tended to recite scripture verbatim, which the API
+  rejects with an empty `RECITATION` response.
 - Backgrounds: `@cf/black-forest-labs/flux-1-schnell` on Workers AI, two
   images per carousel (cover and dalil). Point and CTA slides use a solid
   brand colour instead, so a failed image never breaks a carousel.
@@ -55,7 +58,9 @@ the Durable Object so `/status`, `/export` and the Regenerate button work.
 Qur'an references are never trusted from the model. The Arabic text and the
 Indonesian translation are read from a bundled corpus of all 6236 ayahs and
 the model's wording is discarded. A reference that does not resolve becomes a
-plain point slide and is listed in the notes.
+plain point slide and is listed in the notes. A `dalil` slide that arrives
+without any citation is treated the same way, so an empty quotation card can
+never reach the channel.
 
 ```
 QS. Al-Baqarah: 261
@@ -129,6 +134,12 @@ curl https://<worker>.workers.dev/health
 
 `/setup/<secret>` calls `setWebhook` with the secret token and registers the
 command list. Run it again after changing the domain.
+
+`/selftest/<secret>` runs the pipeline once without Telegram: it drafts a
+carousel, checks the citations, generates both backgrounds and renders every
+slide, then returns timings and image sizes. Use it to confirm Gemini, Workers
+AI and Browser Rendering all work before you connect a bot. It sends nothing
+and stores nothing.
 
 ### Local development
 

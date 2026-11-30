@@ -115,6 +115,18 @@ async function main(): Promise<void> {
   equal("verify: unknown surah degrades", bad.draft.slides[1]?.role, "poin");
   equal("verify: two notes recorded", bad.notes.length, 2);
 
+  // --- dalil slide without a source ---------------------------------------
+  const noCite = await verifyDraft(
+    env,
+    draftWith([{ role: "dalil", headline: "Dalil tanpa sumber", translation: "Teks yang tetap tampil." }]),
+  );
+  equal("verify: dalil without citation becomes a point", noCite.draft.slides[0]?.role, "poin");
+  check(
+    "verify: dalil without citation keeps its text",
+    (noCite.draft.slides[0]?.body ?? "").length > 0,
+  );
+  equal("verify: dalil without citation records a note", noCite.notes.length, 1);
+
   // --- hadith and kitab ----------------------------------------------------
   const hadith = await verifyDraft(
     env,

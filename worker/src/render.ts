@@ -25,13 +25,15 @@ export async function generateBackground(
   env: Env,
   prompt: string,
 ): Promise<BackgroundResult> {
+  const model = "@cf/black-forest-labs/flux-1-schnell" as never;
   try {
-    const result = (await env.AI.run("@cf/black-forest-labs/flux-1-schnell" as never, {
-      prompt,
-      steps: 4,
-      width: 1024,
-      height: 1280,
-    } as never)) as unknown;
+    let result: unknown;
+    try {
+      // Newer deployments accept an explicit size; older ones reject it.
+      result = await env.AI.run(model, { prompt, steps: 4, width: 1024, height: 1280 } as never);
+    } catch {
+      result = await env.AI.run(model, { prompt, steps: 4 } as never);
+    }
 
     let base64 = "";
     if (result instanceof Uint8Array) {
