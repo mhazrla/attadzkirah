@@ -3,6 +3,7 @@ import { runJob, type JobPatch } from "./pipeline";
 import type { JobState, StyleId } from "./types";
 
 const KEY = "job";
+const STYLE_KEY = "style";
 
 /**
  * One Durable Object per chat. Holds the last job (text only, never images)
@@ -49,6 +50,20 @@ export class JobDO {
         await this.state.storage.delete(KEY);
         await this.state.storage.deleteAlarm();
         return Response.json({ ok: true });
+      }
+
+      case "style": {
+        const style = body.style;
+        if (typeof style !== "string") {
+          return Response.json({ error: "bad style" }, { status: 400 });
+        }
+        await this.state.storage.put(STYLE_KEY, style);
+        return Response.json({ ok: true, style });
+      }
+
+      case "prefs": {
+        const style = (await this.state.storage.get<string>(STYLE_KEY)) ?? null;
+        return Response.json({ style });
       }
 
       default:

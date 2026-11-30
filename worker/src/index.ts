@@ -1,4 +1,4 @@
-import type { Env } from "./env";
+﻿import type { Env } from "./env";
 import { buildMarkdown, selfTest } from "./pipeline";
 import { BRAND } from "./slides";
 import { STYLE_IDS, STYLE_LABELS } from "./styles";
@@ -79,7 +79,31 @@ async function startJob(
   return (await res.json()) as JobState;
 }
 
-function currentStyle(job: JobState | null): StyleId {
+async function stylePref(env: Env, chatId: number): Promise<StyleId | null> {
+  const res = await jobStub(env, chatId).fetch("https://do/prefs", {
+    method: "POST",
+    body: JSON.stringify({ op: "prefs" }),
+  });
+  const data = (await res.json()) as { style?: string | null };
+  const style = data.style ?? null;
+  return style && STYLE_IDS.includes(style as StyleId) ? (style as StyleId) : null;
+}
+
+async function saveStylePref(env: Env, chatId: number, style: StyleId): Promise<void> {
+  await jobStub(env, chatId).fetch("https://do/style", {
+    method: "POST",
+    body: JSON.stringify({ op: "style", style }),
+  });
+}
+
+/** Preference first, then the last job's style, then the default. */
+async function currentStyle(
+  env: Env,
+  chatId: number,
+  job: JobState | null,
+): Promise<StyleId> {
+  const pref = await stylePref(env, chatId);
+  if (pref) return pref;
   const fromJob = job?.style;
   return fromJob && STYLE_IDS.includes(fromJob) ? fromJob : "editorial";
 }
@@ -104,7 +128,7 @@ async function handleMessage(env: Env, chatId: number, text: string): Promise<vo
     case "gaya":
     case "style": {
       const buttons: InlineButton[][] = STYLE_IDS.map((style) => [
-        { text: STYLE_LABELS[style], callback_data: `style:${style}:last` },
+        { text: STYLE_LABELS[style], callback_data: `style:${style}:next` },
       ]);
       await sendMessage(env, chatId, `Choose a style for the next carousel.\n\n${STYLE_HINT}`, buttons);
       return;
@@ -114,7 +138,7 @@ async function handleMessage(env: Env, chatId: number, text: string): Promise<vo
       if (!owner) return void (await sendMessage(env, chatId, "This bot is read-only for this chat."));
       if (!argument) return void (await sendMessage(env, chatId, "Usage: /buat <topic>"));
       const job = await readJob(env, chatId);
-      await startJob(env, chatId, "topic", argument, currentStyle(job));
+      await startJob(env, chatId, "topic", argument, await currentStyle(env, chatId, job));
       return;
     }
     case "isu":
@@ -124,7 +148,7 @@ async function handleMessage(env: Env, chatId: number, text: string): Promise<vo
         return void (await sendMessage(env, chatId, "Usage: /isu <https://...>"));
       }
       const job = await readJob(env, chatId);
-      await startJob(env, chatId, "link", argument, currentStyle(job));
+      await startJob(env, chatId, "link", argument, await currentStyle(env, chatId, job));
       return;
     }
     case "status": {
@@ -202,10 +226,18 @@ async function handleCallback(
 
   if (action === "style" && a) {
     const style = (STYLE_IDS.includes(a as StyleId) ? a : "editorial") as StyleId;
-    const job = await readJob(env, chatId);
-    if (a === "last" || !job) {
+    await saveStylePref(env, chatId, style);
+
+    // "/gaya" only stores the choice; the buttons under a finished carousel
+    // re-render it in the new style.
+    if (b === "next") {
       await sendMessage(env, chatId, `Style set to ${STYLE_LABELS[style]}. Send /buat <topic> to use it.`);
-      if (job) await startJob(env, chatId, job.kind, job.text, style);
+      return;
+    }
+
+    const job = await readJob(env, chatId);
+    if (!job) {
+      await sendMessage(env, chatId, `Style set to ${STYLE_LABELS[style]}. Send /buat <topic> to use it.`);
       return;
     }
     await startJob(env, chatId, job.kind, job.text, style);
