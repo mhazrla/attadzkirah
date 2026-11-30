@@ -56,9 +56,10 @@ const quran = (surah: string, ayah: number): Slide => ({
   citation: { type: "quran", ref: "", surah, ayah },
 });
 
-const draftWith = (slides: Slide[]): Draft => ({
+const draftWith = (slides: Slide[], format: "single" | "carousel" = "carousel"): Draft => ({
   topic: "Test",
   angle: "Test",
+  format,
   slides,
   caption_ig: "",
   caption_tiktok: "",

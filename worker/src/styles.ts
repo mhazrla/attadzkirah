@@ -1,5 +1,7 @@
 ﻿import type { StyleId } from "./types";
 
+export type StyleChoice = StyleId | "random";
+
 /**
  * Base layout: every slide is a fixed-size canvas rendered by Chromium, so
  * sizes are absolute pixels, never relative units.
@@ -97,19 +99,104 @@ const DARK = `
 .s-dark .citation{color:#E8C766;opacity:.95}
 `;
 
+/* Cinematic: dark teal photo, spotlight overlay, gold subhead. */
+const CINEMATIC = `
+.s-cinematic{--cream:#081412;--ink:#F7F3E9}
+.s-cinematic .bg::after{background:radial-gradient(ellipse at 50% 35%,rgba(0,120,108,.22),rgba(7,33,30,.72) 55%,rgba(4,14,13,.96) 100%)}
+.s-cinematic.l-poin{background:#061211;color:#F7F3E9}
+.s-cinematic.l-poin .num{color:#E8C766;opacity:.42}
+.s-cinematic .headline{color:#F7F3E9}
+.s-cinematic .sub{color:#E8C766;opacity:1}
+.s-cinematic .rule{background:#E8C766;height:6px;width:120px}
+.s-cinematic .label,.s-cinematic .eyebrow{color:#E8C766}
+.s-cinematic.l-cta{background:#04100F;color:#F7F3E9}
+.s-cinematic.l-cta .headline{color:#E8C766}
+.s-cinematic .body{color:#E4DDD0}
+.s-cinematic .translation{color:#DED8CA}
+.s-cinematic .citation{color:#E8C766;opacity:.95}
+`;
+
+/* Luxury: cream paper over a soft photo veil, gold rules, dark ink. */
+const LUXURY = `
+.s-luxury{--cream:#FBF8F1;--ink:#1A2E2B}
+.s-luxury .bg::after{background:linear-gradient(180deg,rgba(251,248,241,.86),rgba(251,248,241,.95))}
+.s-luxury.l-cover .bg.plain,.s-luxury.l-dalil .bg.plain,.s-luxury.l-quote .bg.plain{background:#FBF8F1}
+.s-luxury.l-cover,.s-luxury.l-dalil,.s-luxury.l-quote{color:#1A2E2B}
+.s-luxury.l-dalil .arabic,.s-luxury.l-dalil .translation{color:#1A2E2B}
+.s-luxury.l-poin{background:#FBF8F1;color:#1A2E2B}
+.s-luxury .num{color:#00786C;opacity:.3}
+.s-luxury .rule{background:#C9A84C;height:4px;width:96px}
+.s-luxury .label,.s-luxury .eyebrow{color:#7A5D16}
+.s-luxury.l-dalil .label{color:#7A5D16}
+.s-luxury .headline{letter-spacing:-.025em}
+.s-luxury.l-cta{background:#0B2421;color:#FBF8F1}
+.s-luxury.l-cta .label{color:#C9A84C}
+.s-luxury.l-cta .rule{background:#C9A84C}
+.s-luxury .citation{color:#7A5D16;opacity:1}
+`;
+
+/* Textured: warm paper, typography-led, deep green ink, minimal ornament. */
+const TEXTURED = `
+.s-textured{--cream:#F3EBDD;--ink:#102927}
+.s-textured .bg::after{background:linear-gradient(180deg,rgba(243,235,221,.88),rgba(243,235,221,.96))}
+.s-textured.l-cover .bg.plain,.s-textured.l-dalil .bg.plain,.s-textured.l-quote .bg.plain{background:#F3EBDD}
+.s-textured.l-cover,.s-textured.l-dalil,.s-textured.l-quote{color:#102927}
+.s-textured.l-dalil .arabic,.s-textured.l-dalil .translation{color:#102927}
+.s-textured.l-poin{background:#F3EBDD;color:#102927}
+.s-textured .num{color:#00786C;opacity:.28}
+.s-textured .rule{background:#00786C;height:5px;width:88px}
+.s-textured .label,.s-textured .eyebrow{color:#00786C}
+.s-textured .headline{letter-spacing:-.015em}
+.s-textured.l-cta{background:#00786C;color:#F7F3E9}
+.s-textured.l-cta .label{color:#FFEC3C}
+.s-textured.l-cta .rule{background:#FFEC3C}
+.s-textured .citation{color:#1F5C52;opacity:1}
+`;
+
 export const STYLE_CSS: Record<StyleId, string> = {
   editorial: EDITORIAL,
   bold: BOLD,
   dark: DARK,
+  cinematic: CINEMATIC,
+  luxury: LUXURY,
+  textured: TEXTURED,
 };
 
-export const STYLE_IDS: StyleId[] = ["editorial", "bold", "dark"];
+export const STYLE_IDS: StyleId[] = [
+  "editorial",
+  "bold",
+  "dark",
+  "cinematic",
+  "luxury",
+  "textured",
+];
 
 export const STYLE_LABELS: Record<StyleId, string> = {
   editorial: "Editorial",
   bold: "Bold teal",
   dark: "Dark gold",
+  cinematic: "Cinematic",
+  luxury: "Luxury",
+  textured: "Textured",
 };
+
+export const STYLE_PROMPTS: Record<StyleId, string> = {
+  editorial: "clean cream paper, deep green ink, calm teal accents, natural light, editorial magazine",
+  bold: "vivid teal blocks, strong contrast, yellow accents, modern poster, confident typography",
+  dark: "near-black canvas, muted gold accents, low-key dramatic light, quiet and serious",
+  cinematic: "cinematic teal shadows, warm gold rim light, atmospheric depth, dramatic but readable",
+  luxury: "light cream paper, gold accents, airy marble or arch texture, refined and calm",
+  textured: "warm handmade paper, sage and sand, matte texture, typography-led and quiet",
+};
+
+export function isStyleId(value: string): value is StyleId {
+  return (STYLE_IDS as string[]).includes(value);
+}
+
+export function pickStyle(exclude?: StyleId): StyleId {
+  const pool = exclude ? STYLE_IDS.filter((s) => s !== exclude) : STYLE_IDS;
+  return pool[Math.floor(Math.random() * pool.length)] ?? "editorial";
+}
 
 /** Shrink text until its column fits; no clipping, ever. */
 export const FIT_SCRIPT = `

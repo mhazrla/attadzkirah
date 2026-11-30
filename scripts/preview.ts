@@ -4,7 +4,8 @@ import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildPage } from "../worker/src/slides";
-import type { Draft, StyleId } from "../worker/src/types";
+import { STYLE_IDS } from "../worker/src/styles";
+import type { Draft } from "../worker/src/types";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -21,6 +22,7 @@ const ayah = surah.ayahs.find((a) => a.n === 261)!;
 const draft: Draft = {
   topic: "Keutamaan Sedekah",
   angle: "Sedekah tidak mengurangi harta, ia menumbuhkannya",
+  format: "carousel",
   slides: [
     {
       role: "cover",
@@ -96,7 +98,7 @@ const logos = {
 
 await mkdir(out, { recursive: true });
 
-for (const style of ["editorial", "bold", "dark"] as StyleId[]) {
+for (const style of STYLE_IDS) {
   const page = buildPage({ draft, style, backgrounds: {}, fonts, logos });
   await writeFile(join(out, `${style}.html`), page.html, "utf8");
   console.log(`preview/${style}.html`);

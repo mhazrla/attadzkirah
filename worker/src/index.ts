@@ -1,7 +1,7 @@
 ﻿import type { Env } from "./env";
 import { buildMarkdown, selfTest } from "./pipeline";
 import { BRAND } from "./slides";
-import { STYLE_IDS, STYLE_LABELS } from "./styles";
+import { isStyleId, pickStyle, STYLE_IDS, STYLE_LABELS, type StyleChoice } from "./styles";
 import {
   answerCallbackQuery,
   getMe,
@@ -17,8 +17,9 @@ import type { JobState, StyleId } from "./types";
 export { JobDO } from "./session";
 
 const COMMANDS = [
-  { command: "create", description: "Create a carousel from a topic" },
-  { command: "link", description: "Create a carousel from a link" },
+  { command: "create", description: "Create a post from a topic" },
+  { command: "single", description: "Create a single-image post" },
+  { command: "link", description: "Create a post from a link" },
   { command: "style", description: "Choose the visual style" },
   { command: "status", description: "Show the last job" },
   { command: "export", description: "Resend the script as Markdown" },
@@ -31,25 +32,28 @@ const MAX_INPUT = 600;
 
 const HELP = `At-Tadzkirah TV carousel bot
 
-Send a topic or a link and the bot returns a ready-to-post carousel:
-Instagram 4:5 slides, TikTok 9:16 slides, two captions and a Markdown script.
+Send a topic or a link and the bot returns a ready-to-post visual:
+single image or carousel, Instagram 4:5 and TikTok 9:16, two captions and a Markdown script.
 
 Commands
-/create <topic>   create a carousel from a topic
-/link <url>       create a carousel from a page you send
-/style            choose the visual style
-/status           show the last job
-/export           resend the script as Markdown
-/cancel           clear the current job
-/help             this message
-/id               show this chat's id
+/create <topic>          AI picks single or carousel
+/create single <topic>   force a single image
+/create 5 <topic>        force a 5-slide carousel
+/single <topic>          shortcut for a single image
+/link <url>              create from a page you send
+/style                   choose or randomise the visual style
+/status                  show the last job
+/export                  resend the script as Markdown
+/cancel                  clear the current job
+/help                    this message
+/id                      show this chat's id
 
 Every Qur'an citation is checked against a local corpus and the Arabic text is
 replaced with the canonical ayah. Hadith and kitab citations are formatted from
 the collection, number, narrator, volume and page you or the model provide.
 Images are generated, sent, and discarded. Nothing is stored.`;
 
-const STYLE_HINT = `Visual styles: ${STYLE_IDS.map((id) => `${id} (${STYLE_LABELS[id]})`).join(", ")}.`;
+const STYLE_HINT = `Visual styles: random, ${STYLE_IDS.map((id) => `${id} (${STYLE_LABELS[id]})`).join(", ")}.`;
 
 function isOwner(env: Env, chatId: number): boolean {
   const owner = env.OWNER_CHAT_ID?.trim();
@@ -76,11 +80,13 @@ async function startJob(
   chatId: number,
   kind: "topic" | "link",
   text: string,
-  style: StyleId,
+  style: StyleChoice,
+  format: "single" | "carousel" | "auto",
+  count: number,
 ): Promise<StartResult> {
   const res = await jobStub(env, chatId).fetch("https://do/start", {
     method: "POST",
-    body: JSON.stringify({ op: "start", chatId, kind, text, style }),
+    body: JSON.stringify({ op: "start", chatId, kind, text, style, format, count }),
   });
   if (res.status === 409) return { ok: false, busy: true };
   return { ok: true, job: (await res.json()) as JobState };
@@ -88,33 +94,61 @@ async function startJob(
 
 const BUSY = "A carousel is already running in this chat. Wait for it to finish, or send /cancel.";
 
-async function stylePref(env: Env, chatId: number): Promise<StyleId | null> {
+async function stylePref(env: Env, chatId: number): Promise<StyleChoice | null> {
   const res = await jobStub(env, chatId).fetch("https://do/prefs", {
     method: "POST",
     body: JSON.stringify({ op: "prefs" }),
   });
   const data = (await res.json()) as { style?: string | null };
   const style = data.style ?? null;
-  return style && STYLE_IDS.includes(style as StyleId) ? (style as StyleId) : null;
+  if (style === "random") return "random";
+  return style && isStyleId(style) ? style : null;
 }
 
-async function saveStylePref(env: Env, chatId: number, style: StyleId): Promise<void> {
+async function saveStylePref(env: Env, chatId: number, style: StyleChoice): Promise<void> {
   await jobStub(env, chatId).fetch("https://do/style", {
     method: "POST",
     body: JSON.stringify({ op: "style", style }),
   });
 }
 
-/** Preference first, then the last job's style, then the default. */
+/** Preference first, then the last job's style, then random. */
 async function currentStyle(
   env: Env,
   chatId: number,
   job: JobState | null,
-): Promise<StyleId> {
+): Promise<StyleChoice> {
   const pref = await stylePref(env, chatId);
   if (pref) return pref;
   const fromJob = job?.style;
-  return fromJob && STYLE_IDS.includes(fromJob) ? fromJob : "editorial";
+  if (fromJob === "random" || (fromJob && isStyleId(fromJob))) return fromJob;
+  return "random";
+}
+
+function parseCreateArgs(raw: string): {
+  format: "single" | "carousel" | "auto";
+  count: number;
+  text: string;
+} {
+  let text = raw.trim();
+  let format: "single" | "carousel" | "auto" = "auto";
+  let count = 0;
+
+  const first = text.split(/\s+/)[0]?.toLowerCase() ?? "";
+  if (first === "single" || first === "carousel") {
+    format = first as "single" | "carousel";
+    text = text.slice(first.length).trim();
+  } else if (/^[1-8]$/.test(first)) {
+    const n = Number(first);
+    if (n === 1) format = "single";
+    else {
+      format = "carousel";
+      count = Math.max(4, Math.min(8, n));
+    }
+    text = text.slice(first.length).trim();
+  }
+
+  return { format, count, text };
 }
 
 async function handleMessage(env: Env, chatId: number, text: string): Promise<void> {
@@ -141,16 +175,43 @@ async function handleMessage(env: Env, chatId: number, text: string): Promise<vo
     }
     case "gaya":
     case "style": {
-      const buttons: InlineButton[][] = STYLE_IDS.map((style) => [
-        { text: STYLE_LABELS[style], callback_data: `style:${style}:next` },
-      ]);
-      await sendMessage(env, chatId, `Choose a style for the next carousel.\n\n${STYLE_HINT}`, buttons);
+      const styleButtons: InlineButton[] = [
+        { text: "Random", callback_data: "style:random:next" },
+        ...STYLE_IDS.map((style) => ({ text: STYLE_LABELS[style], callback_data: `style:${style}:next` })),
+      ];
+      const buttons: InlineButton[][] = [];
+      for (let i = 0; i < styleButtons.length; i += 2) buttons.push(styleButtons.slice(i, i + 2));
+      await sendMessage(env, chatId, `Choose a style for the next post.\n\n${STYLE_HINT}`, buttons);
       return;
     }
     case "buat":
     case "create": {
       if (!owner) return void (await sendMessage(env, chatId, "This bot is read-only for this chat."));
-      if (!argument) return void (await sendMessage(env, chatId, "Usage: /create <topic>"));
+      const parsed = parseCreateArgs(argument);
+      if (!parsed.text) return void (await sendMessage(env, chatId, "Usage: /create <topic>"));
+      if (parsed.text.length > MAX_INPUT) {
+        return void (await sendMessage(
+          env,
+          chatId,
+          `That topic is too long (${parsed.text.length}/${MAX_INPUT} characters). Send a shorter one.`,
+        ));
+      }
+      const job = await readJob(env, chatId);
+      const started = await startJob(
+        env,
+        chatId,
+        "topic",
+        parsed.text,
+        await currentStyle(env, chatId, job),
+        parsed.format,
+        parsed.count,
+      );
+      if (!started.ok) await sendMessage(env, chatId, BUSY);
+      return;
+    }
+    case "single": {
+      if (!owner) return void (await sendMessage(env, chatId, "This bot is read-only for this chat."));
+      if (!argument) return void (await sendMessage(env, chatId, "Usage: /single <topic>"));
       if (argument.length > MAX_INPUT) {
         return void (await sendMessage(
           env,
@@ -159,34 +220,56 @@ async function handleMessage(env: Env, chatId: number, text: string): Promise<vo
         ));
       }
       const job = await readJob(env, chatId);
-      const started = await startJob(env, chatId, "topic", argument, await currentStyle(env, chatId, job));
+      const started = await startJob(
+        env,
+        chatId,
+        "topic",
+        argument,
+        await currentStyle(env, chatId, job),
+        "single",
+        1,
+      );
       if (!started.ok) await sendMessage(env, chatId, BUSY);
       return;
     }
     case "isu":
     case "link": {
       if (!owner) return void (await sendMessage(env, chatId, "This bot is read-only for this chat."));
-      if (!/^https?:\/\//i.test(argument)) {
+      const parsed = parseCreateArgs(argument);
+      if (!/^https?:\/\//i.test(parsed.text)) {
         return void (await sendMessage(env, chatId, "Usage: /link <https://...>"));
       }
-      if (argument.length > MAX_INPUT) {
+      if (parsed.text.length > MAX_INPUT) {
         return void (await sendMessage(env, chatId, "That link is too long. Send a shorter URL."));
       }
       const job = await readJob(env, chatId);
-      const started = await startJob(env, chatId, "link", argument, await currentStyle(env, chatId, job));
+      const started = await startJob(
+        env,
+        chatId,
+        "link",
+        parsed.text,
+        await currentStyle(env, chatId, job),
+        parsed.format,
+        parsed.count,
+      );
       if (!started.ok) await sendMessage(env, chatId, BUSY);
       return;
     }
     case "status": {
       const job = await readJob(env, chatId);
       if (!job) return void (await sendMessage(env, chatId, "No job yet. Start with /create <topic>."));
+      const styleLabel =
+        job.style === "random"
+          ? `Random (${job.resolvedStyle ? STYLE_LABELS[job.resolvedStyle] : "pending"})`
+          : STYLE_LABELS[job.style] ?? job.style;
       await sendMessage(
         env,
         chatId,
         [
           `Status: ${job.status}`,
           `Input: ${job.text}`,
-          `Style: ${STYLE_LABELS[job.style] ?? job.style}`,
+          `Format: ${job.format ?? "carousel"}${job.count ? ` (${job.count})` : ""}`,
+          `Style: ${styleLabel}`,
           job.error ? `Error: ${job.error}` : "",
           job.notes?.length ? `Notes: ${job.notes.length}` : "",
         ]
@@ -251,22 +334,23 @@ async function handleCallback(
   }
 
   if (action === "style" && a) {
-    const style = (STYLE_IDS.includes(a as StyleId) ? a : "editorial") as StyleId;
+    const style: StyleChoice = a === "random" ? "random" : isStyleId(a) ? a : "editorial";
     await saveStylePref(env, chatId, style);
+    const label = style === "random" ? "Random" : STYLE_LABELS[style];
 
-    // "/style" only stores the choice; the buttons under a finished carousel
+    // "/style" only stores the choice; the buttons under a finished post
     // re-render it in the new style.
     if (b === "next") {
-      await sendMessage(env, chatId, `Style set to ${STYLE_LABELS[style]}. Send /create <topic> to use it.`);
+      await sendMessage(env, chatId, `Style set to ${label}. Send /create <topic> to use it.`);
       return;
     }
 
     const job = await readJob(env, chatId);
     if (!job) {
-      await sendMessage(env, chatId, `Style set to ${STYLE_LABELS[style]}. Send /create <topic> to use it.`);
+      await sendMessage(env, chatId, `Style set to ${label}. Send /create <topic> to use it.`);
       return;
     }
-    const restarted = await startJob(env, chatId, job.kind, job.text, style);
+    const restarted = await startJob(env, chatId, job.kind, job.text, style, job.format ?? "auto", job.count ?? 0);
     if (!restarted.ok) await sendMessage(env, chatId, BUSY);
     return;
   }
@@ -274,7 +358,7 @@ async function handleCallback(
   if (action === "regen") {
     const job = await readJob(env, chatId);
     if (!job) return void (await sendMessage(env, chatId, "Nothing to regenerate."));
-    const restarted = await startJob(env, chatId, job.kind, job.text, job.style);
+    const restarted = await startJob(env, chatId, job.kind, job.text, job.style, job.format ?? "auto", job.count ?? 0);
     if (!restarted.ok) await sendMessage(env, chatId, BUSY);
   }
 }

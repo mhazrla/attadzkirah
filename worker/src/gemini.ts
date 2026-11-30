@@ -9,7 +9,7 @@ const TIMEOUT_MS = 75_000;
 
 const SYSTEM = `You are the content editor for At-Tadzkirah TV, an Indonesian da'wah account that follows the understanding of the Salaf and publishes on Instagram and TikTok.
 
-Turn the user's topic or source link into a short carousel script.
+Turn the user's topic or source link into a short post script. The post may be a single image or a carousel.
 
 OUTPUT LANGUAGE
 - Every slide text, caption and hashtag is written in Indonesian.
@@ -35,8 +35,9 @@ WRONG: "Di era digital, menjaga lisan itu penting."
 RIGHT: "Lisan yang tidak dijaga membuka pintu dosa."
 
 STRUCTURE
-- 6 to 8 slides. Slide 1 is "cover", the last slide is "cta".
-- Include at least one "dalil" slide when the topic allows it.
+- Choose the format that fits the content.
+- Single: exactly 1 slide. Use it when one claim, one ayah, one hadith or one reminder is enough. The slide must be self-contained: it carries the headline, the body or translation, and the source when there is a dalil. Role should be "cover", "dalil" or "poin".
+- Carousel: 4 to 8 slides. Use it when the topic needs steps, several dalils or a clear progression. Slide 1 is "cover", the last slide is "cta". Include at least one "dalil" slide when the topic allows it.
 - One idea per slide.
 - cover headline: max 52 characters, a claim the deck can keep, not a summary and not a question.
 - other headlines: max 64 characters.
@@ -76,6 +77,7 @@ const SCHEMA = {
   properties: {
     topic: { type: "STRING" },
     angle: { type: "STRING" },
+    format: { type: "STRING", enum: ["single", "carousel"] },
     slides: {
       type: "ARRAY",
       items: {
@@ -110,13 +112,15 @@ const SCHEMA = {
     caption_tiktok: { type: "STRING" },
     hashtags: { type: "ARRAY", items: { type: "STRING" } },
   },
-  required: ["topic", "angle", "slides", "caption_ig", "caption_tiktok", "hashtags"],
+  required: ["topic", "angle", "format", "slides", "caption_ig", "caption_tiktok", "hashtags"],
 } as const;
 
 export interface DraftRequest {
   kind: "topic" | "link";
   text: string;
   style: string;
+  format: "single" | "carousel" | "auto";
+  count: number;
 }
 
 interface GeminiResponse {
@@ -155,14 +159,22 @@ async function call(
   request: DraftRequest,
   useTools: boolean,
 ): Promise<unknown> {
+  const formatHint =
+    request.format === "single"
+      ? "FORMAT: single image. Return exactly 1 slide."
+      : request.format === "carousel"
+        ? `FORMAT: carousel. Return ${request.count >= 4 ? request.count : "4 to 8"} slides.`
+        : "FORMAT: choose single or carousel based on the content. Single means 1 slide; carousel means 4 to 8 slides.";
+
   const instruction =
     request.kind === "link"
       ? `SOURCE LINK (read it with the url context tool): ${request.text}\n\n` +
-        `Write the carousel from what this page actually reports. Do not add facts it does not contain.`
-      : `TOPIC: ${request.text}\n\nBuild the carousel around this topic.`;
+        `Write the post from what this page actually reports. Do not add facts it does not contain.`
+      : `TOPIC: ${request.text}\n\nBuild the post around this topic.`;
 
   const userText =
     `${instruction}\n\n` +
+    `${formatHint}\n` +
     `VISUAL STYLE: ${request.style}.\n` +
     `BRAND: At-Tadzkirah TV. Instagram @attadzkirahtvofficial, TikTok @at_tadzkirahtv, YouTube @at-tadzkirahtv.`;
 
@@ -255,9 +267,19 @@ function normalize(raw: unknown, request: DraftRequest): Draft {
     throw new DraftError("Model returned no slides");
   }
 
+  const requestedSingle = request.format === "single" || request.count === 1;
+  const requestedCarousel = request.format === "carousel" || request.count >= 4;
+  const modelFormat = value.format === "single" || value.format === "carousel" ? value.format : null;
+  const format: "single" | "carousel" = requestedSingle
+    ? "single"
+    : requestedCarousel
+      ? "carousel"
+      : modelFormat ?? (value.slides.length <= 1 ? "single" : "carousel");
+
+  const maxSlides = format === "single" ? 1 : Math.max(4, Math.min(8, request.count || 8));
   const slides: Slide[] = value.slides
     .filter((s): s is Slide => Boolean(s) && typeof s.headline === "string")
-    .slice(0, 8)
+    .slice(0, maxSlides)
     .map((s) => {
       const translation = splitPlaceholder(s.translation);
       const bg = splitPlaceholder(s.bg_prompt);
@@ -273,20 +295,30 @@ function normalize(raw: unknown, request: DraftRequest): Draft {
       };
     });
 
-  if (slides.length < 3) throw new DraftError("Model returned too few slides");
+  if (slides.length === 0) throw new DraftError("Model returned no slides");
 
-  if (slides[0]?.role !== "cover") slides.unshift({ role: "cover", headline: slides[0]?.headline ?? request.text });
-  if (slides[slides.length - 1]?.role !== "cta") {
-    slides.push({
-      role: "cta",
-      headline: "Ikuti kajian selanjutnya",
-      body: "Simpan postingan ini dan bagikan kepada satu orang yang perlu membacanya.",
-    });
+  if (format === "carousel") {
+    if (slides.length < 3) throw new DraftError("Model returned too few slides");
+    if (slides[0]?.role !== "cover") slides.unshift({ role: "cover", headline: slides[0]?.headline ?? request.text });
+    if (slides.length > 8) slides.length = 8;
+    if (slides[slides.length - 1]?.role !== "cta") {
+      slides.push({
+        role: "cta",
+        headline: "Ikuti kajian selanjutnya",
+        body: "Simpan postingan ini dan bagikan kepada satu orang yang perlu membacanya.",
+      });
+    }
+    if (slides.length > 8) {
+      slides.splice(7, slides.length - 8, slides[slides.length - 1]!);
+    }
+  } else if (slides[0] && slides[0].role === "cta") {
+    slides[0].role = "cover";
   }
 
   return {
     topic: clean(value.topic) || request.text.slice(0, 80),
     angle: clean(value.angle),
+    format,
     slides,
     caption_ig: clean(value.caption_ig),
     caption_tiktok: clean(value.caption_tiktok),

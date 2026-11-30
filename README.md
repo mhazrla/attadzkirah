@@ -1,24 +1,27 @@
-# At-Tadzkirah TV carousel bot
+﻿# At-Tadzkirah TV carousel bot
 
-A Telegram bot that turns a topic or a link into a ready-to-post carousel for
-**At-Tadzkirah TV**. Every run returns Instagram 4:5 slides, TikTok 9:16 slides,
-two captions, and a Markdown script with the sources and image prompts.
+A Telegram bot that turns a topic or a link into a ready-to-post visual for
+**At-Tadzkirah TV**. Each run returns a single image or a carousel (AI decides,
+you can override), in Instagram 4:5 and TikTok 9:16, with two captions and a
+Markdown script with the sources and image prompts.
 
 The bot UI and this README are in English. The generated content is in
 Indonesian, because that is what the account publishes.
 
 ```
 /create Keutamaan sedekah
+/create single Keutamaan sedekah
+/create 5 Keutamaan sedekah
 ```
 
 ## What a run produces
 
 | Output | Detail |
 | --- | --- |
-| Instagram set | 1080 x 1350 PNG, 6 to 8 slides, sent as one album |
-| TikTok set | 1080 x 1920 PNG, same slides, same order |
+| Instagram set | 1080 x 1350 PNG, 1 image or 4-8 slides |
+| TikTok set | 1080 x 1920 PNG, same content, same order |
 | Captions | One Instagram caption, one TikTok caption |
-| Script | `.md` file with headline, body, Arabic text, translation, source line and image prompt per slide |
+| Script | `.md` file with format, headline, body, Arabic text, translation, source line and image prompt per slide |
 
 Images are generated, sent to Telegram, and dropped. Nothing is written to
 storage, and the bot keeps no image history.
@@ -29,7 +32,7 @@ storage, and the bot keeps no image history.
 Telegram webhook
   -> Durable Object (one per chat), answers the webhook immediately
   -> alarm runs the job
-       Gemini drafts the script as structured JSON
+       Gemini drafts the script as structured JSON (format, count, style-aware)
        citations are verified against a local Qur'an corpus
        Workers AI generates two background images
        Browser Rendering screenshots each slide at both sizes
@@ -76,9 +79,12 @@ corpus, and the notes say so.
 
 | Command | Purpose |
 | --- | --- |
-| `/create <topic>` | Build a carousel from a topic |
-| `/link <url>` | Build a carousel from a page you send |
-| `/style` | Choose a visual style |
+| `/create <topic>` | AI picks single image or carousel |
+| `/create single <topic>` | Force a single image |
+| `/create 5 <topic>` | Force a 5-slide carousel (4-8) |
+| `/single <topic>` | Shortcut for a single image |
+| `/link <url>` | Build from a page you send (same overrides work) |
+| `/style` | Pick a visual style or leave it on Random |
 | `/status` | Show the last job |
 | `/export` | Resend the script as Markdown |
 | `/cancel` | Clear the current job |
@@ -88,20 +94,27 @@ corpus, and the notes say so.
 The earlier Indonesian names `/buat`, `/isu` and `/gaya` still work as aliases,
 but the command menu only lists the English names.
 
-After a carousel is delivered the bot offers **Regenerate**, **Text only**, and
-the two other styles.
+After a post is delivered the bot offers **Regenerate**, **Text only**, and
+other styles.
 
 ## Visual styles
+
+`/style` defaults to **Random**: each job picks one of the six curated
+directions. You can pin a style, and the finished-post buttons can re-render
+with another style.
 
 | Id | Look |
 | --- | --- |
 | `editorial` | Cream paper, deep green text, teal rules, dark CTA |
 | `bold` | Teal point slides, heavy headlines, yellow accents |
 | `dark` | Near-black canvas, cream text, muted gold |
+| `cinematic` | Dark teal spotlight, gold subheads, photo-led covers |
+| `luxury` | Light cream veil over photo, gold rules, dark ink |
+| `textured` | Warm paper, typography-led, sage/green accents |
 
-All three share one palette taken from the logo: `#00AE9C` teal, `#00786C`
-deep teal, `#0B2421` ink, `#F7F3E9` cream, `#FFEC3C` yellow, `#07211E`
-midnight, `#E8C766` muted gold. Text is fitted to its box by a small script,
+The styles share the At-Tadzkirah identity (logo, handles, palette, fonts) and
+are original compositions inspired by common dakwah visual directions, not
+copies of specific Behance works. Text is fitted to its box by a small script,
 so a long headline shrinks instead of clipping.
 
 ## Setup

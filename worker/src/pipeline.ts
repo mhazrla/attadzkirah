@@ -3,7 +3,7 @@ import { draftCarousel } from "./gemini";
 import { verifyDraft } from "./dalil";
 import { generateBackground, renderSlides } from "./render";
 import { BRAND, buildPage } from "./slides";
-import { STYLE_IDS, STYLE_LABELS } from "./styles";
+import { pickStyle, STYLE_IDS, STYLE_LABELS, STYLE_PROMPTS } from "./styles";
 import { sendAlbum, sendDocumentBytes, sendMessage, editMessageText } from "./telegram";
 import type { Draft, JobState, Ratio, StyleId } from "./types";
 
@@ -14,6 +14,7 @@ export interface JobPatch {
   error?: string;
   messageId?: number;
   updatedAt?: number;
+  resolvedStyle?: JobState["resolvedStyle"];
 }
 
 let fontCache: { arabic: string; latin: string } | null = null;
@@ -53,20 +54,39 @@ const FALLBACK_DALIL_PROMPT =
   "faint gold geometric pattern in the corners, large empty centre, " +
   "no text, no letters, no watermark, no people, no animals, empty negative space";
 
-function pickPrompt(draft: Draft, role: "cover" | "dalil", fallback: string): string {
+const STYLE_PROMPT: Record<StyleId, string> = {
+  editorial: "soft natural daylight, matte paper, muted cream and deep green",
+  bold: "flat graphic composition, vivid teal and yellow, high contrast, studio light",
+  dark: "low-key near-black scene, muted gold highlights, dramatic shadows",
+  cinematic: "cinematic lighting, deep teal shadows, warm gold rim light, atmospheric haze",
+  luxury: "high-key cream and warm beige, soft daylight, marble and arches, airy and minimal",
+  textured: "warm handmade paper texture, matte fibers, muted sage and sand, soft daylight",
+};
+
+function pickPrompt(
+  draft: Draft,
+  role: "cover" | "dalil",
+  fallback: string,
+  style: StyleId,
+): string {
   const slide = draft.slides.find((s) => s.role === role);
-  const prompt = slide?.bg_prompt?.trim();
-  if (prompt && prompt.length > 20) {
-    return /no text/i.test(prompt)
-      ? prompt
-      : `${prompt}, no text, no letters, no watermark, no people, no animals, empty negative space`;
-  }
-  return fallback;
+  const base = slide?.bg_prompt?.trim();
+  const prompt = base && base.length > 20 ? base : fallback;
+  const withStyle = /no text/i.test(prompt) ? prompt : `${prompt}, ${STYLE_PROMPT[style]}`;
+  return /no text/i.test(withStyle)
+    ? withStyle
+    : `${withStyle}, no text, no letters, no watermark, no people, no animals, empty negative space`;
 }
 
 export function buildMarkdown(draft: Draft, notes: string[]): string {
   const lines: string[] = [];
-  lines.push(`# ${draft.topic}`, "", `Angle: ${draft.angle}`, "");
+  lines.push(
+    `# ${draft.topic}`,
+    "",
+    `Format: ${draft.format}`,
+    `Angle: ${draft.angle}`,
+    "",
+  );
   draft.slides.forEach((slide, i) => {
     lines.push(`## Slide ${i + 1} (${slide.role})`, "");
     lines.push(`**${slide.headline}**`, "");
@@ -135,7 +155,9 @@ export async function selfTest(env: Env): Promise<SelfTestResult> {
     const draft = await draftCarousel(env, {
       kind: "topic",
       text: "Keutamaan sedekah",
-      style: STYLE_LABELS[style] ?? style,
+      style: `${STYLE_LABELS[style]}: ${STYLE_PROMPTS[style]}`,
+      format: "auto",
+      count: 0,
     });
     const drafted = Date.now();
     result.ms.draft = drafted - started;
@@ -147,8 +169,8 @@ export async function selfTest(env: Env): Promise<SelfTestResult> {
     result.stage = "backgrounds";
 
     const [coverBg, dalilBg] = await Promise.all([
-      generateBackground(env, pickPrompt(verified, "cover", FALLBACK_COVER_PROMPT)),
-      generateBackground(env, pickPrompt(verified, "dalil", FALLBACK_DALIL_PROMPT)),
+      generateBackground(env, pickPrompt(verified, "cover", FALLBACK_COVER_PROMPT, style)),
+      generateBackground(env, pickPrompt(verified, "dalil", FALLBACK_DALIL_PROMPT, style)),
     ]);
     result.backgrounds = { cover: Boolean(coverBg.dataUrl), dalil: Boolean(dalilBg.dataUrl) };
     result.errors = [coverBg.error, dalilBg.error].filter((e): e is string => Boolean(e));
@@ -203,24 +225,28 @@ export async function runJob(
   };
 
   try {
-    await patch({ status: "drafting", error: undefined });
-    await status("Drafting the carousel script...");
+    const resolvedStyle = job.style === "random" ? pickStyle(job.resolvedStyle) : job.style;
+    await patch({ status: "drafting", error: undefined, resolvedStyle });
+    await status("Drafting the script...");
 
     const draft = await draftCarousel(env, {
       kind: job.kind,
       text: job.text,
-      style: STYLE_LABELS[job.style] ?? job.style,
+      style: `${STYLE_LABELS[resolvedStyle]}: ${STYLE_PROMPTS[resolvedStyle]}`,
+      format: job.format ?? "auto",
+      count: job.count ?? 0,
     });
 
     await status("Checking citations against the Qur'an corpus...");
     const { draft: verified, notes } = await verifyDraft(env, draft);
     await patch({ draft: verified, notes });
 
-    await status(`Rendering ${verified.slides.length} slides in two sizes...`);
+    const countLabel = verified.format === "single" ? "1 image" : `${verified.slides.length} slides`;
+    await status(`Rendering ${countLabel} in two sizes...`);
 
     const [coverBg, dalilBg] = await Promise.all([
-      generateBackground(env, pickPrompt(verified, "cover", FALLBACK_COVER_PROMPT)),
-      generateBackground(env, pickPrompt(verified, "dalil", FALLBACK_DALIL_PROMPT)),
+      generateBackground(env, pickPrompt(verified, "cover", FALLBACK_COVER_PROMPT, resolvedStyle)),
+      generateBackground(env, pickPrompt(verified, "dalil", FALLBACK_DALIL_PROMPT, resolvedStyle)),
     ]);
     const bgNotes: string[] = [];
     if (!coverBg.dataUrl) bgNotes.push(`Cover background unavailable: ${coverBg.error ?? "unknown"}`);
@@ -228,7 +254,7 @@ export async function runJob(
 
     const page = buildPage({
       draft: verified,
-      style: job.style,
+      style: resolvedStyle,
       backgrounds: { cover: coverBg.dataUrl ?? undefined, dalil: dalilBg.dataUrl ?? undefined },
       fonts: await fonts(env),
       logos: await logos(env),
@@ -276,11 +302,16 @@ export async function runJob(
       "Full script, citations and prompts",
     );
 
+    const doneLabel =
+      verified.format === "single"
+        ? "1 image, two sizes"
+        : `${verified.slides.length} slides, two sizes`;
     const summary = [
-      `Done. ${verified.slides.length} slides, two sizes, ${Math.round((Date.now() - started) / 1000)}s.`,
+      `Done. ${doneLabel}, ${Math.round((Date.now() - started) / 1000)}s.`,
       "",
       `Topic: ${verified.topic}`,
-      `Style: ${STYLE_LABELS[job.style]}`,
+      `Format: ${verified.format}`,
+      `Style: ${STYLE_LABELS[resolvedStyle]}`,
       notes.length + bgNotes.length > 0
         ? `Notes: ${notes.length + bgNotes.length} (see the .md file)`
         : "All Qur'an citations verified against the local corpus.",
@@ -290,7 +321,7 @@ export async function runJob(
 
     await status(summary);
     if (job.messageId) {
-      await editMessageText(env, job.chatId, job.messageId, summary, outputButtons(job));
+      await editMessageText(env, job.chatId, job.messageId, summary, outputButtons({ ...job, style: resolvedStyle }));
     }
     await patch({ status: "done", updatedAt: Date.now() });
   } catch (error) {

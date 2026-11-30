@@ -1,7 +1,14 @@
 export type SlideRole = "cover" | "dalil" | "poin" | "quote" | "cta";
 export type CitationType = "quran" | "hadith" | "kitab";
-export type StyleId = "editorial" | "bold" | "dark";
+export type StyleId =
+  | "editorial"
+  | "bold"
+  | "dark"
+  | "cinematic"
+  | "luxury"
+  | "textured";
 export type Ratio = "ig" | "tiktok";
+export type PostFormat = "single" | "carousel";
 
 export interface Citation {
   type: CitationType;
@@ -32,6 +39,7 @@ export interface Slide {
 export interface Draft {
   topic: string;
   angle: string;
+  format: PostFormat;
   slides: Slide[];
   caption_ig: string;
   caption_tiktok: string;
@@ -42,7 +50,12 @@ export interface JobInput {
   chatId: number;
   kind: "topic" | "link";
   text: string;
-  style: StyleId;
+  /** Pinned style, or "random" to pick one at render time. */
+  style: StyleId | "random";
+  /** Requested format. "auto" lets the model decide. */
+  format: PostFormat | "auto";
+  /** Requested slide count. 0 lets the model decide. */
+  count: number;
 }
 
 export interface JobState {
@@ -50,7 +63,11 @@ export interface JobState {
   chatId: number;
   kind: "topic" | "link";
   text: string;
-  style: StyleId;
+  style: StyleId | "random";
+  /** Resolved style used for the render. */
+  resolvedStyle?: StyleId;
+  format: PostFormat | "auto";
+  count: number;
   status: "queued" | "drafting" | "rendering" | "done" | "error";
   draft?: Draft;
   notes?: string[];

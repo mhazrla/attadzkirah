@@ -1,6 +1,6 @@
 import type { Env } from "./env";
 import { runJob, type JobPatch } from "./pipeline";
-import type { JobState, StyleId } from "./types";
+import type { JobState, PostFormat, StyleId } from "./types";
 
 const KEY = "job";
 const STYLE_KEY = "style";
@@ -35,12 +35,21 @@ export class JobDO {
           return Response.json({ error: "busy" }, { status: 409 });
         }
         const now = Date.now();
+        const styleRaw = String(body.style ?? "random");
+        const style = styleRaw === "random" ? "random" : (styleRaw as StyleId);
+        const formatRaw = String(body.format ?? "auto");
+        const format: PostFormat | "auto" =
+          formatRaw === "single" || formatRaw === "carousel" ? formatRaw : "auto";
+        const countRaw = Number(body.count ?? 0);
+        const count = Number.isFinite(countRaw) ? Math.max(0, Math.min(8, Math.floor(countRaw))) : 0;
         const job: JobState = {
           id: crypto.randomUUID(),
           chatId: Number(body.chatId),
           kind: body.kind === "link" ? "link" : "topic",
           text: String(body.text ?? "").slice(0, 600),
-          style: (body.style as StyleId) ?? "editorial",
+          style,
+          format,
+          count,
           status: "queued",
           createdAt: now,
           updatedAt: now,
