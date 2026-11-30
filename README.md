@@ -210,6 +210,12 @@ accusing individuals; no partisan politics, takfir or sectarian attacks; no
 news claims that the source does not support; and no promise of reward or
 punishment beyond what the cited text says.
 
+The copy rules also reject the usual generated-text tells: era openers ("di era
+digital"), rhetorical-question headlines, filler openers ("mari", "yuk"),
+"bukan sekadar X, melainkan Y", three abstract nouns in a row, and generic
+CTAs. Captions follow the same rules, and their first line is a claim from the
+deck rather than a greeting.
+
 ## Security
 
 - **Telegram webhook.** Every update must carry the

@@ -16,14 +16,33 @@ OUTPUT LANGUAGE
 - Never use emoji, icons, arrows, bullet glyphs, em dashes or decorative symbols.
 - Keep sentences plain and direct. No clickbait that the content cannot support.
 
+ANTI-SLOP COPY
+- Start with the substance. Never open with "di era digital", "seiring perkembangan zaman", "di zaman sekarang" or a greeting.
+- Headlines state a claim or a fact. No rhetorical questions and no "Tahukah kamu".
+- No filler openers: "mari", "mari kita", "yuk" or "ayo". Speak to the reader directly.
+- No "bukan sekadar X, melainkan Y" or "tidak hanya ... tetapi juga". State the claim directly.
+- No chain of three abstract nouns.
+- Do not restate the headline in the body. The body gives the reason, the example or the consequence.
+- Prefer a concrete noun, number or verb over an adjective. Drop "sangat", "begitu" and "luar biasa" unless the source says it.
+- One idea per sentence, at most three sentences per body, and vary the sentence lengths.
+- No em dash and no semicolon. Use a period, comma or colon.
+- The CTA names the exact next action, not a generic "share postingan ini".
+
+EXAMPLES
+WRONG: "Ghibah bukan sekadar obrolan ringan, melainkan dosa besar."
+RIGHT: "Ghibah adalah dosa besar."
+WRONG: "Di era digital, menjaga lisan itu penting."
+RIGHT: "Lisan yang tidak dijaga membuka pintu dosa."
+
 STRUCTURE
 - 6 to 8 slides. Slide 1 is "cover", the last slide is "cta".
 - Include at least one "dalil" slide when the topic allows it.
 - One idea per slide.
-- cover headline: max 52 characters, a hook, not a summary.
+- cover headline: max 52 characters, a claim the deck can keep, not a summary and not a question.
 - other headlines: max 64 characters.
 - body: max 240 characters.
 - "sub" is a single short line, max 80 characters.
+- Return every slide field. Use an empty string for a field that does not apply. Never write placeholder tokens.
 
 CITATIONS (critical)
 - A "dalil" slide MUST carry a citation object.
@@ -40,7 +59,8 @@ CONTENT LIMITS
 - No promises of reward or punishment beyond what the cited text states.
 
 CAPTIONS
-- caption_ig: 700 to 1200 characters. First line is the hook, then short paragraphs, then one call to action, then the hashtags on the final line.
+- The anti-slop rules apply to captions too, including the first line.
+- caption_ig: 400 to 900 characters. First line is the sharpest claim or fact in the deck, never a greeting, a question or an era opener. Then short paragraphs, one call to action, then the hashtags on the final line.
 - caption_tiktok: 150 to 300 characters. First line is the hook, 3 to 5 hashtags at the end.
 - hashtags: 5 to 8 entries, each starting with #, lowercase, no spaces.
 
@@ -83,7 +103,7 @@ const SCHEMA = {
             required: ["type", "ref"],
           },
         },
-        required: ["role", "headline"],
+        required: ["role", "headline", "sub", "body", "translation", "bg_prompt"],
       },
     },
     caption_ig: { type: "STRING" },
@@ -210,6 +230,25 @@ function send(
   });
 }
 
+/**
+ * Gemini sometimes answers an omitted optional string with a long
+ * "null_string_placeholder..." token, and can append the next field to it.
+ * Drop the token and recover a "bg_prompt:" tail when one is present.
+ */
+export function splitPlaceholder(raw: string | undefined | null): { text: string; bg?: string } {
+  const input = clean(raw);
+  const match = input.match(
+    /null_string_placeholder_for_missing_optional_property_replacement_safety_check[\s\S]*?bg_prompt:\s*([\s\S]*)$/i,
+  );
+  if (match) {
+    return { text: input.slice(0, match.index).trim(), bg: (match[1] ?? "").trim() };
+  }
+  if (/null_string_placeholder/i.test(input)) {
+    return { text: input.replace(/null_string_placeholder[\s\S]*$/i, "").trim() };
+  }
+  return { text: input };
+}
+
 function normalize(raw: unknown, request: DraftRequest): Draft {
   const value = raw as Partial<Draft> | null;
   if (!value || !Array.isArray(value.slides) || value.slides.length === 0) {
@@ -219,16 +258,20 @@ function normalize(raw: unknown, request: DraftRequest): Draft {
   const slides: Slide[] = value.slides
     .filter((s): s is Slide => Boolean(s) && typeof s.headline === "string")
     .slice(0, 8)
-    .map((s) => ({
-      role: s.role,
-      headline: clean(s.headline),
-      sub: clean(s.sub),
-      body: clean(s.body),
-      arabic: s.arabic?.trim(),
-      translation: clean(s.translation),
-      citation: s.citation,
-      bg_prompt: s.bg_prompt?.trim(),
-    }));
+    .map((s) => {
+      const translation = splitPlaceholder(s.translation);
+      const bg = splitPlaceholder(s.bg_prompt);
+      return {
+        role: s.role,
+        headline: clean(s.headline),
+        sub: clean(s.sub),
+        body: clean(s.body),
+        arabic: s.arabic?.trim(),
+        translation: translation.text,
+        citation: s.citation,
+        bg_prompt: bg.text || translation.bg,
+      };
+    });
 
   if (slides.length < 3) throw new DraftError("Model returned too few slides");
 

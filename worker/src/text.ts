@@ -10,6 +10,8 @@ export function clean(input: string | undefined | null): string {
   if (!input) return "";
   return input
     .replace(EMOJI, "")
+    // The account style bans the em dash, so it never reaches a slide.
+    .replace(/\s*—\s*/g, ", ")
     .replace(/[ \t]+/g, " ")
     .replace(/ *\n */g, "\n")
     .replace(/\n{3,}/g, "\n\n")

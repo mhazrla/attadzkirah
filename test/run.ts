@@ -9,6 +9,7 @@ import { readFile } from "node:fs/promises";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { citationLine, parseQuranRef, verifyDraft } from "../worker/src/dalil";
+import { splitPlaceholder } from "../worker/src/gemini";
 import { buildPage } from "../worker/src/slides";
 import { clean, esc } from "../worker/src/text";
 import type { Env } from "../worker/src/env";
@@ -88,6 +89,24 @@ async function main(): Promise<void> {
   equal("clean: collapses blank lines", clean("a\n\n\n\nb"), "a\n\nb");
   equal("clean: trims", clean("  a  "), "a");
   equal("clean: null safe", clean(null), "");
+  equal("clean: replaces the em dash", clean("Cepat — aman"), "Cepat, aman");
+  equal(
+    "split: recovers bg_prompt from a placeholder",
+    splitPlaceholder(
+      "null_string_placeholder_for_missing_optional_property_replacement_safety_check_abc bg_prompt: Abstract teal arch",
+    ),
+    { text: "", bg: "Abstract teal arch" },
+  );
+  equal(
+    "split: leaves real text alone",
+    splitPlaceholder("Setiap orang berada di bawah naungan sedekahnya."),
+    { text: "Setiap orang berada di bawah naungan sedekahnya." },
+  );
+  equal(
+    "split: placeholder alone becomes empty",
+    splitPlaceholder("null_string_placeholder_for_missing_optional_property_replacement_safety_check_xyz"),
+    { text: "" },
+  );
   equal("esc: escapes markup", esc(`<b>"x"&'y'</b>`), "&lt;b&gt;&quot;x&quot;&amp;&#39;y&#39;&lt;/b&gt;");
 
   // --- canonical Qur'an replacement ---------------------------------------
