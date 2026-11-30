@@ -88,8 +88,11 @@ const draft: Draft = {
 };
 
 const fonts = {
-  arabic: `data:font/ttf;base64,${await b64("worker/public/fonts/amiri-quran.ttf")}`,
+  arabic: `data:font/woff2;base64,${await b64("worker/public/fonts/amiri-quran.woff2")}`,
   latin: `data:font/woff2;base64,${await b64("worker/public/fonts/jakarta.woff2")}`,
+  display: `data:font/woff2;base64,${await b64("worker/public/fonts/fraunces.woff2")}`,
+  condensed: `data:font/woff2;base64,${await b64("worker/public/fonts/bebas.woff2")}`,
+  script: `data:font/woff2;base64,${await b64("worker/public/fonts/pinyon.woff2")}`,
 };
 const logos = {
   icon: `data:image/png;base64,${await b64("worker/public/brand/logo-icon.png")}`,

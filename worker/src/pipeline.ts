@@ -17,16 +17,30 @@ export interface JobPatch {
   resolvedStyle?: JobState["resolvedStyle"];
 }
 
-let fontCache: { arabic: string; latin: string } | null = null;
+let fontCache: {
+  arabic: string;
+  latin: string;
+  display: string;
+  condensed: string;
+  script: string;
+} | null = null;
 let logoCache: { icon: string; wordmark: string } | null = null;
 
 async function fonts(env: Env) {
   if (!fontCache) {
-    const arabic = await assetBase64(env, "/a/fonts/amiri-quran.ttf");
-    const latin = await assetBase64(env, "/a/fonts/jakarta.woff2");
+    const [arabic, latin, display, condensed, script] = await Promise.all([
+      assetBase64(env, "/a/fonts/amiri-quran.woff2"),
+      assetBase64(env, "/a/fonts/jakarta.woff2"),
+      assetBase64(env, "/a/fonts/fraunces.woff2"),
+      assetBase64(env, "/a/fonts/bebas.woff2"),
+      assetBase64(env, "/a/fonts/pinyon.woff2"),
+    ]);
     fontCache = {
-      arabic: dataUrl(arabic.base64, "font/ttf"),
+      arabic: dataUrl(arabic.base64, "font/woff2"),
       latin: dataUrl(latin.base64, "font/woff2"),
+      display: dataUrl(display.base64, "font/woff2"),
+      condensed: dataUrl(condensed.base64, "font/woff2"),
+      script: dataUrl(script.base64, "font/woff2"),
     };
   }
   return fontCache;
@@ -44,38 +58,53 @@ async function logos(env: Env) {
   return logoCache;
 }
 
-const FALLBACK_COVER_PROMPT =
-  "Minimal abstract background for an Islamic da'wah poster. Deep teal and warm cream palette, " +
-  "soft geometric arch motif, gentle paper texture, calm lower half with empty space, " +
-  "no text, no letters, no watermark, no people, no animals, empty negative space";
-
-const FALLBACK_DALIL_PROMPT =
-  "Dark textured background for a Qur'an quotation card. Deep green to near black gradient, " +
-  "faint gold geometric pattern in the corners, large empty centre, " +
-  "no text, no letters, no watermark, no people, no animals, empty negative space";
-
-const STYLE_PROMPT: Record<StyleId, string> = {
-  editorial: "soft natural daylight, matte paper, muted cream and deep green",
-  bold: "flat graphic composition, vivid teal and yellow, high contrast, studio light",
-  dark: "low-key near-black scene, muted gold highlights, dramatic shadows",
-  cinematic: "cinematic lighting, deep teal shadows, warm gold rim light, atmospheric haze",
-  luxury: "high-key cream and warm beige, soft daylight, marble and arches, airy and minimal",
-  textured: "warm handmade paper texture, matte fibers, muted sage and sand, soft daylight",
+const FALLBACK_COVER_PROMPT: Record<StyleId, string> = {
+  editorial:
+    "warm cream textured paper background with soft natural window light, subtle sage green botanical shadow, calm editorial still life, large empty center for typography",
+  bold:
+    "bold abstract Islamic poster background, vivid teal and deep green geometric blocks, strong yellow accent light, clean modern graphic composition, large empty area",
+  dark:
+    "dark moody mosque interior with muted gold light, deep shadow, near-black and emerald tones, cinematic atmosphere, large calm empty center",
+  cinematic:
+    "cinematic dark teal Islamic architecture at dusk, warm golden rim light, atmospheric haze, dramatic depth of field, large empty center for text",
+  luxury:
+    "elegant light cream marble surface with soft daylight, subtle Islamic arch shadow, refined gold accents, airy premium minimal background, large empty center",
+  textured:
+    "warm handmade paper texture with visible fibers and subtle crumpled detail, muted sand and sage tones, soft natural daylight, artisan tactile background, large empty center",
 };
+
+const FALLBACK_DALIL_PROMPT: Record<StyleId, string> = {
+  editorial:
+    "soft dark green textured background, faint paper grain, gentle natural light, calm empty center for Arabic text",
+  bold:
+    "deep teal graphic background with subtle geometric pattern, strong contrast, clean empty center for Arabic text",
+  dark:
+    "near-black textured background with faint muted gold geometric pattern, dramatic low-key light, large empty center",
+  cinematic:
+    "dark cinematic teal background with warm gold atmospheric light, subtle haze, large empty center for Arabic text",
+  luxury:
+    "light cream textured paper with subtle gold geometric arch pattern, soft daylight, elegant empty center for Arabic text",
+  textured:
+    "warm sand handmade paper texture, subtle sage geometric pattern, soft daylight, calm empty center for Arabic text",
+};
+
+const NEGATIVE =
+  "no text, no letters, no words, no watermark, no logo, no people, no faces, no animals";
 
 function pickPrompt(
   draft: Draft,
   role: "cover" | "dalil",
-  fallback: string,
+  fallback: Record<StyleId, string>,
   style: StyleId,
 ): string {
   const slide = draft.slides.find((s) => s.role === role);
   const base = slide?.bg_prompt?.trim();
-  const prompt = base && base.length > 20 ? base : fallback;
-  const withStyle = /no text/i.test(prompt) ? prompt : `${prompt}, ${STYLE_PROMPT[style]}`;
-  return /no text/i.test(withStyle)
-    ? withStyle
-    : `${withStyle}, no text, no letters, no watermark, no people, no animals, empty negative space`;
+  const prompt = base && base.length > 20 ? base : fallback[style];
+  const mood = STYLE_PROMPTS[style];
+  const withStyle = prompt.toLowerCase().includes(mood.toLowerCase().slice(0, 24))
+    ? prompt
+    : `${prompt}, ${mood}`;
+  return /no text/i.test(withStyle) ? withStyle : `${withStyle}, ${NEGATIVE}`;
 }
 
 export function buildMarkdown(draft: Draft, notes: string[]): string {

@@ -195,7 +195,13 @@ async function main(): Promise<void> {
     draft: draftWith(slides),
     style: "editorial",
     backgrounds: {},
-    fonts: { arabic: "data:font/ttf;base64,AA==", latin: "data:font/woff2;base64,AA==" },
+    fonts: {
+      arabic: "data:font/ttf;base64,AA==",
+      latin: "data:font/woff2;base64,AA==",
+      display: "data:font/woff2;base64,AA==",
+      condensed: "data:font/woff2;base64,AA==",
+      script: "data:font/woff2;base64,AA==",
+    },
     logos: { icon: "data:image/png;base64,AA==", wordmark: "data:image/png;base64,AA==" },
   });
   equal("buildPage: ig selector count", page.slides.ig.length, slides.length);

@@ -101,21 +101,24 @@ other styles.
 
 `/style` defaults to **Random**: each job picks one of the six curated
 directions. You can pin a style, and the finished-post buttons can re-render
-with another style.
+with another style. Each style has its own layout/composition, not just a color
+swap.
 
 | Id | Look |
 | --- | --- |
-| `editorial` | Cream paper, deep green text, teal rules, dark CTA |
-| `bold` | Teal point slides, heavy headlines, yellow accents |
-| `dark` | Near-black canvas, cream text, muted gold |
-| `cinematic` | Dark teal spotlight, gold subheads, photo-led covers |
-| `luxury` | Light cream veil over photo, gold rules, dark ink |
-| `textured` | Warm paper, typography-led, sage/green accents |
+| `editorial` | Warm paper, Fraunces serif, torn-paper photo cover, teal rules, calm magazine feel |
+| `bold` | Bebas Neue condensed, diagonal photo cover, vivid teal/yellow graphic blocks |
+| `dark` | Near-black cinematic, inset gold frame, Fraunces serif, muted gold accents |
+| `cinematic` | Letterbox film-still, dark teal grade, gold rim light, dramatic photo-led mood |
+| `luxury` | Light cream, arched photo window, thin gold frame, refined Fraunces typography |
+| `textured` | Handmade paper grain, taped photo print cover, stamp number, sage/green ink |
 
-The styles share the At-Tadzkirah identity (logo, handles, palette, fonts) and
-are original compositions inspired by common dakwah visual directions, not
-copies of specific Behance works. Text is fitted to its box by a small script,
-so a long headline shrinks instead of clipping.
+All styles share the At-Tadzkirah identity (logo, handles, palette) and use a
+mixed type system: Plus Jakarta Sans (UI/body), Fraunces (display serif), Bebas
+Neue (bold condensed), Pinyon Script (accent), and Amiri Quran (ayat). Layout
+patterns are inspired by Behance dakwah references and adapted into an original
+design system for this brand. Text is fitted to its box by a small script, so a
+long headline shrinks instead of clipping.
 
 ## Setup
 
@@ -205,7 +208,7 @@ worker/
     text.ts       cleaning and escaping
   public/
     quran/        114 surah files plus index.json
-    fonts/        Amiri Quran (Arabic), Plus Jakarta Sans (Latin), OFL
+    fonts/        Amiri Quran, Plus Jakarta Sans, Fraunces, Bebas Neue, Pinyon Script (OFL)
     brand/        logo icon and wordmark
 scripts/
   fetch-quran.mjs download and split the corpus

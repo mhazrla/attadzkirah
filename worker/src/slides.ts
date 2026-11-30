@@ -19,7 +19,7 @@ export interface BuildInput {
   draft: Draft;
   style: StyleId;
   backgrounds: { cover?: string; dalil?: string };
-  fonts: { arabic: string; latin: string };
+  fonts: { arabic: string; latin: string; display: string; condensed: string; script: string };
   logos: { icon: string; wordmark: string };
 }
 
@@ -49,6 +49,18 @@ const bgFor = (slide: Slide, input: BuildInput): string | null => {
   return null;
 };
 
+function fxLayer(): string {
+  return `<div class="fx"><div class="fx-grain"></div><div class="fx-pattern"></div><div class="fx-vignette"></div></div>`;
+}
+
+function frameLayer(): string {
+  return `<div class="frame"><span class="fc tr"></span><span class="fc bl"></span></div>`;
+}
+
+function ornament(): string {
+  return `<div class="orn-row center"><span class="orn-line"></span><span class="orn-block"></span><span class="orn-line"></span></div>`;
+}
+
 function slideHtml(
   slide: Slide,
   index: number,
@@ -67,6 +79,7 @@ function slideHtml(
   if (slide.role === "cover") {
     inner = `
       <div class="box" data-box>
+        <p class="kicker">Pengingat</p>
         <div class="rule"></div>
         <h1 class="headline" data-fit data-min="48">${esc(slide.headline)}</h1>
         ${slide.sub ? `<p class="sub" data-fit data-min="22">${esc(slide.sub)}</p>` : ""}
@@ -75,6 +88,7 @@ function slideHtml(
     inner = `
       <div class="box center${slide.arabic ? "" : " no-arabic"}" data-box>
         <p class="label">Dalil</p>
+        ${ornament()}
         ${slide.arabic ? `<p class="arabic" dir="rtl" data-fit data-min="30">${esc(slide.arabic)}</p>` : ""}
         ${slide.translation ? `<p class="translation" data-fit data-min="22">${esc(slide.translation)}</p>` : ""}
       </div>
@@ -82,7 +96,9 @@ function slideHtml(
   } else if (slide.role === "cta") {
     inner = `
       <div class="box center" data-box>
+        <p class="kicker">Ikuti</p>
         <img class="wordmark" src="${input.logos.wordmark}" alt="">
+        <div class="rule rule-center"></div>
         <h2 class="headline" data-fit data-min="40">${esc(slide.headline)}</h2>
         ${slide.body ? `<p class="body" data-fit data-min="22">${esc(slide.body)}</p>` : ""}
         <div class="handles">
@@ -95,6 +111,7 @@ function slideHtml(
     inner = `
       <div class="box center" data-box>
         <p class="label">Nukilan</p>
+        ${ornament()}
         <p class="headline" data-fit data-min="30">${esc(slide.body || slide.headline)}</p>
         ${slide.citation?.ref ? `<p class="citation">${esc(slide.citation.ref)}</p>` : ""}
       </div>`;
@@ -103,6 +120,7 @@ function slideHtml(
     inner = `
       <div class="box" data-box>
         <div class="num">${number}</div>
+        <div class="rule"></div>
         <h2 class="headline" data-fit data-min="40">${esc(slide.headline)}</h2>
         ${slide.body ? `<p class="body" data-fit data-min="22">${esc(slide.body)}</p>` : ""}
       </div>`;
@@ -111,6 +129,8 @@ function slideHtml(
   return `
 <section class="slide ${size.cls} s-${input.style} ${layoutOf(slide)}" data-slide="${id}">
   ${bgDiv}
+  ${fxLayer()}
+  ${frameLayer()}
   <div class="pad">
     <div class="top"><img class="logo" src="${input.logos.icon}" alt=""><span class="brand">${esc(BRAND.name)}</span></div>
     ${inner}
@@ -125,9 +145,12 @@ export function buildPage(input: BuildInput): BuiltPage {
   const tk = input.draft.slides.map((s, i) => slideHtml(s, i, total, "tiktok", input));
 
   const css = `
-@font-face{font-family:'AmiriQuran';src:url('${input.fonts.arabic}') format('truetype');font-weight:400;font-display:block}
+@font-face{font-family:'AmiriQuran';src:url('${input.fonts.arabic}') format('woff2');font-weight:400;font-display:block}
 @font-face{font-family:'Jakarta';src:url('${input.fonts.latin}') format('woff2');font-weight:200 800;font-display:block}
-:root{--teal:#00AE9C;--teal-deep:#00786C;--ink:#0B2421;--cream:#F7F3E9;--gold:#FFEC3C;--midnight:#07211E;--gold-muted:#E8C766}
+@font-face{font-family:'Fraunces';src:url('${input.fonts.display}') format('woff2');font-weight:300 900;font-display:block}
+@font-face{font-family:'Bebas';src:url('${input.fonts.condensed}') format('woff2');font-weight:400;font-display:block}
+@font-face{font-family:'Pinyon';src:url('${input.fonts.script}') format('woff2');font-weight:400;font-display:block}
+:root{--teal:#00AE9C;--teal-deep:#00786C;--ink:#0B2421;--cream:#F7F3E9;--gold:#FFEC3C;--midnight:#07211E;--gold-muted:#E8C766;--paper:#FBF7EF}
 ${BASE_CSS}
 ${STYLE_CSS[input.style]}
 `;
