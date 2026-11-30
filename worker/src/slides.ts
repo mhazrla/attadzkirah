@@ -73,7 +73,7 @@ function slideHtml(
       </div>`;
   } else if (slide.role === "dalil") {
     inner = `
-      <div class="box center" data-box>
+      <div class="box center${slide.arabic ? "" : " no-arabic"}" data-box>
         <p class="label">Dalil</p>
         ${slide.arabic ? `<p class="arabic" dir="rtl" data-fit data-min="30">${esc(slide.arabic)}</p>` : ""}
         ${slide.translation ? `<p class="translation" data-fit data-min="22">${esc(slide.translation)}</p>` : ""}
@@ -105,8 +105,7 @@ function slideHtml(
         <div class="num">${number}</div>
         <h2 class="headline" data-fit data-min="40">${esc(slide.headline)}</h2>
         ${slide.body ? `<p class="body" data-fit data-min="22">${esc(slide.body)}</p>` : ""}
-      </div>
-      <div class="foot"><span>${esc(BRAND.name)}</span><span>${page}</span></div>`;
+      </div>`;
   }
 
   return `

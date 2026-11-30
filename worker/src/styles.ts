@@ -36,7 +36,7 @@ body{font-family:'Jakarta',system-ui,-apple-system,sans-serif;-webkit-font-smoot
 .rule{height:5px;width:110px;background:var(--gold)}
 .handles{display:flex;flex-direction:column;gap:8px;font-size:29px;font-weight:600}
 .wordmark{height:104px;width:auto}
-.l-cover,.l-dalil,.l-quote{color:var(--cream)}
+.l-cover,.l-dalil,.l-quote{color:#F7F3E9}
 .l-cover .headline{font-size:100px}
 .l-cover .box{gap:22px}
 .l-poin{background:var(--cream);color:var(--ink)}
@@ -45,6 +45,7 @@ body{font-family:'Jakarta',system-ui,-apple-system,sans-serif;-webkit-font-smoot
 .l-cta .box{gap:30px}
 .l-cta .headline{font-size:72px}
 .l-dalil .box{gap:34px}
+.l-dalil .box.no-arabic .translation{font-size:44px;line-height:1.48;max-width:94%}
 .l-dalil .arabic{max-width:100%}
 `;
 
@@ -66,6 +67,7 @@ const BOLD = `
 .s-bold.l-poin{background:#00AE9C;color:#07211E}
 .s-bold.l-poin .num{color:#07211E;opacity:.18;font-size:200px}
 .s-bold.l-poin .body{font-weight:600}
+.s-bold.l-poin .logo{filter:brightness(0) saturate(100%) opacity(.85)}
 .s-bold .rule{background:#FFEC3C;height:8px;width:140px}
 .s-bold.l-cta{background:#07211E;color:#F7F3E9}
 .s-bold.l-cta .headline{color:#FFEC3C}
