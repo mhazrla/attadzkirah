@@ -200,15 +200,14 @@ function send(
   body: unknown,
   signal: AbortSignal,
 ): Promise<Response> {
-  return fetch(
-    `${API}/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`,
-    {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-      signal,
-    },
-  );
+  return fetch(`${API}/${encodeURIComponent(model)}:generateContent`, {
+    method: "POST",
+    // The key travels in a header, not the query string, so it never lands in
+    // logs or error messages.
+    headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+    body: JSON.stringify(body),
+    signal,
+  });
 }
 
 function normalize(raw: unknown, request: DraftRequest): Draft {

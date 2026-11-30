@@ -298,7 +298,7 @@ export async function runJob(
     console.error("job failed", message);
     await patch({ status: "error", error: message, updatedAt: Date.now() });
     await status(
-      `Could not finish this carousel.\n\n${message}\n\nTry again with /buat or /isu.`,
+      `Could not finish this carousel.\n\n${message}\n\nTry again with /create or /link.`,
     );
   }
 }

@@ -8,7 +8,7 @@ The bot UI and this README are in English. The generated content is in
 Indonesian, because that is what the account publishes.
 
 ```
-/buat Keutamaan sedekah
+/create Keutamaan sedekah
 ```
 
 ## What a run produces
@@ -76,14 +76,17 @@ corpus, and the notes say so.
 
 | Command | Purpose |
 | --- | --- |
-| `/buat <topic>` | Build a carousel from a topic |
-| `/isu <link>` | Build a carousel from a page you send |
-| `/gaya` | Choose a visual style |
+| `/create <topic>` | Build a carousel from a topic |
+| `/link <url>` | Build a carousel from a page you send |
+| `/style` | Choose a visual style |
 | `/status` | Show the last job |
 | `/export` | Resend the script as Markdown |
 | `/cancel` | Clear the current job |
 | `/help` | Usage |
 | `/id` | Print the chat id, for `OWNER_CHAT_ID` |
+
+The earlier Indonesian names `/buat`, `/isu` and `/gaya` still work as aliases,
+but the command menu only lists the English names.
 
 After a carousel is delivered the bot offers **Regenerate**, **Text only**, and
 the two other styles.
@@ -207,10 +210,36 @@ accusing individuals; no partisan politics, takfir or sectarian attacks; no
 news claims that the source does not support; and no promise of reward or
 punishment beyond what the cited text says.
 
+## Security
+
+- **Telegram webhook.** Every update must carry the
+  `X-Telegram-Bot-Api-Secret-Token` header that `/setup` registered. The value
+  is compared in constant time and a mismatch gets `403`. Updates are accepted
+  as `POST` only, and malformed JSON is rejected before any work is done.
+- **Who can run jobs.** `OWNER_CHAT_ID` is an allowlist; when it is unset,
+  anyone who finds the bot can start jobs. Send `/id` and add the number to the
+  secret to close it.
+- **Input size.** A topic or URL longer than 600 characters is refused before
+  it reaches Gemini.
+- **One job per chat.** `JobDO` answers `409` while a job is queued, drafting or
+  rendering, so a chat cannot stack expensive runs.
+- **Secrets.** The Gemini key travels in the `x-goog-api-key` header, never in a
+  query string, so it cannot appear in request logs or error text. The bot
+  token, API key and webhook secret are Wrangler secrets; `.dev.vars` is
+  gitignored and only used locally.
+- **Assets.** `/a/` serves only `/quran/`, `/fonts/` and `/brand/`; anything
+  else returns 404, so the proxy cannot reach other files in the bundle.
+- **Admin routes.** `/setup/<secret>` and `/selftest/<secret>` compare the path
+  segment in constant time and return 404 when it does not match.
+- **No retention.** Slides and backgrounds exist only in memory for one
+  request. The Durable Object keeps the last job's text and the chosen style,
+  and only that chat can read them.
+
 ## Limits
 
 - Hadith and kitab text is not checked against a corpus, only its metadata.
-- One job per chat at a time. Starting a new job replaces the last one.
+- One job per chat at a time. A new job is refused while one is running; once
+  it finishes, the next job replaces it.
 - The corpus is Indonesian-only, matching the account's audience.
 - Free tiers change. Check Gemini, Workers AI and Browser Rendering quotas
   before pointing a large audience at the bot.

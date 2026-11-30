@@ -25,12 +25,21 @@ export class JobDO {
 
     switch (body.op) {
       case "start": {
+        const current = await this.state.storage.get<JobState>(KEY);
+        if (
+          current &&
+          (current.status === "queued" ||
+            current.status === "drafting" ||
+            current.status === "rendering")
+        ) {
+          return Response.json({ error: "busy" }, { status: 409 });
+        }
         const now = Date.now();
         const job: JobState = {
           id: crypto.randomUUID(),
           chatId: Number(body.chatId),
           kind: body.kind === "link" ? "link" : "topic",
-          text: String(body.text ?? "").slice(0, 4000),
+          text: String(body.text ?? "").slice(0, 600),
           style: (body.style as StyleId) ?? "editorial",
           status: "queued",
           createdAt: now,

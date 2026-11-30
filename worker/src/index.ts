@@ -17,14 +17,17 @@ import type { JobState, StyleId } from "./types";
 export { JobDO } from "./session";
 
 const COMMANDS = [
-  { command: "buat", description: "Create a carousel from a topic" },
-  { command: "isu", description: "Create a carousel from a link" },
-  { command: "gaya", description: "Choose the visual style" },
+  { command: "create", description: "Create a carousel from a topic" },
+  { command: "link", description: "Create a carousel from a link" },
+  { command: "style", description: "Choose the visual style" },
   { command: "status", description: "Show the last job" },
   { command: "export", description: "Resend the script as Markdown" },
   { command: "cancel", description: "Clear the current job" },
   { command: "help", description: "How to use this bot" },
 ];
+
+/** Longest topic or URL accepted. Protects the model call from a wall of text. */
+const MAX_INPUT = 600;
 
 const HELP = `At-Tadzkirah TV carousel bot
 
@@ -32,13 +35,14 @@ Send a topic or a link and the bot returns a ready-to-post carousel:
 Instagram 4:5 slides, TikTok 9:16 slides, two captions and a Markdown script.
 
 Commands
-/buat <topic>   create a carousel from a topic
-/isu <link>     create a carousel from a page you send
-/gaya           change the visual style
-/status         show the last job
-/export         resend the script as Markdown
-/cancel         clear the current job
-/help           this message
+/create <topic>   create a carousel from a topic
+/link <url>       create a carousel from a page you send
+/style            choose the visual style
+/status           show the last job
+/export           resend the script as Markdown
+/cancel           clear the current job
+/help             this message
+/id               show this chat's id
 
 Every Qur'an citation is checked against a local corpus and the Arabic text is
 replaced with the canonical ayah. Hadith and kitab citations are formatted from
@@ -65,19 +69,24 @@ async function readJob(env: Env, chatId: number): Promise<JobState | null> {
   return (await res.json()) as JobState | null;
 }
 
+type StartResult = { ok: true; job: JobState } | { ok: false; busy: true };
+
 async function startJob(
   env: Env,
   chatId: number,
   kind: "topic" | "link",
   text: string,
   style: StyleId,
-): Promise<JobState> {
+): Promise<StartResult> {
   const res = await jobStub(env, chatId).fetch("https://do/start", {
     method: "POST",
     body: JSON.stringify({ op: "start", chatId, kind, text, style }),
   });
-  return (await res.json()) as JobState;
+  if (res.status === 409) return { ok: false, busy: true };
+  return { ok: true, job: (await res.json()) as JobState };
 }
+
+const BUSY = "A carousel is already running in this chat. Wait for it to finish, or send /cancel.";
 
 async function stylePref(env: Env, chatId: number): Promise<StyleId | null> {
   const res = await jobStub(env, chatId).fetch("https://do/prefs", {
@@ -122,7 +131,12 @@ async function handleMessage(env: Env, chatId: number, text: string): Promise<vo
       return;
     }
     case "id": {
-      await sendMessage(env, chatId, `Chat id: ${chatId}`);
+      await sendMessage(
+        env,
+        chatId,
+        `Chat id: ${chatId}\n\nTo make this bot private, set OWNER_CHAT_ID to this number ` +
+          `(comma-separated for several chats) and only those chats can start jobs.`,
+      );
       return;
     }
     case "gaya":
@@ -136,24 +150,36 @@ async function handleMessage(env: Env, chatId: number, text: string): Promise<vo
     case "buat":
     case "create": {
       if (!owner) return void (await sendMessage(env, chatId, "This bot is read-only for this chat."));
-      if (!argument) return void (await sendMessage(env, chatId, "Usage: /buat <topic>"));
+      if (!argument) return void (await sendMessage(env, chatId, "Usage: /create <topic>"));
+      if (argument.length > MAX_INPUT) {
+        return void (await sendMessage(
+          env,
+          chatId,
+          `That topic is too long (${argument.length}/${MAX_INPUT} characters). Send a shorter one.`,
+        ));
+      }
       const job = await readJob(env, chatId);
-      await startJob(env, chatId, "topic", argument, await currentStyle(env, chatId, job));
+      const started = await startJob(env, chatId, "topic", argument, await currentStyle(env, chatId, job));
+      if (!started.ok) await sendMessage(env, chatId, BUSY);
       return;
     }
     case "isu":
     case "link": {
       if (!owner) return void (await sendMessage(env, chatId, "This bot is read-only for this chat."));
       if (!/^https?:\/\//i.test(argument)) {
-        return void (await sendMessage(env, chatId, "Usage: /isu <https://...>"));
+        return void (await sendMessage(env, chatId, "Usage: /link <https://...>"));
+      }
+      if (argument.length > MAX_INPUT) {
+        return void (await sendMessage(env, chatId, "That link is too long. Send a shorter URL."));
       }
       const job = await readJob(env, chatId);
-      await startJob(env, chatId, "link", argument, await currentStyle(env, chatId, job));
+      const started = await startJob(env, chatId, "link", argument, await currentStyle(env, chatId, job));
+      if (!started.ok) await sendMessage(env, chatId, BUSY);
       return;
     }
     case "status": {
       const job = await readJob(env, chatId);
-      if (!job) return void (await sendMessage(env, chatId, "No job yet. Start with /buat <topic>."));
+      if (!job) return void (await sendMessage(env, chatId, "No job yet. Start with /create <topic>."));
       await sendMessage(
         env,
         chatId,
@@ -228,27 +254,53 @@ async function handleCallback(
     const style = (STYLE_IDS.includes(a as StyleId) ? a : "editorial") as StyleId;
     await saveStylePref(env, chatId, style);
 
-    // "/gaya" only stores the choice; the buttons under a finished carousel
+    // "/style" only stores the choice; the buttons under a finished carousel
     // re-render it in the new style.
     if (b === "next") {
-      await sendMessage(env, chatId, `Style set to ${STYLE_LABELS[style]}. Send /buat <topic> to use it.`);
+      await sendMessage(env, chatId, `Style set to ${STYLE_LABELS[style]}. Send /create <topic> to use it.`);
       return;
     }
 
     const job = await readJob(env, chatId);
     if (!job) {
-      await sendMessage(env, chatId, `Style set to ${STYLE_LABELS[style]}. Send /buat <topic> to use it.`);
+      await sendMessage(env, chatId, `Style set to ${STYLE_LABELS[style]}. Send /create <topic> to use it.`);
       return;
     }
-    await startJob(env, chatId, job.kind, job.text, style);
+    const restarted = await startJob(env, chatId, job.kind, job.text, style);
+    if (!restarted.ok) await sendMessage(env, chatId, BUSY);
     return;
   }
 
   if (action === "regen") {
     const job = await readJob(env, chatId);
     if (!job) return void (await sendMessage(env, chatId, "Nothing to regenerate."));
-    await startJob(env, chatId, job.kind, job.text, job.style);
+    const restarted = await startJob(env, chatId, job.kind, job.text, job.style);
+    if (!restarted.ok) await sendMessage(env, chatId, BUSY);
   }
+}
+
+/** Constant-time comparison so a secret cannot be probed through response timing. */
+async function safeEqual(a: string, b: string): Promise<boolean> {
+  const encoder = new TextEncoder();
+  const [da, db] = await Promise.all([
+    crypto.subtle.digest("SHA-256", encoder.encode(a)),
+    crypto.subtle.digest("SHA-256", encoder.encode(b)),
+  ]);
+  const x = new Uint8Array(da);
+  const y = new Uint8Array(db);
+  let diff = 0;
+  for (let i = 0; i < x.length; i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  return diff === 0;
+}
+
+/** Cached so /health does not call the Telegram API on every request. */
+let cachedBot: { at: number; username?: string } | null = null;
+
+async function botUsername(env: Env): Promise<string | undefined> {
+  if (cachedBot && Date.now() - cachedBot.at < 300_000) return cachedBot.username;
+  const me = await getMe(env).catch(() => ({ username: undefined }));
+  cachedBot = { at: Date.now(), username: me.username };
+  return cachedBot.username;
 }
 
 export default {
@@ -256,15 +308,20 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname.startsWith("/a/")) {
-      const target = new URL(url.pathname.slice(2) + url.search, url.origin);
+      // Only the bundled corpus, fonts and brand files are public.
+      const internal = url.pathname.slice(2);
+      const allowed = ["/quran/", "/fonts/", "/brand/"].some((prefix) =>
+        internal.startsWith(prefix),
+      );
+      if (!allowed || internal.includes("..")) return new Response("not found", { status: 404 });
+      const target = new URL(internal + url.search, url.origin);
       return env.ASSETS.fetch(new Request(target.toString(), request));
     }
 
     if (url.pathname === "/health") {
-      const me = await getMe(env).catch(() => ({ username: undefined }));
       return Response.json({
         ok: true,
-        bot: me.username,
+        bot: await botUsername(env),
         brand: BRAND.name,
         styles: STYLE_IDS,
       });
@@ -272,7 +329,7 @@ export default {
 
     if (url.pathname.startsWith("/selftest/")) {
       const secret = url.pathname.slice("/selftest/".length);
-      if (!env.WEBHOOK_SECRET || secret !== env.WEBHOOK_SECRET) {
+      if (!env.WEBHOOK_SECRET || !(await safeEqual(secret, env.WEBHOOK_SECRET))) {
         return new Response("not found", { status: 404 });
       }
       try {
@@ -287,7 +344,7 @@ export default {
 
     if (url.pathname.startsWith("/setup/")) {
       const secret = url.pathname.slice("/setup/".length);
-      if (!env.WEBHOOK_SECRET || secret !== env.WEBHOOK_SECRET) {
+      if (!env.WEBHOOK_SECRET || !(await safeEqual(secret, env.WEBHOOK_SECRET))) {
         return new Response("not found", { status: 404 });
       }
       const webhook = await setWebhook(env, `${url.origin}/webhook/${env.WEBHOOK_SECRET}`);
@@ -299,14 +356,19 @@ export default {
       if (request.method !== "POST") return new Response("method not allowed", { status: 405 });
       const expected = webhookSecretToken(env);
       const received = request.headers.get("x-telegram-bot-api-secret-token") ?? "";
-      if (!expected || received !== expected) {
+      if (!expected || !(await safeEqual(received, expected))) {
         return new Response("forbidden", { status: 403 });
       }
 
-      const update = (await request.json()) as {
+      let update: {
         message?: { chat?: { id?: number }; text?: string };
         callback_query?: { id?: string; data?: string; message?: { chat?: { id?: number } } };
       };
+      try {
+        update = (await request.json()) as typeof update;
+      } catch {
+        return new Response("bad request", { status: 400 });
+      }
 
       if (update.message?.chat?.id && typeof update.message.text === "string") {
         await handleMessage(env, update.message.chat.id, update.message.text);
@@ -321,6 +383,7 @@ export default {
       return new Response("ok");
     }
 
-    return new Response("At-Tadzkirah carousel bot", { status: 200 });
+    if (url.pathname === "/") return new Response("At-Tadzkirah carousel bot", { status: 200 });
+    return new Response("not found", { status: 404 });
   },
 };
