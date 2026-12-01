@@ -247,6 +247,8 @@ async function main(): Promise<void> {
   for (const style of STYLE_IDS) {
     const built = buildPage({ draft: draftWith(slides.slice(0, 2)), style, backgrounds: {}, fonts, logos });
     check(`styles: ${style} renders class`, built.html.includes(`s-${style}`));
+    const thumb = await readFile(join(publicDir, "styles", `${style}.jpg`));
+    check(`styles: ${style} thumbnail exists`, thumb.byteLength > 5_000);
   }
 
   // --- AI design spec & safety ---------------------------------------------

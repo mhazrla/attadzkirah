@@ -83,6 +83,16 @@ export async function answerCallbackQuery(
   await tg(env, "answerCallbackQuery", payload).catch(() => undefined);
 }
 
+async function postForm<T>(env: Env, method: string, form: FormData): Promise<T> {
+  const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/${method}`, {
+    method: "POST",
+    body: form,
+  });
+  const data = (await res.json()) as TgResponse<T>;
+  if (!data.ok) throw new Error(`Telegram ${method}: ${data.description ?? res.status}`);
+  return data.result as T;
+}
+
 export async function sendDocumentBytes(
   env: Env,
   chatId: number,
@@ -95,13 +105,8 @@ export async function sendDocumentBytes(
   form.append("chat_id", String(chatId));
   form.append("document", new Blob([bytes], { type: mime }), name);
   if (caption) form.append("caption", caption.slice(0, 1024));
-  const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendDocument`, {
-    method: "POST",
-    body: form,
-  });
-  const data = (await res.json()) as TgResponse<{ message_id: number }>;
-  if (!data.ok) throw new Error(`Telegram sendDocument: ${data.description ?? res.status}`);
-  return data.result?.message_id ?? 0;
+  const result = await postForm<{ message_id: number }>(env, "sendDocument", form);
+  return result?.message_id ?? 0;
 }
 
 /**
@@ -132,13 +137,48 @@ export async function sendAlbum(
     chunk.forEach((item, i) => {
       form.append(`file${i}`, new Blob([item.bytes], { type: "image/png" }), item.name);
     });
-    const res = await fetch(
-      `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMediaGroup`,
-      { method: "POST", body: form },
+    const result = await postForm<Array<{ message_id: number }>>(env, "sendMediaGroup", form);
+    for (const message of result ?? []) ids.push(message.message_id);
+  }
+  return ids;
+}
+
+/** Send preview images as compressed photo albums with per-image captions. */
+export async function sendPhotoAlbum(
+  env: Env,
+  chatId: number,
+  items: Array<{ bytes: Uint8Array; name: string; caption?: string }>,
+): Promise<number[]> {
+  const ids: number[] = [];
+  for (let start = 0; start < items.length; start += 10) {
+    const chunk = items.slice(start, start + 10);
+    if (chunk.length === 1) {
+      const only = chunk[0]!;
+      const form = new FormData();
+      form.append("chat_id", String(chatId));
+      form.append("photo", new Blob([only.bytes], { type: "image/jpeg" }), only.name);
+      if (only.caption) form.append("caption", only.caption.slice(0, 1024));
+      const res = await postForm<{ message_id: number }>(env, "sendPhoto", form);
+      ids.push(res.message_id);
+      continue;
+    }
+    const form = new FormData();
+    form.append("chat_id", String(chatId));
+    form.append(
+      "media",
+      JSON.stringify(
+        chunk.map((item, i) => ({
+          type: "photo",
+          media: `attach://file${i}`,
+          ...(item.caption ? { caption: item.caption.slice(0, 1024) } : {}),
+        })),
+      ),
     );
-    const data = (await res.json()) as TgResponse<Array<{ message_id: number }>>;
-    if (!data.ok) throw new Error(`Telegram sendMediaGroup: ${data.description ?? res.status}`);
-    for (const message of data.result ?? []) ids.push(message.message_id);
+    chunk.forEach((item, i) => {
+      form.append(`file${i}`, new Blob([item.bytes], { type: "image/jpeg" }), item.name);
+    });
+    const result = await postForm<Array<{ message_id: number }>>(env, "sendMediaGroup", form);
+    for (const message of result ?? []) ids.push(message.message_id);
   }
   return ids;
 }

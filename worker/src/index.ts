@@ -1,12 +1,19 @@
-﻿import type { Env } from "./env";
+﻿import { asset, type Env } from "./env";
 import { buildMarkdown, selfTest } from "./pipeline";
 import { BRAND } from "./slides";
-import { isStyleId, STYLE_IDS, STYLE_LABELS, type StyleChoice } from "./styles";
+import {
+  isStyleId,
+  STYLE_DESCRIPTIONS,
+  STYLE_IDS,
+  STYLE_LABELS,
+  type StyleChoice,
+} from "./styles";
 import {
   answerCallbackQuery,
   getMe,
   sendDocumentBytes,
   sendMessage,
+  sendPhotoAlbum,
   setMyCommands,
   setWebhook,
   webhookSecretToken,
@@ -22,6 +29,7 @@ const COMMANDS = [
   { command: "link", description: "Create a post from a link" },
   { command: "ref", description: "Manage a custom design reference" },
   { command: "style", description: "Choose the visual style" },
+  { command: "styles", description: "Preview all 13 design styles with images" },
   { command: "status", description: "Show the last job" },
   { command: "export", description: "Resend the script as Markdown" },
   { command: "cancel", description: "Clear the current job" },
@@ -43,7 +51,8 @@ Commands
 /single <topic>          shortcut for a single image
 /link <url>              create from a page you send
 /ref                     check or clear (/ref clear) your saved design reference
-/style                   choose or randomise the visual style
+/style                   choose or randomise the visual style (/style <id>)
+/styles                  send sample images of all 13 design styles
 /status                  show the last job
 /export                  resend the script as Markdown
 /cancel                  clear the current job
@@ -208,6 +217,34 @@ function parseCreateArgs(raw: string): {
   return { format, count, text };
 }
 
+function stylePickerButtons(): InlineButton[][] {
+  const styleButtons: InlineButton[] = [
+    { text: "Random", callback_data: "style:random:next" },
+    ...STYLE_IDS.map((style) => ({ text: STYLE_LABELS[style], callback_data: `style:${style}:next` })),
+  ];
+  const buttons: InlineButton[][] = [
+    [{ text: `Preview all ${STYLE_IDS.length} styles (images)`, callback_data: "styles:gallery" }],
+  ];
+  for (let i = 0; i < styleButtons.length; i += 2) buttons.push(styleButtons.slice(i, i + 2));
+  return buttons;
+}
+
+async function sendStyleGallery(env: Env, chatId: number): Promise<void> {
+  const items = await Promise.all(
+    STYLE_IDS.map(async (id, i) => {
+      const res = await asset(env, `/a/styles/${id}.jpg`);
+      if (!res.ok) throw new Error(`Style preview ${id}.jpg -> HTTP ${res.status}`);
+      return {
+        bytes: new Uint8Array(await res.arrayBuffer()),
+        name: `${id}.jpg`,
+        caption: `${i + 1}. ${STYLE_LABELS[id]} (/style ${id})\n${STYLE_DESCRIPTIONS[id]}`,
+      };
+    }),
+  );
+  await sendPhotoAlbum(env, chatId, items);
+  await sendMessage(env, chatId, "Pick a style below, or leave it on Random.", stylePickerButtons());
+}
+
 async function launchJob(
   env: Env,
   chatId: number,
@@ -294,15 +331,27 @@ async function handleMessage(env: Env, chatId: number, msg: TgMessage): Promise<
       );
       return;
     }
+    case "styles":
+    case "preview": {
+      await sendStyleGallery(env, chatId);
+      return;
+    }
     case "gaya":
     case "style": {
-      const styleButtons: InlineButton[] = [
-        { text: "Random", callback_data: "style:random:next" },
-        ...STYLE_IDS.map((style) => ({ text: STYLE_LABELS[style], callback_data: `style:${style}:next` })),
-      ];
-      const buttons: InlineButton[][] = [];
-      for (let i = 0; i < styleButtons.length; i += 2) buttons.push(styleButtons.slice(i, i + 2));
-      await sendMessage(env, chatId, `Choose a style for the next post.\n\n${STYLE_HINT}`, buttons);
+      const picked = argument.toLowerCase();
+      if (picked === "random" || isStyleId(picked)) {
+        const style: StyleChoice = picked === "random" ? "random" : picked;
+        await Promise.all([saveStylePref(env, chatId, style), saveRefPref(env, chatId, null)]);
+        const label = style === "random" ? "Random" : STYLE_LABELS[style];
+        await sendMessage(env, chatId, `Style set to ${label}. Send /create <topic> to use it.`);
+        return;
+      }
+      await sendMessage(
+        env,
+        chatId,
+        `Choose a style for the next post (or tap Preview to see sample images).\n\n${STYLE_HINT}`,
+        stylePickerButtons(),
+      );
       return;
     }
     case "buat":
@@ -411,6 +460,11 @@ async function handleCallback(
   await answerCallbackQuery(env, callbackId);
   const [action, a, b] = data.split(":");
 
+  if (action === "styles" && a === "gallery") {
+    await sendStyleGallery(env, chatId);
+    return;
+  }
+
   if (action === "text") {
     const job = await readJob(env, chatId);
     if (!job?.draft) return void (await sendMessage(env, chatId, "Nothing to resend yet."));
@@ -493,7 +547,7 @@ export default {
     if (url.pathname.startsWith("/a/")) {
       // Only the bundled corpus, fonts and brand files are public.
       const internal = url.pathname.slice(2);
-      const allowed = ["/quran/", "/fonts/", "/brand/"].some((prefix) =>
+      const allowed = ["/quran/", "/fonts/", "/brand/", "/styles/"].some((prefix) =>
         internal.startsWith(prefix),
       );
       if (!allowed || internal.includes("..")) return new Response("not found", { status: 404 });

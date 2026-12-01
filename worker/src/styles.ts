@@ -523,6 +523,22 @@ export const STYLE_LABELS: Record<StyleId, string> = {
   lightstreak: "Light Streak",
 };
 
+export const STYLE_DESCRIPTIONS: Record<StyleId, string> = {
+  scriptmix: "Moody conceptual scene, Kaushan brush + Bebas caps, cyan accent",
+  aurora: "Emerald night aurora glow, neon-bloom Jakarta + Kaushan script",
+  glitch: "Dark charcoal scene, cyan/magenta RGB chromatic aberration",
+  sliced: "Low-key light shaft, 3-band sliced Bebas caps, amber highlight",
+  frosted: "Bright daylight photo, white-stroked Bebas caps over frosted panel",
+  mist: "Pale misty upper sky, monochrome horizon bottom, Caveat brush",
+  cardstock: "Photo backdrop with tilted kraft cardstock sheet & Fraunces serif",
+  distressed: "Golden-hour dusk, metallic gold Bebas caps + white Caveat script",
+  spotlight: "Pitch-black canvas, B&W macro upper-right, kraft footer pill",
+  warmfade: "Bright white upper space fading to sunlit photo, 2-tone Fraunces",
+  silk: "Warm champagne-gold upper photo + glowing white script on white paper",
+  sepia: "Warm sepia-amber upper photo fading to deep espresso + bold Jakarta",
+  lightstreak: "Dark indigo night with cyan/coral flares + wide-tracked caps",
+};
+
 export const STYLE_PROMPTS: Record<StyleId, string> = Object.fromEntries(
   STYLE_IDS.map((id) => [id, PRESET_DESIGNS[id].bgDirection]),
 ) as Record<StyleId, string>;

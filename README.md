@@ -86,7 +86,8 @@ every post includes the Arabic text, Indonesian translation, dalil status
 | `/single <topic>` | Shortcut for a single image |
 | `/link <url>` | Build from a page you send (same overrides work) |
 | `/ref` | Check or clear (`/ref clear`) a saved design reference image |
-| `/style` | Pick a visual style or leave it on Random |
+| `/style` | Pick a visual style or leave it on Random (`/style <id>`) |
+| `/styles` | Send sample preview images for all 13 design styles |
 | `/status` | Show the last job |
 | `/export` | Resend the script as Markdown |
 | `/cancel` | Clear the current job |
