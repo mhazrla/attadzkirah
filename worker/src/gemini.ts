@@ -14,7 +14,8 @@ import type {
 const API = "https://generativelanguage.googleapis.com/v1beta/models";
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 const FALLBACK_MODEL = "gemini-3.6-flash";
-const PER_REQUEST_TIMEOUT_MS = 35_000;
+const LAST_RESORT_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite"] as const;
+const PER_REQUEST_TIMEOUT_MS = 30_000;
 const MAX_KEY_ATTEMPTS = 4;
 
 const SYSTEM = `You are the senior art director and content editor for At-Tadzkirah TV, an Indonesian da'wah account that follows the understanding of the Salaf and publishes on Instagram and TikTok.
@@ -255,10 +256,16 @@ interface GeminiResponse {
 
 export class DraftError extends Error {}
 
-export async function draftCarousel(env: Env, request: DraftRequest): Promise<Draft> {
+function modelChain(env: Env): string[] {
   const primary = env.AI_MODEL?.trim() || DEFAULT_MODEL;
   const fallback = env.AI_FALLBACK_MODEL?.trim() || FALLBACK_MODEL;
-  const models = [primary, fallback].filter((m, i, all) => m && all.indexOf(m) === i);
+  return [primary, fallback, ...LAST_RESORT_MODELS].filter(
+    (m, i, all) => Boolean(m) && all.indexOf(m) === i,
+  );
+}
+
+export async function draftCarousel(env: Env, request: DraftRequest): Promise<Draft> {
+  const models = modelChain(env);
 
   let lastError = "unknown error";
   for (const model of models) {
@@ -269,6 +276,9 @@ export async function draftCarousel(env: Env, request: DraftRequest): Promise<Dr
       } catch (error) {
         lastError = error instanceof Error ? error.message : String(error);
         console.error("gemini draft failed", { model, useSearch, error: lastError });
+        // If the model itself returned 503 (high demand), skip useSearch=false on the same
+        // overloaded model and immediately fall back to the next model.
+        if (/\bHTTP 503\b/i.test(lastError)) break;
       }
     }
   }
@@ -428,6 +438,7 @@ async function sendWithRotation(
   let lastRes: Response | undefined;
   let lastData: GeminiResponse = {};
   let lastNetworkError = "";
+  let consecutive503 = 0;
 
   for (let i = 0; i < order.length; i++) {
     const key = order[i]!;
@@ -440,12 +451,19 @@ async function sendWithRotation(
       lastData = data;
 
       const msg = data.error?.message ?? "";
-      const isLimit =
+      if (res.status === 503) {
+        consecutive503++;
+        console.warn("gemini model 503 high demand", { model, attempt: i + 1 });
+        // 503 is a model-level capacity issue; try at most 1 other key then fall back to next model.
+        if (consecutive503 >= 2) break;
+        continue;
+      }
+
+      const isKeyLimit =
         res.status === 429 ||
-        res.status === 503 ||
         (res.status === 403 && /quota|rate|limit|exhausted/i.test(msg));
 
-      if (isLimit) {
+      if (isKeyLimit) {
         keyCooldown.set(key, Date.now() + 60_000);
         console.warn("gemini key rate-limited, rotating", { model, status: res.status, attempt: i + 1 });
         continue;
@@ -700,9 +718,7 @@ export async function analyzeReferenceStyle(
   image: { base64: string; mime: string },
   preferredName?: string,
 ): Promise<{ name: string; design: DesignSpec }> {
-  const primary = env.AI_MODEL?.trim() || DEFAULT_MODEL;
-  const fallback = env.AI_FALLBACK_MODEL?.trim() || FALLBACK_MODEL;
-  const models = [primary, fallback].filter((m, i, all) => m && all.indexOf(m) === i);
+  const models = modelChain(env);
 
   const prompt =
     "Analyze this poster/design reference image and extract its visual DNA as a reusable DesignSpec (archetype, lockup, placement, mainFont, accentFont, accentTiltDeg, uppercase, letterSpacing, headerStyle, footerStyle, palette hex colors with strong contrast, and bgDirection in English). " +
