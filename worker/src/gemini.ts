@@ -266,10 +266,11 @@ function modelChain(env: Env): string[] {
 
 export async function draftCarousel(env: Env, request: DraftRequest): Promise<Draft> {
   const models = modelChain(env);
+  const searchPasses = models.length === 1 ? [true, true, false] : [true, false];
 
   let lastError = "unknown error";
   for (const model of models) {
-    for (const useSearch of [true, false]) {
+    for (const useSearch of searchPasses) {
       try {
         const raw = await call(env, model, request, useSearch);
         return normalize(raw, request);
@@ -667,6 +668,31 @@ function normalize(raw: unknown, request: DraftRequest): Draft {
           finalBody = undefined;
         }
       }
+      let citation = s.citation;
+      if (citation?.type === "hadith") {
+        const ref = clean(citation.ref);
+        const subText = clean(s.sub);
+        const hadithNo =
+          clean(citation.hadith_no) ||
+          clean(citation.nomor) ||
+          ref.match(/(?:no\.?|nomor|#)\s*(\d+)/i)?.[1] ||
+          "";
+        const kitab =
+          clean(citation.kitab) ||
+          ref.match(/\bHR\.?\s*([^,0-9]+)/i)?.[1]?.trim() ||
+          "";
+        const perawi =
+          clean(citation.perawi) ||
+          ref.match(/\bdari\s+([^,;]+)/i)?.[1]?.trim() ||
+          subText.match(/\bdari\s+([^:;,]+)/i)?.[1]?.trim() ||
+          "";
+        citation = {
+          ...citation,
+          hadith_no: hadithNo || undefined,
+          kitab: kitab || undefined,
+          perawi: perawi || undefined,
+        };
+      }
       return {
         role: s.role,
         placement: pickEnum(s.placement, PLACEMENTS, "bottom-center"),
@@ -676,7 +702,7 @@ function normalize(raw: unknown, request: DraftRequest): Draft {
         body: finalBody,
         arabic: cleanArabic,
         translation: finalTranslation,
-        citation: s.citation,
+        citation,
         bg_prompt: bg.text || translation.bg || accent.bg || arabic.bg,
       };
     });
