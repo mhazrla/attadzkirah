@@ -179,6 +179,15 @@ function slideHtml(
   const page = total > 1 ? `<span class="foot-sep">·</span><span class="foot-page">${index + 1} / ${total}</span>` : "";
   const placement = placementOf(slide, design);
 
+  const normText = (v?: string) =>
+    (v ?? "").replace(/\*\*/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().toLowerCase();
+  const isDupBody = Boolean(slide.translation && slide.body && normText(slide.translation) === normText(slide.body));
+  const shownTranslation =
+    isDupBody && slide.body?.includes("**") && !slide.translation?.includes("**")
+      ? slide.body
+      : slide.translation;
+  const shownBody = isDupBody ? undefined : slide.body;
+
   let inner = "";
   if (slide.role === "cover") {
     inner = `
@@ -186,8 +195,8 @@ function slideHtml(
         <h1 class="headline" data-fit data-min="52">${headlineHtml(slide, design)}</h1>
         ${slide.sub ? `<p class="sub" data-fit data-min="22">${esc(slide.sub)}</p>` : ""}
         ${slide.arabic ? `<p class="arabic" dir="rtl" data-fit data-min="32">${esc(slide.arabic)}</p>` : ""}
-        ${slide.translation ? `<p class="translation" data-fit data-min="24">${richText(slide.translation)}</p>` : ""}
-        ${slide.body ? `<p class="body" data-fit data-min="24">${richText(slide.body)}</p>` : ""}
+        ${shownTranslation ? `<p class="translation" data-fit data-min="24">${richText(shownTranslation)}</p>` : ""}
+        ${shownBody ? `<p class="body" data-fit data-min="24">${richText(shownBody)}</p>` : ""}
         ${citationHtml(slide.citation)}
       </div>`;
   } else if (slide.role === "dalil") {
@@ -218,8 +227,8 @@ function slideHtml(
         ${slide.headline ? `<h2 class="headline" data-fit data-min="46">${headlineHtml(slide, design)}</h2>` : `<p class="label">Nukilan</p>`}
         ${slide.sub ? `<p class="sub" data-fit data-min="22">${esc(slide.sub)}</p>` : ""}
         ${slide.arabic ? `<p class="arabic" dir="rtl" data-fit data-min="30">${esc(slide.arabic)}</p>` : ""}
-        ${slide.translation ? `<p class="translation" data-fit data-min="24">${richText(slide.translation)}</p>` : ""}
-        ${slide.body ? `<p class="body" data-fit data-min="24">${richText(slide.body)}</p>` : ""}
+        ${shownTranslation ? `<p class="translation" data-fit data-min="24">${richText(shownTranslation)}</p>` : ""}
+        ${shownBody ? `<p class="body" data-fit data-min="24">${richText(shownBody)}</p>` : ""}
         ${citationHtml(slide.citation)}
       </div>`;
   } else {

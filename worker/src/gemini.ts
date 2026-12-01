@@ -65,7 +65,7 @@ CITATIONS, ARABIC & DORAR.NET DALIL (critical)
 - Hadith & Atsar MUST be sourced exclusively from dorar.net using Google Search (search with "site:dorar.net"). Prefer Shahih or Hasan narrations with an explicit hadith number. Never invent an ayah number, hadith number, narrator, or status.
 - For "quote" (perkataan ulama / mutiara salaf):
   * Put the scholar's name in "sub" (e.g. "Ibnul Qayyim rahimahullah berkata:").
-  * Including the authentic pure Arabic text in "arabic" (with zero Latin characters) and its Indonesian translation in "translation" (or "body") is strongly preferred whenever available!
+  * Including the authentic pure Arabic text in "arabic" (with zero Latin characters) and its Indonesian translation in "translation" (with optional **highlight**; leave "body" as "" so the translation is never duplicated!) is strongly preferred whenever available. If no Arabic is available, put the Indonesian quote in "body" and leave "translation" as "".
   * In "citation", ALWAYS set type="kitab", "kitab" (book title, e.g. "Badai al-Fawaid", "Al-Fawaid", "Hilyatul Awliya"), "jilid" (volume number if available), "halaman" (page number if available), "nomor" (atsar/quote number if available), and "status" ("Perkataan Ulama" or "Mutiara Salaf").
 - Never paraphrase a Qur'anic verse as if it were the verse itself.
 
@@ -652,15 +652,27 @@ function normalize(raw: unknown, request: DraftRequest): Draft {
       if (cleanArabic && s.citation?.type !== "quran" && hasCorruptArabic(cleanArabic)) {
         throw new DraftError("Model mixed non-Arabic characters into Arabic text");
       }
+      let finalTranslation = translation.text || undefined;
+      let finalBody = clean(s.body) || undefined;
+      if (finalTranslation && finalBody) {
+        const norm = (v: string) => v.replace(/\*\*/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().toLowerCase();
+        if (norm(finalTranslation) === norm(finalBody)) {
+          // Prefer whichever version carries **highlight** markup as translation, drop duplicate body.
+          if (finalBody.includes("**") && !finalTranslation.includes("**")) {
+            finalTranslation = finalBody;
+          }
+          finalBody = undefined;
+        }
+      }
       return {
         role: s.role,
         placement: pickEnum(s.placement, PLACEMENTS, "bottom-center"),
         accent: accent.text || undefined,
         headline: clean(s.headline),
         sub: clean(s.sub),
-        body: clean(s.body),
+        body: finalBody,
         arabic: cleanArabic,
-        translation: translation.text,
+        translation: finalTranslation,
         citation: s.citation,
         bg_prompt: bg.text || translation.bg || accent.bg || arabic.bg,
       };
