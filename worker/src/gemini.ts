@@ -14,9 +14,9 @@ import type {
 const API = "https://generativelanguage.googleapis.com/v1beta/models";
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 const FALLBACK_MODEL = "gemini-3.6-flash";
-const LAST_RESORT_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite"] as const;
 const PER_REQUEST_TIMEOUT_MS = 30_000;
-const MAX_KEY_ATTEMPTS = 4;
+const MAX_KEY_ATTEMPTS = 6;
+const MAX_TIMEOUT_ATTEMPTS = 2;
 
 const SYSTEM = `You are the senior art director and content editor for At-Tadzkirah TV, an Indonesian da'wah account that follows the understanding of the Salaf and publishes on Instagram and TikTok.
 
@@ -259,7 +259,7 @@ export class DraftError extends Error {}
 function modelChain(env: Env): string[] {
   const primary = env.AI_MODEL?.trim() || DEFAULT_MODEL;
   const fallback = env.AI_FALLBACK_MODEL?.trim() || FALLBACK_MODEL;
-  return [primary, fallback, ...LAST_RESORT_MODELS].filter(
+  return [primary, fallback].filter(
     (m, i, all) => Boolean(m) && all.indexOf(m) === i,
   );
 }
@@ -439,6 +439,7 @@ async function sendWithRotation(
   let lastData: GeminiResponse = {};
   let lastNetworkError = "";
   let consecutive503 = 0;
+  let timeoutCount = 0;
 
   for (let i = 0; i < order.length; i++) {
     const key = order[i]!;
@@ -477,6 +478,8 @@ async function sendWithRotation(
           ? error.message
           : String(error);
       console.warn("gemini key attempt failed, rotating", { model, attempt: i + 1, error: lastNetworkError });
+      timeoutCount++;
+      if (timeoutCount >= MAX_TIMEOUT_ATTEMPTS) break;
     } finally {
       clearTimeout(timer);
     }

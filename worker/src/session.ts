@@ -38,15 +38,17 @@ export class JobDO {
     switch (body.op) {
       case "start": {
         const current = await this.state.storage.get<JobState>(KEY);
+        const now = Date.now();
+        const isStale = current ? now - current.updatedAt > 4 * 60_000 : false;
         if (
           current &&
+          !isStale &&
           (current.status === "queued" ||
             current.status === "drafting" ||
             current.status === "rendering")
         ) {
           return Response.json({ error: "busy" }, { status: 409 });
         }
-        const now = Date.now();
         const styleRaw = String(body.style ?? "random");
         const style = styleRaw === "random" ? "random" : (styleRaw as StyleId);
         const formatRaw = String(body.format ?? "auto");
