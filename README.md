@@ -72,9 +72,11 @@ HR. Muslim no. 2588, dari Abu Hurairah
 Ihya' Ulumuddin, jilid 1, hlm. 23
 ```
 
+Posts can be Qur'an or Hadith dalil, short syar'i principles (kaidah singkat),
+or classical scholar & salaf quotes (perkataan ulama / mutiara salaf).
 Hadith and atsar dalil are grounded via Google Search on `dorar.net` and
-every post includes the Arabic text, Indonesian translation, dalil status
-(e.g. `Shahih`, `Hasan`, or `Ayat Al-Qur'an`), and full riwayat/source line.
+include pure Arabic text, Indonesian translation, dalil status
+(e.g. `Shahih`, `Hasan`, or `Ayat Al-Qur'an`), and explicit ayah/hadith numbers.
 
 ## Commands
 

@@ -9,7 +9,7 @@ import { readFile } from "node:fs/promises";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { citationLine, parseQuranRef, verifyDraft } from "../worker/src/dalil";
-import { normalizeDesign, splitPlaceholder } from "../worker/src/gemini";
+import { hasCorruptArabic, normalizeDesign, splitPlaceholder } from "../worker/src/gemini";
 import { buildPage } from "../worker/src/slides";
 import { STYLE_IDS } from "../worker/src/styles";
 import { clean, esc } from "../worker/src/text";
@@ -193,6 +193,30 @@ async function main(): Promise<void> {
     citationLine(hadith.draft.slides[2]?.citation),
     "Ihya' Ulumuddin, jilid 1, hlm. 23",
   );
+
+  // --- hadith without number degrades; corrupt Arabic is caught ------------
+  const noNumber = await verifyDraft(
+    env,
+    draftWith([
+      {
+        role: "dalil",
+        headline: "No number",
+        arabic: "وَعَلَى عَمَلِكَ شَahidun",
+        citation: { type: "hadith", ref: "", kitab: "Hilyatul Awliya", perawi: "Ibnu Mas'ud", status: "Shahih" },
+      },
+      {
+        role: "quote",
+        headline: "Mutiara Salaf",
+        body: "Siapa mengenal dirinya, ia tak tertipu pujian.",
+        citation: { type: "kitab", ref: "", kitab: "Shifatu Shafwah", status: "Mutiara Salaf" },
+      },
+    ]),
+  );
+  equal("verify: hadith without number degrades", noNumber.draft.slides[0]?.role, "poin");
+  equal("verify: mutiara salaf keeps source without page", citationLine(noNumber.draft.slides[1]?.citation), "Shifatu Shafwah");
+  equal("verify: mutiara salaf keeps status", noNumber.draft.slides[1]?.citation?.status, "Mutiara Salaf");
+  equal("arabic: detects Latin leak", hasCorruptArabic("وَعَلَى عَمَلِكَ شَahidun"), true);
+  equal("arabic: accepts pure Arabic", hasCorruptArabic("مَا نَقَصَتْ صَدَقَةٌ مِنْ مَالٍ"), false);
 
   // --- page building -------------------------------------------------------
   const slides: Slide[] = [

@@ -38,28 +38,28 @@ ANTI-SLOP COPY
 - The CTA names the exact next action, not a generic "share postingan ini".
 
 STRUCTURE
-- Choose the format that fits the content.
-- Single: exactly 1 slide. Use it when one claim, one ayah, one hadith or one reminder is enough. The slide MUST be self-contained and MUST include a dalil (arabic text, translation, status dalil, and riwayat/source). Role should be "dalil" or "cover".
-- Carousel: 4 to 8 slides. Slide 1 is "cover", the last slide is "cta", and EVERY carousel MUST include at least one "dalil" slide (with arabic text, translation, status dalil, and riwayat/source).
+- Choose the format and content angle that best fits the topic. Posts do NOT have to be only dalil: you may create:
+  1. Dalil post/slide (Qur'an or Hadith from dorar.net).
+  2. Kaidah singkat / prinsip syar'i (concise principle with clear reasoning).
+  3. Perkataan ulama / Mutiara salaf (authentic quote from classical scholars or the Salaf, e.g. Ibnul Qayyim, Syaikh al-Utsaimin, Sufyan ats-Tsauri, Fudhail bin Iyyadh).
+- Single: exactly 1 slide. Role may be "cover" (for kaidah/nasihat), "quote" (for perkataan ulama / mutiara salaf), or "dalil" (for Qur'an/Hadis).
+- Carousel: 4 to 8 slides. Slide 1 is "cover", the last slide is "cta", and middle slides may mix "poin" (kaidah/explanation), "quote" (perkataan ulama / mutiara salaf), and "dalil" (Qur'an/Hadis).
 - One idea per slide.
 - Two-tone poster headline: "accent" is an optional 1-2 word contrasting script/accent phrase (e.g. "Istiqomah", "Tentang", "itu", "Waspada") paired with "headline" (e.g. "ITU BEGINI...", "Sholat Malam", "DEKAT", "TENAR"). Leave "accent" as "" when a single bold headline works better.
 - cover headline: max 42 characters, punchy and poster-worthy.
 - other headlines: max 52 characters.
-- "sub" is a single short line, max 80 characters. Use it for scholar/narrator attribution (e.g. "Rasulullah shallallahu 'alaihi wa sallam bersabda:") on dalil/quote/cover posters, or a tight subtitle.
+- "sub" is a single short line, max 80 characters. Use it for scholar/narrator attribution (e.g. "Ibnul Qayyim rahimahullah berkata:" or "Rasulullah shallallahu 'alaihi wa sallam bersabda:") on quote/dalil/cover posters, or a tight subtitle.
 - body: max 180 characters. You may wrap ONE short key phrase (3-7 words) in **double asterisks** so the poster highlights it, e.g. "Bukan sekadar teori, tetapi **amal yang terus dijaga** setiap hari." (do not bold the whole body).
 - Return every slide field. Use an empty string for a field that does not apply. Never write placeholder tokens.
 
-CITATIONS & DORAR.NET DALIL (critical — required on EVERY post)
-- EVERY post (whether single or carousel) MUST contain at least one verified dalil with:
-  1. "arabic": full Arabic text (for Qur'an, leave "" or placeholder since the local corpus replaces it; for Hadith, provide the exact Arabic matan from dorar.net with harakat).
+CITATIONS, ARABIC & DORAR.NET DALIL (critical)
+- Whenever a slide is "dalil" (or cites a Qur'an verse or Hadith):
+  1. "arabic": pure Arabic script ONLY (for Qur'an, leave "" since the local corpus replaces it; for Hadith, copy the exact Arabic matan from dorar.net in pure Arabic letters + harakat — NEVER mix Latin transliteration letters like a-z inside Arabic!).
   2. "translation": accurate Indonesian translation.
   3. "citation.status": authenticity/ruling status (e.g. "Shahih", "Hasan", "Muttafaqun 'alaih", "Shahih (Al-Albani)", or "Ayat Al-Qur'an").
-  4. Riwayat/source fields + "citation.dorar_url" when sourced from dorar.net.
-- Hadith & Atsar MUST be sourced exclusively from dorar.net using Google Search (search with "site:dorar.net"). Do not cite any hadith you cannot ground on dorar.net, and prefer Shahih or Hasan narrations (never present a Dhaif/Maudhu narration as proof without clearly marking its status).
-- Qur'an: fill "surah" with the Indonesian surah name, "ayah" with the ayah number, and "status" with "Ayat Al-Qur'an". The local corpus replaces the Arabic & Indonesian text canonically.
-- Hadith: fill "kitab" (collection/source, e.g. "Muslim", "Bukhari", "Shahih al-Jami'"), "hadith_no" (number), "perawi" (narrator, e.g. "Abu Hurairah"), "status" (scholar ruling from dorar.net, e.g. "Shahih"), and "dorar_url" (the dorar.net URL if found).
-- Kitab: fill "kitab" (title), "jilid" (volume), "halaman" (page), and "status" (e.g. "Nukilan Ulama").
-- Never invent an ayah number, hadith number, narrator, status, or quotation.
+  4. Ayah / Hadith number + Riwayat: Qur'an MUST include "surah" and "ayah" number; Hadith MUST include "kitab", "hadith_no" (exact number, never empty!), "perawi", and "dorar_url" from dorar.net.
+- Hadith & Atsar MUST be sourced exclusively from dorar.net using Google Search (search with "site:dorar.net"). Prefer Shahih or Hasan narrations with an explicit hadith number. Never invent an ayah number, hadith number, narrator, or status.
+- For "quote" (perkataan ulama / mutiara salaf): put the scholar's name in "sub" (e.g. "Syaikhul Islam Ibnu Taimiyah rahimahullah berkata:"), the quote in "body", and in "citation" set type="kitab", "kitab" (book/source title), optional "jilid"/"halaman", and "status" ("Perkataan Ulama" or "Mutiara Salaf"). Leave "arabic" as "" unless you have the exact pure Arabic text with zero Latin characters.
 - Never paraphrase a Qur'anic verse as if it were the verse itself.
 
 CONTENT LIMITS
@@ -454,6 +454,12 @@ export function normalizeDesign(raw: unknown): DesignSpec | undefined {
   };
 }
 
+/** Reject model-produced Arabic text that leaks Latin transliteration or replacement glyphs. */
+export function hasCorruptArabic(text: string | undefined | null): boolean {
+  if (!text) return false;
+  return /[A-Za-z\uFFFD]/.test(text);
+}
+
 function normalize(raw: unknown, request: DraftRequest): Draft {
   const value = raw as Partial<Draft> | null;
   if (!value || !Array.isArray(value.slides) || value.slides.length === 0) {
@@ -478,6 +484,10 @@ function normalize(raw: unknown, request: DraftRequest): Draft {
       const arabic = splitPlaceholder(s.arabic);
       const translation = splitPlaceholder(s.translation);
       const bg = splitPlaceholder(s.bg_prompt);
+      const cleanArabic = arabic.text || undefined;
+      if (cleanArabic && s.citation?.type !== "quran" && hasCorruptArabic(cleanArabic)) {
+        throw new DraftError("Model mixed non-Arabic characters into Arabic text");
+      }
       return {
         role: s.role,
         placement: pickEnum(s.placement, PLACEMENTS, "bottom-center"),
@@ -485,7 +495,7 @@ function normalize(raw: unknown, request: DraftRequest): Draft {
         headline: clean(s.headline),
         sub: clean(s.sub),
         body: clean(s.body),
-        arabic: arabic.text || undefined,
+        arabic: cleanArabic,
         translation: translation.text,
         citation: s.citation,
         bg_prompt: bg.text || translation.bg || accent.bg || arabic.bg,

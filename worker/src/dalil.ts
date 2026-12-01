@@ -173,26 +173,29 @@ export async function verifyDraft(env: Env, draft: Draft): Promise<VerifyResult>
       const dorarUrl = /^https:\/\/(?:www\.)?dorar\.net\//i.test(citation.dorar_url ?? "")
         ? citation.dorar_url!.trim()
         : undefined;
-      if (!perawi || !collection || !status) {
+      if (!number || !perawi || !collection || !status) {
         slides.push(
           degrade(
             slide,
-            `Hadith citation incomplete (needs collection, narrator, status): "${citation.ref}"`,
+            `Hadith citation incomplete (needs collection, number, narrator, status): "${citation.ref}"`,
             notes,
           ),
         );
         continue;
       }
-      const ref = number
-        ? `HR. ${collection} no. ${number}, dari ${perawi}`
-        : `HR. ${collection}, dari ${perawi}`;
+      const rawArabic = slide.arabic?.replace(/<[^>]+>/g, "").trim();
+      const arabic = rawArabic && !/[A-Za-z\uFFFD]/.test(rawArabic) ? rawArabic : undefined;
+      if (rawArabic && !arabic) {
+        notes.push(`Dropped corrupted Arabic text on hadith ${collection} no. ${number}`);
+      }
+      const ref = `HR. ${collection} no. ${number}, dari ${perawi}`;
       slides.push({
         ...slide,
-        arabic: slide.arabic?.replace(/<[^>]+>/g, "").trim() || undefined,
+        arabic,
         citation: {
           type: "hadith",
           kitab: collection,
-          hadith_no: number || undefined,
+          hadith_no: number,
           perawi,
           status,
           dorar_url: dorarUrl,
@@ -203,7 +206,7 @@ export async function verifyDraft(env: Env, draft: Draft): Promise<VerifyResult>
       notes.push(
         dorarUrl
           ? `Hadith grounded via Dorar.net (${status}): ${dorarUrl}`
-          : `Hadith status (${status}) sourced from Dorar.net search: ${collection}${number ? ` no. ${number}` : ""}`,
+          : `Hadith status (${status}) sourced from Dorar.net search: ${collection} no. ${number}`,
       );
       continue;
     }
@@ -211,26 +214,32 @@ export async function verifyDraft(env: Env, draft: Draft): Promise<VerifyResult>
     const kitab = clean(citation.kitab);
     const jilid = digits(citation.jilid);
     const halaman = digits(citation.halaman);
-    const status = clean(citation.status) || "Nukilan Ulama";
-    if (!kitab || !jilid || !halaman) {
+    const status = clean(citation.status) || "Perkataan Ulama";
+    if (!kitab) {
       slides.push(
         degrade(
           slide,
-          `Kitab citation incomplete (needs title, volume, page): "${citation.ref}"`,
+          `Kitab citation incomplete (needs source title): "${citation.ref}"`,
           notes,
         ),
       );
       continue;
     }
+    const ref =
+      jilid && halaman
+        ? `${kitab}, jilid ${jilid}, hlm. ${halaman}`
+        : halaman
+          ? `${kitab}, hlm. ${halaman}`
+          : kitab;
     slides.push({
       ...slide,
       citation: {
         type: "kitab",
         kitab,
-        jilid,
-        halaman,
+        jilid: jilid || undefined,
+        halaman: halaman || undefined,
         status,
-        ref: `${kitab}, jilid ${jilid}, hlm. ${halaman}`,
+        ref,
         verified: false,
       },
     });
