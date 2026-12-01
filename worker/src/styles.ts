@@ -13,10 +13,12 @@ const SCANLINES =
 
 export const FONT_STACK: Record<FontChoice, string> = {
   bebas: "'Bebas',sans-serif",
+  anton: "'Anton',sans-serif",
   jakarta: "'Jakarta',sans-serif",
   fraunces: "'Fraunces',serif",
   caveat: "'Caveat',cursive",
   kaushan: "'Kaushan',cursive",
+  signature: "'Signature',cursive",
 };
 
 /**
@@ -150,18 +152,19 @@ body{font-family:'Jakarta',system-ui,-apple-system,sans-serif;-webkit-font-smoot
 .arch-silk-split .body,.arch-silk-split .translation,.arch-silk-split .arabic,.arch-silk-split .handles{color:#1E1915}
 
 /* Lockup treatments (like an editor's layer styles) */
-.lk-stack-overlap .hl-accent{margin-bottom:-14px;margin-left:-8px}
+.lk-stack-overlap .hl-accent{margin-bottom:-20px;margin-left:-6px;text-shadow:0 6px 20px rgba(0,0,0,.72)}
 .lk-stack-overlap .headline{text-shadow:0 8px 26px rgba(0,0,0,.55)}
 
-.lk-inline-tuck .headline{display:block;line-height:.9}
-.lk-inline-tuck .hl-accent{display:inline-block;margin-right:16px;font-size:.58em;vertical-align:middle}
+.lk-inline-tuck .headline{display:block;line-height:.88}
+.lk-inline-tuck .hl-accent{display:inline-block;margin-right:14px;font-size:.56em;vertical-align:baseline}
 .lk-inline-tuck .hl-main{display:inline}
 
 .lk-three-tier .headline{gap:2px}
 .lk-three-tier .hl-accent{font-family:'Fraunces',serif;font-weight:700;font-size:.94em;color:var(--accent,#151515);transform:none;text-shadow:none}
-.lk-three-tier .sub{font-family:'Caveat',cursive;font-style:normal;font-size:48px;font-weight:600;line-height:1.05;color:var(--sub-color,#151515);margin-top:-4px;margin-bottom:6px}
+.lk-three-tier .sub{font-family:'Signature','Caveat',cursive;font-style:normal;font-size:62px;font-weight:400;line-height:1.0;color:var(--sub-color,#151515);margin-top:-2px;margin-bottom:6px}
 
 /* True 3-band split-slice horizontal offset across multi-line & single-line text */
+.lk-split-slice .headline{line-height:.88}
 .lk-split-slice .hl-slice-wrap{position:relative;display:inline-block}
 .lk-split-slice .hl-slice-top,.lk-split-slice .hl-slice-mid{position:absolute;inset:0;pointer-events:none}
 .lk-split-slice .hl-slice-top{clip-path:polygon(0 0,100% 0,100% 24%,0 27%);transform:translateX(-6px)}
@@ -175,15 +178,17 @@ body{font-family:'Jakarta',system-ui,-apple-system,sans-serif;-webkit-font-smoot
 .lk-neon-glow .headline{text-shadow:0 0 28px color-mix(in srgb,var(--accent,#C8FF4D) 55%,transparent),0 0 64px color-mix(in srgb,var(--accent,#C8FF4D) 35%,transparent)}
 .lk-neon-glow .hl-accent{text-shadow:0 0 24px color-mix(in srgb,var(--accent,#C8FF4D) 75%,transparent),0 0 54px color-mix(in srgb,var(--accent,#C8FF4D) 45%,transparent)}
 
-.lk-stroke-hollow .headline{color:#FFFFFF;-webkit-text-stroke:3px #1B2826;paint-order:stroke fill;text-shadow:0 8px 24px rgba(15,28,26,.22)}
+.lk-stroke-hollow .headline{color:#FFFFFF;-webkit-text-stroke:4px #1B2826;paint-order:stroke fill;text-shadow:0 5px 0 #1B2826,0 12px 26px rgba(15,28,26,.24)}
 .lk-stroke-hollow .hl-accent{font-size:.32em;letter-spacing:.18em;text-transform:uppercase;-webkit-text-stroke:0;text-shadow:none;margin-bottom:4px}
 
 .lk-gold-foil .hl-main{background:linear-gradient(180deg,#FFE885 0%,#E5AA2D 52%,#9E6B12 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 8px 22px rgba(0,0,0,.68))}
-.lk-gold-foil .hl-accent{order:2;margin-top:-8px;color:#FFFFFF;text-shadow:0 4px 18px rgba(0,0,0,.78)}
+.lk-gold-foil .hl-accent{order:2;align-self:flex-end;margin-top:-26px;margin-right:10px;transform:rotate(-6deg);font-size:.58em;color:#FFFFFF;text-shadow:0 4px 18px rgba(0,0,0,.86)}
+.slide.pos-bottom-left.lk-gold-foil .hl-accent{align-self:flex-start;margin-left:12px}
 
 .lk-brush-hero .headline{line-height:.94}
 .lk-brush-hero.arch-silk-split .headline,.lk-brush-hero.arch-silk-split .hl-accent{color:#FFFFFF;text-shadow:0 6px 24px rgba(105,62,15,.65),0 2px 6px rgba(0,0,0,.35)}
 .lk-brush-hero.arch-silk-split .headline{margin-bottom:12px}
+.lk-brush-hero.arch-mist-top .headline{transform:rotate(-2deg);line-height:.98}
 .lk-brush-hero.arch-mist-top .hl-accent{font-size:.26em;letter-spacing:.2em;text-transform:uppercase;margin-bottom:4px;text-shadow:none}
 
 .lk-classic-serif .headline{font-weight:700}
@@ -263,11 +268,11 @@ export const PRESET_DESIGNS: Record<StyleId, DesignSpec> = {
     archetype: "dark-photo",
     lockup: "split-slice",
     placement: "bottom-center",
-    mainFont: "bebas",
+    mainFont: "anton",
     accentFont: "bebas",
     accentTiltDeg: 0,
     uppercase: true,
-    letterSpacing: "normal",
+    letterSpacing: "tight",
     headerStyle: "centered",
     footerStyle: "minimal",
     palette: {
@@ -286,7 +291,7 @@ export const PRESET_DESIGNS: Record<StyleId, DesignSpec> = {
     archetype: "frosted-bottom",
     lockup: "stroke-hollow",
     placement: "bottom-center",
-    mainFont: "bebas",
+    mainFont: "anton",
     accentFont: "jakarta",
     accentTiltDeg: 0,
     uppercase: true,
@@ -309,7 +314,7 @@ export const PRESET_DESIGNS: Record<StyleId, DesignSpec> = {
     archetype: "mist-top",
     lockup: "brush-hero",
     placement: "top-center",
-    mainFont: "caveat",
+    mainFont: "signature",
     accentFont: "jakarta",
     accentTiltDeg: 0,
     uppercase: false,
@@ -378,7 +383,7 @@ export const PRESET_DESIGNS: Record<StyleId, DesignSpec> = {
     archetype: "mono-spotlight",
     lockup: "inline-tuck",
     placement: "bottom-left",
-    mainFont: "bebas",
+    mainFont: "anton",
     accentFont: "kaushan",
     accentTiltDeg: -4,
     uppercase: true,

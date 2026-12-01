@@ -5,7 +5,7 @@ import { generateBackground, renderSlides } from "./render";
 import { BRAND, buildPage } from "./slides";
 import { pickStyle, STYLE_IDS, STYLE_LABELS, STYLE_PROMPTS } from "./styles";
 import { sendAlbum, sendDocumentBytes, sendMessage, editMessageText, downloadFile } from "./telegram";
-import type { Draft, JobState, Ratio, Slide, StyleId } from "./types";
+import type { CustomStyle, Draft, JobState, Ratio, Slide, StyleId } from "./types";
 
 export interface JobPatch {
   status?: JobState["status"];
@@ -22,31 +22,38 @@ let fontCache: {
   latin: string;
   display: string;
   condensed: string;
+  impact: string;
   script: string;
   brush: string;
   hand: string;
+  signature: string;
 } | null = null;
 let logoCache: { icon: string; wordmark: string } | null = null;
 
 async function fonts(env: Env) {
   if (!fontCache) {
-    const [arabic, latin, display, condensed, script, brush, hand] = await Promise.all([
-      assetBase64(env, "/a/fonts/amiri-quran.woff2"),
-      assetBase64(env, "/a/fonts/jakarta.woff2"),
-      assetBase64(env, "/a/fonts/fraunces.woff2"),
-      assetBase64(env, "/a/fonts/bebas.woff2"),
-      assetBase64(env, "/a/fonts/pinyon.woff2"),
-      assetBase64(env, "/a/fonts/kaushan.woff2"),
-      assetBase64(env, "/a/fonts/caveat.woff2"),
-    ]);
+    const [arabic, latin, display, condensed, impact, script, brush, hand, signature] =
+      await Promise.all([
+        assetBase64(env, "/a/fonts/amiri-quran.woff2"),
+        assetBase64(env, "/a/fonts/jakarta.woff2"),
+        assetBase64(env, "/a/fonts/fraunces.woff2"),
+        assetBase64(env, "/a/fonts/bebas.woff2"),
+        assetBase64(env, "/a/fonts/anton.woff2"),
+        assetBase64(env, "/a/fonts/pinyon.woff2"),
+        assetBase64(env, "/a/fonts/kaushan.woff2"),
+        assetBase64(env, "/a/fonts/caveat.woff2"),
+        assetBase64(env, "/a/fonts/sacramento.woff2"),
+      ]);
     fontCache = {
       arabic: dataUrl(arabic.base64, "font/woff2"),
       latin: dataUrl(latin.base64, "font/woff2"),
       display: dataUrl(display.base64, "font/woff2"),
       condensed: dataUrl(condensed.base64, "font/woff2"),
+      impact: dataUrl(impact.base64, "font/woff2"),
       script: dataUrl(script.base64, "font/woff2"),
       brush: dataUrl(brush.base64, "font/woff2"),
       hand: dataUrl(hand.base64, "font/woff2"),
+      signature: dataUrl(signature.base64, "font/woff2"),
     };
   }
   return fontCache;
@@ -322,6 +329,17 @@ export async function runJob(
       referenceImage = await downloadFile(env, job.referenceFileId);
     }
 
+    let customStyle: CustomStyle | undefined;
+    if (job.customStyleId && !referenceImage) {
+      const db = env.JOBS.get(env.JOBS.idFromName("global-styles"));
+      const res = await db.fetch("https://do/custom_styles_list", {
+        method: "POST",
+        body: JSON.stringify({ op: "custom_styles_list" }),
+      });
+      const list = (await res.json()) as CustomStyle[];
+      customStyle = list.find((s) => s.id === job.customStyleId);
+    }
+
     await status(
       referenceImage
         ? "Adapting layout, fonts, and copy from your reference..."
@@ -332,8 +350,10 @@ export async function runJob(
       kind: job.kind,
       text: job.text,
       style: `${STYLE_LABELS[resolvedStyle]}: ${STYLE_PROMPTS[resolvedStyle]}`,
+      customDesign: customStyle?.design,
       referenceImage,
       format: job.format ?? "auto",
+      contentFocus: job.contentFocus ?? "auto",
       count: job.count ?? 0,
     });
     // Release the reference image bytes immediately after drafting.
@@ -344,9 +364,11 @@ export async function runJob(
     await patch({ draft: verified, notes, status: "rendering" });
 
     const countLabel = verified.format === "single" ? "1 image" : `${verified.slides.length} slides`;
-    const styleLabel = verified.design
-      ? `Custom reference (${verified.design.archetype} / ${verified.design.lockup})`
-      : STYLE_LABELS[resolvedStyle];
+    const styleLabel = customStyle
+      ? customStyle.name
+      : verified.design
+        ? `Custom reference (${verified.design.archetype} / ${verified.design.lockup})`
+        : STYLE_LABELS[resolvedStyle];
     await status(`Rendering ${countLabel} in ${styleLabel} (two sizes)...`);
 
     const bgs = await generateSlideBackgrounds(env, verified, resolvedStyle);

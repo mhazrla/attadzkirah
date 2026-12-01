@@ -231,9 +231,11 @@ async function main(): Promise<void> {
     latin: "data:font/woff2;base64,AA==",
     display: "data:font/woff2;base64,AA==",
     condensed: "data:font/woff2;base64,AA==",
+    impact: "data:font/woff2;base64,AA==",
     script: "data:font/woff2;base64,AA==",
     brush: "data:font/woff2;base64,AA==",
     hand: "data:font/woff2;base64,AA==",
+    signature: "data:font/woff2;base64,AA==",
   };
   const logos = { icon: "data:image/png;base64,AA==", wordmark: "data:image/png;base64,AA==" };
 

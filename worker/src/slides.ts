@@ -28,9 +28,11 @@ export interface BuildInput {
     latin: string;
     display: string;
     condensed: string;
+    impact: string;
     script: string;
     brush: string;
     hand: string;
+    signature: string;
   };
   logos: { icon: string; wordmark: string };
 }
@@ -42,10 +44,12 @@ export interface BuiltPage {
 
 const HL_SIZE: Record<FontChoice, number> = {
   bebas: 114,
+  anton: 98,
   jakarta: 86,
   fraunces: 82,
   caveat: 108,
   kaushan: 100,
+  signature: 118,
 };
 
 const HL_SPACING: Record<DesignSpec["letterSpacing"], string> = {
@@ -262,9 +266,11 @@ export function buildPage(input: BuildInput): BuiltPage {
 @font-face{font-family:'Jakarta';src:url('${input.fonts.latin}') format('woff2');font-weight:200 800;font-display:block}
 @font-face{font-family:'Fraunces';src:url('${input.fonts.display}') format('woff2');font-weight:300 900;font-display:block}
 @font-face{font-family:'Bebas';src:url('${input.fonts.condensed}') format('woff2');font-weight:400;font-display:block}
+@font-face{font-family:'Anton';src:url('${input.fonts.impact}') format('woff2');font-weight:400;font-display:block}
 @font-face{font-family:'Pinyon';src:url('${input.fonts.script}') format('woff2');font-weight:400;font-display:block}
 @font-face{font-family:'Kaushan';src:url('${input.fonts.brush}') format('woff2');font-weight:400;font-display:block}
 @font-face{font-family:'Caveat';src:url('${input.fonts.hand}') format('woff2');font-weight:500 700;font-display:block}
+@font-face{font-family:'Signature';src:url('${input.fonts.signature}') format('woff2');font-weight:400;font-display:block}
 ${BASE_CSS}
 `;
 

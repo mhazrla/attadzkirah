@@ -320,9 +320,11 @@ const fonts = {
   latin: `data:font/woff2;base64,${await b64("worker/public/fonts/jakarta.woff2")}`,
   display: `data:font/woff2;base64,${await b64("worker/public/fonts/fraunces.woff2")}`,
   condensed: `data:font/woff2;base64,${await b64("worker/public/fonts/bebas.woff2")}`,
+  impact: `data:font/woff2;base64,${await b64("worker/public/fonts/anton.woff2")}`,
   script: `data:font/woff2;base64,${await b64("worker/public/fonts/pinyon.woff2")}`,
   brush: `data:font/woff2;base64,${await b64("worker/public/fonts/kaushan.woff2")}`,
   hand: `data:font/woff2;base64,${await b64("worker/public/fonts/caveat.woff2")}`,
+  signature: `data:font/woff2;base64,${await b64("worker/public/fonts/sacramento.woff2")}`,
 };
 const logos = {
   icon: `data:image/png;base64,${await b64("worker/public/brand/logo-icon.png")}`,

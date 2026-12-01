@@ -22,6 +22,15 @@ export type StyleId =
   | "lightstreak";
 export type Ratio = "ig" | "tiktok";
 export type PostFormat = "single" | "carousel";
+export type ContentFocus = "auto" | "hadith" | "ulama" | "quran";
+
+export interface CustomStyle {
+  id: string;
+  name: string;
+  fileId: string;
+  design: DesignSpec;
+  createdAt: number;
+}
 
 export type DesignArchetype =
   | "dark-photo"
@@ -44,7 +53,14 @@ export type LockupMode =
   | "brush-hero"
   | "classic-serif";
 
-export type FontChoice = "bebas" | "jakarta" | "fraunces" | "caveat" | "kaushan";
+export type FontChoice =
+  | "bebas"
+  | "anton"
+  | "jakarta"
+  | "fraunces"
+  | "caveat"
+  | "kaushan"
+  | "signature";
 
 export interface DesignPalette {
   bg: string;
@@ -123,10 +139,14 @@ export interface JobInput {
   text: string;
   /** Pinned style, or "random" to pick one at render time. */
   style: StyleId | "random";
+  /** Optional saved custom style ID from the bot's database. */
+  customStyleId?: string;
   /** Optional Telegram file_id of a user-sent reference image. */
   referenceFileId?: string;
   /** Requested format. "auto" lets the model decide. */
   format: PostFormat | "auto";
+  /** Requested content focus (hadith, ulama/salaf, quran, or auto). */
+  contentFocus?: ContentFocus;
   /** Requested slide count. 0 lets the model decide. */
   count: number;
 }
@@ -139,9 +159,12 @@ export interface JobState {
   style: StyleId | "random";
   /** Resolved style used for the render. */
   resolvedStyle?: StyleId;
+  /** Optional saved custom style ID from the bot's database. */
+  customStyleId?: string;
   /** Optional Telegram file_id of a user-sent reference image. */
   referenceFileId?: string;
   format: PostFormat | "auto";
+  contentFocus?: ContentFocus;
   count: number;
   status: "queued" | "drafting" | "rendering" | "done" | "error";
   draft?: Draft;

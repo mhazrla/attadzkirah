@@ -82,19 +82,13 @@ include pure Arabic text, Indonesian translation, dalil status
 
 | Command | Purpose |
 | --- | --- |
-| `/create <topic>` | AI picks single image or carousel |
-| `/create single <topic>` | Force a single image |
-| `/create 5 <topic>` | Force a 5-slide carousel (4-8) |
-| `/single <topic>` | Shortcut for a single image |
-| `/link <url>` | Build from a page you send (same overrides work) |
-| `/ref` | Check or clear (`/ref clear`) a saved design reference image |
-| `/style` | Pick a visual style or leave it on Random (`/style <id>`) |
-| `/styles` | Send sample preview images for all 13 design styles |
+| `/create` | Guided flow: Single/Carousel -> Custom/Random topic -> Hadith/Ulama/Ayat |
+| `/link <url>` | Build from a page you send |
+| `/style` | List all styles (with sample images), add a new style from a photo, or pick Random |
 | `/status` | Show the last job |
 | `/export` | Resend the script as Markdown |
-| `/cancel` | Clear the current job |
+| `/cancel` | Clear the current job or active menu |
 | `/help` | Usage |
-| `/id` | Print the chat id, for `OWNER_CHAT_ID` |
 
 The earlier Indonesian names `/buat`, `/isu` and `/gaya` still work as aliases,
 but the command menu only lists the English names.
@@ -223,7 +217,7 @@ worker/
     text.ts       cleaning and escaping
   public/
     quran/        114 surah files plus index.json
-    fonts/        Amiri Quran, Plus Jakarta Sans, Fraunces, Bebas Neue, Pinyon Script, Kaushan Script, Caveat (OFL)
+    fonts/        Amiri Quran, Plus Jakarta Sans, Fraunces, Bebas Neue, Anton, Pinyon Script, Kaushan Script, Caveat, Sacramento (OFL)
     brand/        logo icon and wordmark
 scripts/
   fetch-quran.mjs download and split the corpus

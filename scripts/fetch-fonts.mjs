@@ -61,8 +61,16 @@ console.log("Pinyon Script", await download(fontUrl(pinyon), join(outDir, "pinyo
 const kaushan = await cssFor("family=Kaushan+Script");
 console.log("Kaushan Script", await download(fontUrl(kaushan), join(outDir, "kaushan.woff2")));
 
-// Organic handwritten brush script ("Tahu Diri", "Gasken sob...").
+// Organic handwritten brush script ("Gasken sob...", "Pakai Hijab").
 const caveat = await cssFor("family=Caveat:wght@500..700");
 console.log("Caveat", await download(fontUrl(caveat), join(outDir, "caveat.woff2")));
+
+// Heavy impact display sans ("UMURMU", "Saudara yang Buruk", "IKHLAS").
+const anton = await cssFor("family=Anton");
+console.log("Anton", await download(fontUrl(anton), join(outDir, "anton.woff2")));
+
+// Fine monoline signature script ("Oleh Rasulullah", "Tahu Diri").
+const sacramento = await cssFor("family=Sacramento");
+console.log("Sacramento", await download(fontUrl(sacramento), join(outDir, "sacramento.woff2")));
 
 console.log("Fonts ready in", outDir);

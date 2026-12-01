@@ -173,8 +173,8 @@ const DESIGN_SCHEMA = {
       type: "STRING",
       enum: ["bottom-left", "bottom-center", "bottom-right", "center", "top-center"],
     },
-    mainFont: { type: "STRING", enum: ["bebas", "jakarta", "fraunces", "caveat", "kaushan"] },
-    accentFont: { type: "STRING", enum: ["kaushan", "caveat", "fraunces", "jakarta", "bebas"] },
+    mainFont: { type: "STRING", enum: ["bebas", "anton", "jakarta", "fraunces", "caveat", "kaushan", "signature"] },
+    accentFont: { type: "STRING", enum: ["kaushan", "caveat", "signature", "fraunces", "jakarta", "bebas", "anton"] },
     accentTiltDeg: { type: "INTEGER" },
     uppercase: { type: "BOOLEAN" },
     letterSpacing: { type: "STRING", enum: ["tight", "normal", "wide"] },
@@ -230,8 +230,11 @@ export interface DraftRequest {
   kind: "topic" | "link";
   text: string;
   style: string;
+  /** Optional pre-computed custom DesignSpec from the user's style database. */
+  customDesign?: DesignSpec;
   referenceImage?: { base64: string; mime: string };
   format: "single" | "carousel" | "auto";
+  contentFocus?: "auto" | "hadith" | "ulama" | "quran";
   count: number;
 }
 
@@ -286,11 +289,23 @@ async function call(
 
   const styleLine = request.referenceImage
     ? "VISUAL STYLE: Derive a fresh DesignSpec and conceptual image prompts inspired by the attached design reference image, adapted to the new topic (do not copy the reference literally)."
-    : `VISUAL STYLE: ${request.style}.`;
+    : request.customDesign
+      ? `VISUAL STYLE: Match this custom design direction: ${request.customDesign.bgDirection} (archetype ${request.customDesign.archetype}, lockup ${request.customDesign.lockup}, default placement ${request.customDesign.placement}).`
+      : `VISUAL STYLE: ${request.style}.`;
+
+  const focusLine =
+    request.contentFocus === "hadith"
+      ? "CONTENT FOCUS: Base the core proof on an authentic Hadith grounded from dorar.net (with pure Arabic matan, hadith number, narrator, and status)."
+      : request.contentFocus === "ulama"
+        ? "CONTENT FOCUS: Base the post on authentic Perkataan Ulama / Mutiara Salaf (quote from classical Salaf scholars with kitab source) or concise kaidah syar'i."
+        : request.contentFocus === "quran"
+          ? "CONTENT FOCUS: Base the core proof on a relevant Qur'an ayah (fill surah name and ayah number; local corpus supplies the canonical Arabic & Indonesian)."
+          : "CONTENT FOCUS: Choose the strongest fit among Hadith (dorar.net), Qur'an ayah, Perkataan Ulama / Mutiara Salaf, or concise kaidah.";
 
   const userText =
     `${instruction}\n\n` +
     `${formatHint}\n` +
+    `${focusLine}\n` +
     `${styleLine}\n` +
     `BRAND: At-Tadzkirah TV. Instagram @attadzkirahtvofficial, TikTok @at_tadzkirahtv, YouTube @at-tadzkirahtv.`;
 
@@ -407,7 +422,7 @@ const LOCKUPS: LockupMode[] = [
   "brush-hero",
   "classic-serif",
 ];
-const FONTS: FontChoice[] = ["bebas", "jakarta", "fraunces", "caveat", "kaushan"];
+const FONTS: FontChoice[] = ["bebas", "anton", "jakarta", "fraunces", "caveat", "kaushan", "signature"];
 const PLACEMENTS: SlidePlacement[] = [
   "bottom-left",
   "bottom-center",
@@ -526,10 +541,87 @@ function normalize(raw: unknown, request: DraftRequest): Draft {
     topic: clean(value.topic) || request.text.slice(0, 80),
     angle: clean(value.angle),
     format,
-    design: normalizeDesign(value.design),
+    design: normalizeDesign(value.design) ?? request.customDesign,
     slides,
     caption_ig: clean(value.caption_ig),
     caption_tiktok: clean(value.caption_tiktok),
     hashtags: (value.hashtags ?? []).map((h) => clean(h)).filter((h) => h.startsWith("#")).slice(0, 8),
   };
+}
+
+const STYLE_EXTRACT_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    name: { type: "STRING" },
+    design: DESIGN_SCHEMA,
+  },
+  required: ["name", "design"],
+} as const;
+
+/**
+ * Analyze a user-uploaded poster/design reference image into a reusable
+ * DesignSpec + short style name so it can be stored in the style database.
+ */
+export async function analyzeReferenceStyle(
+  env: Env,
+  image: { base64: string; mime: string },
+  preferredName?: string,
+): Promise<{ name: string; design: DesignSpec }> {
+  const primary = env.AI_MODEL?.trim() || DEFAULT_MODEL;
+  const fallback = env.AI_FALLBACK_MODEL?.trim() || FALLBACK_MODEL;
+  const models = [primary, fallback].filter((m, i, all) => m && all.indexOf(m) === i);
+
+  const prompt =
+    "Analyze this poster/design reference image and extract its visual DNA as a reusable DesignSpec (archetype, lockup, placement, mainFont, accentFont, accentTiltDeg, uppercase, letterSpacing, headerStyle, footerStyle, palette hex colors with strong contrast, and bgDirection in English). " +
+    (preferredName
+      ? `Use this style name: "${preferredName}".`
+      : "Also provide a short 2-3 word style name in English or Indonesian.");
+
+  let lastError = "Could not analyze reference image";
+  for (const model of models) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    try {
+      const body: Record<string, unknown> = {
+        contents: [
+          {
+            role: "user",
+            parts: [
+              { inlineData: { mimeType: image.mime, data: image.base64 } },
+              { text: prompt },
+            ],
+          },
+        ],
+        generationConfig: {
+          temperature: 0.25,
+          maxOutputTokens: 4096,
+          responseMimeType: "application/json",
+          responseSchema: STYLE_EXTRACT_SCHEMA,
+          thinkingConfig: { thinkingLevel: "minimal" },
+        },
+      };
+      let res = await send(model, env, body, controller.signal);
+      let data = (await res.json()) as GeminiResponse;
+      if (res.status === 400 && /thinking/i.test(data.error?.message ?? "")) {
+        delete (body.generationConfig as Record<string, unknown>).thinkingConfig;
+        res = await send(model, env, body, controller.signal);
+        data = (await res.json()) as GeminiResponse;
+      }
+      if (!res.ok) throw new Error(`${model}: HTTP ${res.status} ${data.error?.message ?? ""}`.trim());
+      const text = (data.candidates?.[0]?.content?.parts ?? [])
+        .filter((part) => !(part as { thought?: boolean }).thought)
+        .map((part) => part.text ?? "")
+        .join("");
+      const parsed = JSON.parse(text) as { name?: string; design?: unknown };
+      const design = normalizeDesign(parsed.design);
+      if (!design) throw new Error("Invalid DesignSpec returned");
+      const name = clean(preferredName || parsed.name) || "Custom Style";
+      return { name: name.slice(0, 40), design };
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : String(error);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw new DraftError(lastError);
 }
