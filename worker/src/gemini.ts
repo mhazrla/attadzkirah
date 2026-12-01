@@ -13,7 +13,7 @@ import type {
 
 const API = "https://generativelanguage.googleapis.com/v1beta/models";
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
-const FALLBACK_MODEL = "gemini-3.5-flash";
+const FALLBACK_MODEL = "gemini-3.6-flash";
 const TIMEOUT_MS = 75_000;
 
 const SYSTEM = `You are the senior art director and content editor for At-Tadzkirah TV, an Indonesian da'wah account that follows the understanding of the Salaf and publishes on Instagram and TikTok.

@@ -44,7 +44,7 @@ the Durable Object so `/status`, `/export` and the Regenerate button work.
 
 ### Models
 
-- Text: `gemini-3.5-flash-lite` with `gemini-3.5-flash` as fallback. Both are
+- Text: `gemini-3.5-flash-lite` with `gemini-3.6-flash` as fallback. Both are
   on the free Gemini tier. Override with `AI_MODEL` and `AI_FALLBACK_MODEL`.
   The draft runs at temperature 0.4 with minimal reasoning: at higher
   temperatures the model tended to recite scripture verbatim, which the API

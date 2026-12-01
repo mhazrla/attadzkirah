@@ -6,4 +6,4 @@ WEBHOOK_SECRET=
 OWNER_CHAT_ID=
 # Optional overrides. Defaults are the free Gemini text models.
 AI_MODEL=gemini-3.5-flash-lite
-AI_FALLBACK_MODEL=gemini-3.5-flash
+AI_FALLBACK_MODEL=gemini-3.6-flash
