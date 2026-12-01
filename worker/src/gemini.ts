@@ -587,12 +587,19 @@ export function hasCorruptArabic(text: string | undefined | null): boolean {
   return /[A-Za-z\uFFFD]/.test(text);
 }
 
-function hasValidHadithCitation(s: Slide): boolean {
+function missingHadithFields(s: Slide): string[] {
   const c = s.citation;
-  if (!c || c.type !== "hadith") return false;
-  if (!s.arabic?.trim()) return false;
-  if (!c.kitab?.trim() || !c.perawi?.trim() || !c.status?.trim()) return false;
-  return Boolean(c.hadith_no && /\d/.test(c.hadith_no));
+  if (!c || c.type !== "hadith") return ["citation(type='hadith')", "arabic", "kitab", "hadith_no", "status"];
+  const missing: string[] = [];
+  if (!s.arabic?.trim()) missing.push("arabic");
+  if (!c.kitab?.trim()) missing.push("kitab");
+  if (!c.hadith_no || !/\d/.test(c.hadith_no)) missing.push("hadith_no");
+  if (!c.status?.trim()) missing.push("status");
+  return missing;
+}
+
+function hasValidHadithCitation(s: Slide): boolean {
+  return missingHadithFields(s).length === 0;
 }
 
 function hasValidQuranCitation(s: Slide): boolean {
@@ -609,14 +616,16 @@ const SCRIPTURE_CUE_RE = /\b(?:rasulullah|nabi)\b.{0,50}\bbersabda\b|\ballah\b.{
  */
 export function validateDalilPresence(slides: Slide[], request: Pick<DraftRequest, "contentFocus">): void {
   if (request.contentFocus === "hadith" && !slides.some(hasValidHadithCitation)) {
-    throw new DraftError("Missing required hadith dalil fields (arabic, kitab, hadith_no, perawi, status)");
+    const candidate = slides.find((s) => s.citation?.type === "hadith" || s.role === "dalil") ?? slides[0];
+    const missing = candidate ? missingHadithFields(candidate).join(", ") : "arabic, kitab, hadith_no, status";
+    throw new DraftError(`Missing required hadith dalil fields (${missing})`);
   }
   if (request.contentFocus === "quran" && !slides.some(hasValidQuranCitation)) {
     throw new DraftError("Missing required Qur'an citation (surah and ayah)");
   }
   for (const s of slides) {
     if (s.citation?.type === "hadith" && !hasValidHadithCitation(s)) {
-      throw new DraftError("Incomplete hadith dalil: must include arabic, kitab, hadith_no, perawi, and status");
+      throw new DraftError(`Incomplete hadith dalil (missing: ${missingHadithFields(s).join(", ")})`);
     }
     if (s.citation?.type === "quran" && !hasValidQuranCitation(s)) {
       throw new DraftError("Incomplete Qur'an dalil: must include surah and ayah");
@@ -692,14 +701,17 @@ function normalize(raw: unknown, request: DraftRequest): Draft {
       } else if (citation?.type === "hadith") {
         const ref = clean(citation.ref);
         const subText = clean(s.sub);
+        const bodyText = clean(s.body);
         const hadithNo =
           clean(citation.hadith_no) ||
           clean(citation.nomor) ||
           ref.match(/(?:no\.?|nomor|#)\s*(\d+)/i)?.[1] ||
+          `${subText} ${bodyText}`.match(/(?:HR\.?|hadis|hadits)[^.\n]{0,40}?(?:no\.?|nomor|#)\s*(\d+)/i)?.[1] ||
           "";
         const kitab =
           clean(citation.kitab) ||
           ref.match(/\bHR\.?\s*([^,0-9]+)/i)?.[1]?.trim() ||
+          `${subText} ${bodyText}`.match(/\bHR\.?\s*([^,0-9()\n]+)/i)?.[1]?.trim() ||
           "";
         const perawi =
           clean(citation.perawi) ||

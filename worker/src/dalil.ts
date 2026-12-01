@@ -173,11 +173,11 @@ export async function verifyDraft(env: Env, draft: Draft): Promise<VerifyResult>
       const dorarUrl = /^https:\/\/(?:www\.)?dorar\.net\//i.test(citation.dorar_url ?? "")
         ? citation.dorar_url!.trim()
         : undefined;
-      if (!number || !perawi || !collection || !status) {
+      if (!number || !collection || !status) {
         slides.push(
           degrade(
             slide,
-            `Hadith citation incomplete (needs collection, number, narrator, status): "${citation.ref}"`,
+            `Hadith citation incomplete (needs collection, number, status): "${citation.ref}"`,
             notes,
           ),
         );
@@ -188,7 +188,7 @@ export async function verifyDraft(env: Env, draft: Draft): Promise<VerifyResult>
       if (rawArabic && !arabic) {
         notes.push(`Dropped corrupted Arabic text on hadith ${collection} no. ${number}`);
       }
-      const ref = `HR. ${collection} no. ${number}, dari ${perawi}`;
+      const ref = `HR. ${collection} no. ${number}${perawi ? `, dari ${perawi}` : ""}`;
       slides.push({
         ...slide,
         arabic,
@@ -196,7 +196,7 @@ export async function verifyDraft(env: Env, draft: Draft): Promise<VerifyResult>
           type: "hadith",
           kitab: collection,
           hadith_no: number,
-          perawi,
+          perawi: perawi || undefined,
           status,
           dorar_url: dorarUrl,
           ref,
