@@ -155,8 +155,17 @@ async function main(): Promise<void> {
       {
         role: "dalil",
         headline: "Hadith",
+        arabic: "مَا نَقَصَتْ صَدَقَةٌ مِنْ مَالٍ",
         translation: "Tidaklah sedekah mengurangi harta.",
-        citation: { type: "hadith", ref: "", kitab: "Muslim", hadith_no: "2588", perawi: "Abu Hurairah" },
+        citation: {
+          type: "hadith",
+          ref: "",
+          kitab: "Muslim",
+          hadith_no: "2588",
+          perawi: "Abu Hurairah",
+          status: "Shahih",
+          dorar_url: "https://dorar.net/h/abc123",
+        },
       },
       {
         role: "dalil",
@@ -176,7 +185,8 @@ async function main(): Promise<void> {
     citationLine(hadith.draft.slides[0]?.citation),
     "HR. Muslim no. 2588, dari Abu Hurairah",
   );
-  equal("verify: hadith stays unverified", hadith.draft.slides[0]?.citation?.verified, false);
+  equal("verify: hadith status preserved", hadith.draft.slides[0]?.citation?.status, "Shahih");
+  equal("verify: hadith dorar url marks verified", hadith.draft.slides[0]?.citation?.verified, true);
   equal("verify: incomplete hadith degrades", hadith.draft.slides[1]?.role, "poin");
   equal(
     "verify: kitab line",
@@ -188,7 +198,7 @@ async function main(): Promise<void> {
   const slides: Slide[] = [
     { role: "cover", accent: "Istiqomah", headline: "Judul", sub: "Sub", body: "Isi **penting** di sini." },
     { role: "poin", headline: "Poin satu", body: "Isi **terpilih** <tag>" },
-    { role: "dalil", headline: "Dalil", arabic: canonical.ar, translation: canonical.id, citation: { type: "quran", ref: "QS. Al-Baqarah: 261" } },
+    { role: "dalil", headline: "Dalil", arabic: canonical.ar, translation: canonical.id, citation: { type: "quran", ref: "QS. Al-Baqarah: 261", status: "Ayat Al-Qur'an" } },
     { role: "quote", headline: "Nukilan", sub: "Ulama berkata:", body: "Isi", citation: { type: "kitab", ref: "Ihya' Ulumuddin, jilid 1, hlm. 23" } },
     { role: "cta", headline: "Ikuti", body: "Bagikan" },
   ];
@@ -222,6 +232,7 @@ async function main(): Promise<void> {
   check("buildPage: plain background for point slide when no perSlide", page.html.includes('class="bg plain"'));
   check("buildPage: accent rendered", page.html.includes('<span class="hl-accent">Istiqomah</span>'));
   check("buildPage: key phrase highlighted safely", page.html.includes('<strong class="hl-key">terpilih</strong> &lt;tag&gt;'));
+  check("buildPage: dalil status badge rendered", page.html.includes('<span class="cite-status">Ayat Al-Qur&#39;an</span>'));
   check("buildPage: fit script embedded", page.html.includes("data-box"));
 
   const perSlidePage = buildPage({

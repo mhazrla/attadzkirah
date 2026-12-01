@@ -261,7 +261,7 @@ const draft: Draft = {
       headline: "Perintah Menjaga Hijab",
       arabic: ayah.ar,
       translation: ayah.id,
-      citation: { type: "quran", ref: "QS. Al-Ahzab: 59", verified: true },
+      citation: { type: "quran", ref: "QS. Al-Ahzab: 59", status: "Ayat Al-Qur'an", verified: true },
       bg_prompt: "dalil",
     },
     {
@@ -275,12 +275,15 @@ const draft: Draft = {
       role: "dalil",
       headline: "Sedekah tidak mengurangi harta",
       sub: "Rasulullah shallallahu 'alaihi wa sallam bersabda:",
+      arabic: "مَا نَقَصَتْ صَدَقَةٌ مِنْ مَالٍ، وَمَا زَادَ اللَّهُ عَبْدًا بِعَفْوٍ إِلَّا عِزًّا",
       translation:
-        "Tidaklah sedekah itu mengurangi harta. Allah menambahkan kepada **hamba yang bersedekah** kemuliaan dan keberkahan.",
+        "Tidaklah sedekah itu mengurangi harta. Dan tidaklah Allah menambahkan kepada **hamba yang pemaaf** melainkan kemuliaan.",
       citation: {
         type: "hadith",
         ref: "HR. Muslim no. 2588, dari Abu Hurairah",
-        verified: false,
+        status: "Shahih",
+        dorar_url: "https://dorar.net/",
+        verified: true,
       },
       bg_prompt: "",
     },

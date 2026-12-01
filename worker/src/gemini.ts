@@ -39,22 +39,27 @@ ANTI-SLOP COPY
 
 STRUCTURE
 - Choose the format that fits the content.
-- Single: exactly 1 slide. Use it when one claim, one ayah, one hadith or one reminder is enough. The slide must be self-contained: it carries the headline, optional accent, attribution/sub, the body or translation, and the source when there is a dalil or quote. Role should be "cover", "dalil" or "quote".
-- Carousel: 4 to 8 slides. Use it when the topic needs steps, several dalils or a clear progression. Slide 1 is "cover", the last slide is "cta". Include at least one "dalil" slide when the topic allows it.
+- Single: exactly 1 slide. Use it when one claim, one ayah, one hadith or one reminder is enough. The slide MUST be self-contained and MUST include a dalil (arabic text, translation, status dalil, and riwayat/source). Role should be "dalil" or "cover".
+- Carousel: 4 to 8 slides. Slide 1 is "cover", the last slide is "cta", and EVERY carousel MUST include at least one "dalil" slide (with arabic text, translation, status dalil, and riwayat/source).
 - One idea per slide.
 - Two-tone poster headline: "accent" is an optional 1-2 word contrasting script/accent phrase (e.g. "Istiqomah", "Tentang", "itu", "Waspada") paired with "headline" (e.g. "ITU BEGINI...", "Sholat Malam", "DEKAT", "TENAR"). Leave "accent" as "" when a single bold headline works better.
 - cover headline: max 42 characters, punchy and poster-worthy.
 - other headlines: max 52 characters.
-- "sub" is a single short line, max 80 characters. Use it for scholar/narrator attribution (e.g. "Ibnul Qayyim rahimahullah berkata:") on quote/dalil/cover posters, or a tight subtitle.
+- "sub" is a single short line, max 80 characters. Use it for scholar/narrator attribution (e.g. "Rasulullah shallallahu 'alaihi wa sallam bersabda:") on dalil/quote/cover posters, or a tight subtitle.
 - body: max 180 characters. You may wrap ONE short key phrase (3-7 words) in **double asterisks** so the poster highlights it, e.g. "Bukan sekadar teori, tetapi **amal yang terus dijaga** setiap hari." (do not bold the whole body).
 - Return every slide field. Use an empty string for a field that does not apply. Never write placeholder tokens.
 
-CITATIONS (critical)
-- A "dalil" slide MUST carry a citation object.
-- Qur'an: fill "surah" with the Indonesian surah name and "ayah" with the ayah number. Do not write the Arabic yourself; the system replaces it with the canonical text.
-- Hadith: fill "kitab" (collection), "hadith_no" (number only) and "perawi" (narrator).
-- Kitab: fill "kitab" (title), "jilid" (volume) and "halaman" (page).
-- Never invent an ayah number, hadith number, narrator, kitab page or quotation. If you are not certain, do not create a dalil slide; use a "poin" slide instead.
+CITATIONS & DORAR.NET DALIL (critical — required on EVERY post)
+- EVERY post (whether single or carousel) MUST contain at least one verified dalil with:
+  1. "arabic": full Arabic text (for Qur'an, leave "" or placeholder since the local corpus replaces it; for Hadith, provide the exact Arabic matan from dorar.net with harakat).
+  2. "translation": accurate Indonesian translation.
+  3. "citation.status": authenticity/ruling status (e.g. "Shahih", "Hasan", "Muttafaqun 'alaih", "Shahih (Al-Albani)", or "Ayat Al-Qur'an").
+  4. Riwayat/source fields + "citation.dorar_url" when sourced from dorar.net.
+- Hadith & Atsar MUST be sourced exclusively from dorar.net using Google Search (search with "site:dorar.net"). Do not cite any hadith you cannot ground on dorar.net, and prefer Shahih or Hasan narrations (never present a Dhaif/Maudhu narration as proof without clearly marking its status).
+- Qur'an: fill "surah" with the Indonesian surah name, "ayah" with the ayah number, and "status" with "Ayat Al-Qur'an". The local corpus replaces the Arabic & Indonesian text canonically.
+- Hadith: fill "kitab" (collection/source, e.g. "Muslim", "Bukhari", "Shahih al-Jami'"), "hadith_no" (number), "perawi" (narrator, e.g. "Abu Hurairah"), "status" (scholar ruling from dorar.net, e.g. "Shahih"), and "dorar_url" (the dorar.net URL if found).
+- Kitab: fill "kitab" (title), "jilid" (volume), "halaman" (page), and "status" (e.g. "Nukilan Ulama").
+- Never invent an ayah number, hadith number, narrator, status, or quotation.
 - Never paraphrase a Qur'anic verse as if it were the verse itself.
 
 CONTENT LIMITS
@@ -105,6 +110,7 @@ const BASE_PROPERTIES = {
         headline: { type: "STRING" },
         sub: { type: "STRING" },
         body: { type: "STRING" },
+        arabic: { type: "STRING" },
         translation: { type: "STRING" },
         bg_prompt: { type: "STRING" },
         citation: {
@@ -112,6 +118,8 @@ const BASE_PROPERTIES = {
           properties: {
             type: { type: "STRING", enum: ["quran", "hadith", "kitab"] },
             ref: { type: "STRING" },
+            status: { type: "STRING" },
+            dorar_url: { type: "STRING" },
             surah: { type: "STRING" },
             ayah: { type: "INTEGER" },
             hadith_no: { type: "STRING" },
@@ -120,10 +128,10 @@ const BASE_PROPERTIES = {
             jilid: { type: "STRING" },
             halaman: { type: "STRING" },
           },
-          required: ["type", "ref"],
+          required: ["type", "ref", "status"],
         },
       },
-      required: ["role", "placement", "accent", "headline", "sub", "body", "translation", "bg_prompt"],
+      required: ["role", "placement", "accent", "headline", "sub", "body", "arabic", "translation", "bg_prompt"],
     },
   },
   caption_ig: { type: "STRING" },
@@ -244,13 +252,13 @@ export async function draftCarousel(env: Env, request: DraftRequest): Promise<Dr
 
   let lastError = "unknown error";
   for (const model of models) {
-    for (const useTools of request.kind === "link" ? [true, true, false] : [false, false, false]) {
+    for (const useSearch of [true, false]) {
       try {
-        const raw = await call(env, model, request, useTools);
+        const raw = await call(env, model, request, useSearch);
         return normalize(raw, request);
       } catch (error) {
         lastError = error instanceof Error ? error.message : String(error);
-        console.error("gemini draft failed", { model, useTools, error: lastError });
+        console.error("gemini draft failed", { model, useSearch, error: lastError });
       }
     }
   }
@@ -261,7 +269,7 @@ async function call(
   env: Env,
   model: string,
   request: DraftRequest,
-  useTools: boolean,
+  useSearch: boolean,
 ): Promise<unknown> {
   const formatHint =
     request.format === "single"
@@ -311,7 +319,10 @@ async function call(
       thinkingConfig: { thinkingLevel: "minimal" },
     },
   };
-  if (useTools) body.tools = [{ urlContext: {} }];
+  const tools: Array<Record<string, unknown>> = [];
+  if (useSearch) tools.push({ googleSearch: {} });
+  if (useSearch && request.kind === "link") tools.push({ urlContext: {} });
+  if (tools.length) body.tools = tools;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -464,6 +475,7 @@ function normalize(raw: unknown, request: DraftRequest): Draft {
     .slice(0, maxSlides)
     .map((s) => {
       const accent = splitPlaceholder(s.accent);
+      const arabic = splitPlaceholder(s.arabic);
       const translation = splitPlaceholder(s.translation);
       const bg = splitPlaceholder(s.bg_prompt);
       return {
@@ -473,10 +485,10 @@ function normalize(raw: unknown, request: DraftRequest): Draft {
         headline: clean(s.headline),
         sub: clean(s.sub),
         body: clean(s.body),
-        arabic: s.arabic?.trim(),
+        arabic: arabic.text || undefined,
         translation: translation.text,
         citation: s.citation,
-        bg_prompt: bg.text || translation.bg || accent.bg,
+        bg_prompt: bg.text || translation.bg || accent.bg || arabic.bg,
       };
     });
 

@@ -1,6 +1,6 @@
 import { BASE_CSS, FONT_STACK, FIT_SCRIPT, PRESET_DESIGNS } from "./styles";
 import { esc } from "./text";
-import type { DesignSpec, Draft, FontChoice, Ratio, Slide, SlidePlacement, StyleId } from "./types";
+import type { Citation, DesignSpec, Draft, FontChoice, Ratio, Slide, SlidePlacement, StyleId } from "./types";
 
 export const BRAND = {
   name: "At-Tadzkirah TV",
@@ -112,6 +112,13 @@ function headlineHtml(slide: Slide, design: DesignSpec): string {
   return accent ? `<span class="hl-accent">${esc(accent)}</span>${main}` : main;
 }
 
+function citationHtml(citation: Citation | undefined): string {
+  if (!citation?.ref) return "";
+  return `<div class="cite-row"><span class="citation">${esc(citation.ref)}</span>${
+    citation.status ? `<span class="cite-status">${esc(citation.status)}</span>` : ""
+  }</div>`;
+}
+
 function fxLayer(): string {
   return `<div class="fx"><div class="fx-grain"></div><div class="fx-scan"></div><div class="fx-vignette"></div></div>`;
 }
@@ -177,7 +184,7 @@ function slideHtml(
         ${slide.arabic ? `<p class="arabic" dir="rtl" data-fit data-min="28">${esc(slide.arabic)}</p>` : ""}
         ${slide.translation ? `<p class="translation" data-fit data-min="20">${richText(slide.translation)}</p>` : ""}
         ${slide.body ? `<p class="body" data-fit data-min="20">${richText(slide.body)}</p>` : ""}
-        ${slide.citation?.ref ? `<p class="citation">${esc(slide.citation.ref)}</p>` : ""}
+        ${citationHtml(slide.citation)}
       </div>`;
   } else if (slide.role === "dalil") {
     inner = `
@@ -186,7 +193,7 @@ function slideHtml(
         ${slide.sub ? `<p class="sub" data-fit data-min="19">${esc(slide.sub)}</p>` : ""}
         ${slide.arabic ? `<p class="arabic" dir="rtl" data-fit data-min="28">${esc(slide.arabic)}</p>` : ""}
         ${slide.translation ? `<p class="translation" data-fit data-min="20">${richText(slide.translation)}</p>` : ""}
-        ${slide.citation?.ref ? `<p class="citation">${esc(slide.citation.ref)}</p>` : ""}
+        ${citationHtml(slide.citation)}
       </div>`;
   } else if (slide.role === "cta") {
     inner = `
@@ -207,7 +214,7 @@ function slideHtml(
         ${slide.headline ? `<h2 class="headline" data-fit data-min="36">${headlineHtml(slide, design)}</h2>` : `<p class="label">Nukilan</p>`}
         ${slide.sub ? `<p class="sub" data-fit data-min="19">${esc(slide.sub)}</p>` : ""}
         ${slide.body ? `<p class="body" data-fit data-min="20">${richText(slide.body)}</p>` : ""}
-        ${slide.citation?.ref ? `<p class="citation">${esc(slide.citation.ref)}</p>` : ""}
+        ${citationHtml(slide.citation)}
       </div>`;
   } else {
     inner = `
@@ -215,7 +222,7 @@ function slideHtml(
         <h2 class="headline" data-fit data-min="38">${headlineHtml(slide, design)}</h2>
         ${slide.sub ? `<p class="sub" data-fit data-min="19">${esc(slide.sub)}</p>` : ""}
         ${slide.body ? `<p class="body" data-fit data-min="20">${richText(slide.body)}</p>` : ""}
-        ${slide.citation?.ref ? `<p class="citation">${esc(slide.citation.ref)}</p>` : ""}
+        ${citationHtml(slide.citation)}
       </div>`;
   }
 

@@ -71,7 +71,11 @@ body{font-family:'Jakarta',system-ui,-apple-system,sans-serif;-webkit-font-smoot
 .body strong,.translation strong,.hl-key{font-weight:700;color:var(--key-color,#FFE169);background:var(--key-bg,transparent);padding:var(--key-pad,0);border-radius:4px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .arabic{font-family:'AmiriQuran',serif;font-size:50px;line-height:2.05;direction:rtl;text-align:center;font-weight:400;color:var(--fg-color,#FFFFFF);max-width:94%}
 .translation{font-size:25px;line-height:1.5;color:var(--body-color,var(--fg-color,#FFFFFF));max-width:84%}
-.citation{font-size:19px;line-height:1.38;font-style:italic;letter-spacing:.02em;color:var(--cite-color,rgba(255,255,255,.72));margin-top:4px}
+.citation{font-size:19px;line-height:1.38;font-style:italic;letter-spacing:.02em;color:var(--cite-color,rgba(255,255,255,.72))}
+.cite-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 14px;margin-top:6px}
+.cite-status{font-size:13px;line-height:1;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent,#FFE169);border:1px solid color-mix(in srgb,var(--accent,#FFE169) 48%,transparent);padding:5px 12px;border-radius:999px;background:color-mix(in srgb,var(--accent,#FFE169) 10%,transparent)}
+.slide.pos-bottom-left .cite-row{justify-content:flex-start}
+.slide.pos-bottom-right .cite-row{justify-content:flex-end}
 .label{font-size:14px;letter-spacing:.26em;text-transform:uppercase;font-weight:700;color:var(--accent,#FFE169);opacity:.9}
 .rule{height:2px;width:72px;background:var(--accent,#FFE169);opacity:.78}
 

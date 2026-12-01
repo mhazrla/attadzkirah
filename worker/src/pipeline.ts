@@ -173,7 +173,11 @@ export function buildMarkdown(draft: Draft, notes: string[]): string {
     if (slide.arabic) lines.push(slide.arabic, "");
     if (slide.translation) lines.push(`"${slide.translation}"`, "");
     if (slide.body) lines.push(slide.body, "");
-    if (slide.citation?.ref) lines.push(`Sumber: ${slide.citation.ref}`, "");
+    if (slide.citation?.ref) {
+      const status = slide.citation.status ? ` [${slide.citation.status}]` : "";
+      lines.push(`Sumber: ${slide.citation.ref}${status}`, "");
+    }
+    if (slide.citation?.dorar_url) lines.push(`Dorar.net: ${slide.citation.dorar_url}`, "");
     if (slide.bg_prompt) lines.push(`Image prompt: ${slide.bg_prompt}`, "");
   });
   lines.push("## Caption Instagram", "", draft.caption_ig, "");

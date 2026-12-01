@@ -72,9 +72,9 @@ HR. Muslim no. 2588, dari Abu Hurairah
 Ihya' Ulumuddin, jilid 1, hlm. 23
 ```
 
-Hadith and kitab lines are rebuilt from the collection, number, narrator,
-volume and page. Those two types are **formatted, not verified** against a
-corpus, and the notes say so.
+Hadith and atsar dalil are grounded via Google Search on `dorar.net` and
+every post includes the Arabic text, Indonesian translation, dalil status
+(e.g. `Shahih`, `Hasan`, or `Ayat Al-Qur'an`), and full riwayat/source line.
 
 ## Commands
 

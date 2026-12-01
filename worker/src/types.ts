@@ -75,6 +75,10 @@ export interface Citation {
   type: CitationType;
   /** Display line, rebuilt from the structured fields during verification. */
   ref: string;
+  /** Authenticity / ruling status, e.g. "Shahih", "Hasan", or "Ayat Al-Qur'an". */
+  status?: string;
+  /** Optional Dorar.net source URL when grounded via search. */
+  dorar_url?: string;
   surah?: string;
   ayah?: number;
   hadith_no?: string;

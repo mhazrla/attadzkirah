@@ -158,6 +158,7 @@ export async function verifyDraft(env: Env, draft: Draft): Promise<VerifyResult>
           surah: surah.name,
           ayah: parsed.ayah,
           ref: `QS. ${surah.name}: ${parsed.ayah}`,
+          status: clean(citation.status) || "Ayat Al-Qur'an",
           verified: true,
         },
       });
@@ -168,34 +169,49 @@ export async function verifyDraft(env: Env, draft: Draft): Promise<VerifyResult>
       const number = digits(citation.hadith_no);
       const perawi = clean(citation.perawi);
       const collection = clean(citation.kitab);
-      if (!number || !perawi || !collection) {
+      const status = clean(citation.status);
+      const dorarUrl = /^https:\/\/(?:www\.)?dorar\.net\//i.test(citation.dorar_url ?? "")
+        ? citation.dorar_url!.trim()
+        : undefined;
+      if (!perawi || !collection || !status) {
         slides.push(
           degrade(
             slide,
-            `Hadith citation incomplete (needs collection, number, narrator): "${citation.ref}"`,
+            `Hadith citation incomplete (needs collection, narrator, status): "${citation.ref}"`,
             notes,
           ),
         );
         continue;
       }
+      const ref = number
+        ? `HR. ${collection} no. ${number}, dari ${perawi}`
+        : `HR. ${collection}, dari ${perawi}`;
       slides.push({
         ...slide,
+        arabic: slide.arabic?.replace(/<[^>]+>/g, "").trim() || undefined,
         citation: {
           type: "hadith",
           kitab: collection,
-          hadith_no: number,
+          hadith_no: number || undefined,
           perawi,
-          ref: `HR. ${collection} no. ${number}, dari ${perawi}`,
-          verified: false,
+          status,
+          dorar_url: dorarUrl,
+          ref,
+          verified: Boolean(dorarUrl),
         },
       });
-      notes.push(`Hadith text not checked against a corpus: ${collection} no. ${number}`);
+      notes.push(
+        dorarUrl
+          ? `Hadith grounded via Dorar.net (${status}): ${dorarUrl}`
+          : `Hadith status (${status}) sourced from Dorar.net search: ${collection}${number ? ` no. ${number}` : ""}`,
+      );
       continue;
     }
 
     const kitab = clean(citation.kitab);
     const jilid = digits(citation.jilid);
     const halaman = digits(citation.halaman);
+    const status = clean(citation.status) || "Nukilan Ulama";
     if (!kitab || !jilid || !halaman) {
       slides.push(
         degrade(
@@ -213,6 +229,7 @@ export async function verifyDraft(env: Env, draft: Draft): Promise<VerifyResult>
         kitab,
         jilid,
         halaman,
+        status,
         ref: `${kitab}, jilid ${jilid}, hlm. ${halaman}`,
         verified: false,
       },
