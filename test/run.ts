@@ -215,6 +215,20 @@ async function main(): Promise<void> {
   equal("verify: hadith without number degrades", noNumber.draft.slides[0]?.role, "poin");
   equal("verify: mutiara salaf keeps source without page", citationLine(noNumber.draft.slides[1]?.citation), "Shifatu Shafwah");
   equal("verify: mutiara salaf keeps status", noNumber.draft.slides[1]?.citation?.status, "Mutiara Salaf");
+  const kitabFull = await verifyDraft(
+    env,
+    draftWith([
+      {
+        role: "quote",
+        headline: "Hasad",
+        sub: "Ibnul Qayyim rahimahullah berkata:",
+        arabic: "الحسد يأكل الحسنات",
+        body: "Hasad memakan kebaikan.",
+        citation: { type: "kitab", ref: "", kitab: "Badai al-Fawaid", jilid: "2", nomor: "45", halaman: "112", status: "Mutiara Salaf" },
+      },
+    ]),
+  );
+  equal("verify: kitab shows book, jilid, nomor, hlm", citationLine(kitabFull.draft.slides[0]?.citation), "Badai al-Fawaid, jilid 2, no. 45, hlm. 112");
   equal("arabic: detects Latin leak", hasCorruptArabic("وَعَلَى عَمَلِكَ شَahidun"), true);
   equal("arabic: accepts pure Arabic", hasCorruptArabic("مَا نَقَصَتْ صَدَقَةٌ مِنْ مَالٍ"), false);
   equal("keys: parses JSON array", parseApiKeys('["k1","k2","k3"]'), ["k1", "k2", "k3"]);

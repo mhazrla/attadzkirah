@@ -102,6 +102,7 @@ export interface Citation {
   kitab?: string;
   jilid?: string;
   halaman?: string;
+  nomor?: string;
   /** True only when the text was replaced with a canonical corpus entry. */
   verified?: boolean;
 }

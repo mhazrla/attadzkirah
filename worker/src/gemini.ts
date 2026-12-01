@@ -14,7 +14,8 @@ import type {
 const API = "https://generativelanguage.googleapis.com/v1beta/models";
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 const FALLBACK_MODEL = "gemini-3.6-flash";
-const TIMEOUT_MS = 75_000;
+const PER_REQUEST_TIMEOUT_MS = 35_000;
+const MAX_KEY_ATTEMPTS = 4;
 
 const SYSTEM = `You are the senior art director and content editor for At-Tadzkirah TV, an Indonesian da'wah account that follows the understanding of the Salaf and publishes on Instagram and TikTok.
 
@@ -59,8 +60,12 @@ CITATIONS, ARABIC & DORAR.NET DALIL (critical)
   3. "citation.status": authenticity/ruling status (e.g. "Shahih", "Hasan", "Muttafaqun 'alaih", "Shahih (Al-Albani)", or "Ayat Al-Qur'an").
   4. Ayah / Hadith number + Riwayat: Qur'an MUST include "surah" and "ayah" number; Hadith MUST include "kitab", "hadith_no" (exact number, never empty!), "perawi", and "dorar_url" from dorar.net.
 - Never write "Rasulullah ... bersabda:" or "Allah berfirman:" on a "cover" slide with empty "arabic" or missing "citation" — that is invalid.
+- RULE: Whenever you cite a Hadith or Qur'an ayah anywhere, you MUST include its Arabic text ("arabic" for Hadith, "surah"+"ayah" for Qur'an).
 - Hadith & Atsar MUST be sourced exclusively from dorar.net using Google Search (search with "site:dorar.net"). Prefer Shahih or Hasan narrations with an explicit hadith number. Never invent an ayah number, hadith number, narrator, or status.
-- For "quote" (perkataan ulama / mutiara salaf): put the scholar's name in "sub" (e.g. "Syaikhul Islam Ibnu Taimiyah rahimahullah berkata:"), the quote in "body", and in "citation" set type="kitab", "kitab" (book/source title), optional "jilid"/"halaman", and "status" ("Perkataan Ulama" or "Mutiara Salaf"). Leave "arabic" as "" unless you have the exact pure Arabic text with zero Latin characters.
+- For "quote" (perkataan ulama / mutiara salaf):
+  * Put the scholar's name in "sub" (e.g. "Ibnul Qayyim rahimahullah berkata:").
+  * Including the authentic pure Arabic text in "arabic" (with zero Latin characters) and its Indonesian translation in "translation" (or "body") is strongly preferred whenever available!
+  * In "citation", ALWAYS set type="kitab", "kitab" (book title, e.g. "Badai al-Fawaid", "Al-Fawaid", "Hilyatul Awliya"), "jilid" (volume number if available), "halaman" (page number if available), "nomor" (atsar/quote number if available), and "status" ("Perkataan Ulama" or "Mutiara Salaf").
 - Never paraphrase a Qur'anic verse as if it were the verse itself.
 
 CONTENT LIMITS
@@ -128,6 +133,7 @@ const BASE_PROPERTIES = {
             kitab: { type: "STRING" },
             jilid: { type: "STRING" },
             halaman: { type: "STRING" },
+            nomor: { type: "STRING" },
           },
           required: ["type", "ref", "status"],
         },
@@ -340,32 +346,26 @@ async function call(
   if (useSearch && request.kind === "link") tools.push({ urlContext: {} });
   if (tools.length) body.tools = tools;
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  try {
-    let { res, data } = await sendWithRotation(model, env, body, controller.signal);
-    if (res.status === 400 && /thinking/i.test(data.error?.message ?? "")) {
-      delete (body.generationConfig as Record<string, unknown>).thinkingConfig;
-      ({ res, data } = await sendWithRotation(model, env, body, controller.signal));
-    }
-    if (!res.ok) {
-      throw new Error(`${model}: HTTP ${res.status} ${data.error?.message ?? ""}`.trim());
-    }
-    const candidate = data.candidates?.[0];
-    const text = (candidate?.content?.parts ?? [])
-      .filter((part) => !(part as { thought?: boolean }).thought)
-      .map((part) => part.text ?? "")
-      .join("");
-    if (!text.trim()) {
-      throw new Error(`${model}: empty response (${candidate?.finishReason ?? "?"})`);
-    }
-    if (candidate?.finishReason === "MAX_TOKENS") {
-      throw new Error(`${model}: response truncated at maxOutputTokens`);
-    }
-    return JSON.parse(text);
-  } finally {
-    clearTimeout(timer);
+  let { res, data } = await sendWithRotation(model, env, body);
+  if (res.status === 400 && /thinking/i.test(data.error?.message ?? "")) {
+    delete (body.generationConfig as Record<string, unknown>).thinkingConfig;
+    ({ res, data } = await sendWithRotation(model, env, body));
   }
+  if (!res.ok) {
+    throw new Error(`${model}: HTTP ${res.status} ${data.error?.message ?? ""}`.trim());
+  }
+  const candidate = data.candidates?.[0];
+  const text = (candidate?.content?.parts ?? [])
+    .filter((part) => !(part as { thought?: boolean }).thought)
+    .map((part) => part.text ?? "")
+    .join("");
+  if (!text.trim()) {
+    throw new Error(`${model}: empty response (${candidate?.finishReason ?? "?"})`);
+  }
+  if (candidate?.finishReason === "MAX_TOKENS") {
+    throw new Error(`${model}: response truncated at maxOutputTokens`);
+  }
+  return JSON.parse(text);
 }
 
 const keyCooldown = new Map<string, number>();
@@ -404,14 +404,14 @@ function sendWithKey(
 }
 
 /**
- * Rotate through all configured API keys automatically on rate-limit / high-demand
- * responses (429/503/quota) so transient key limits never surface as bot errors.
+ * Rotate through configured API keys automatically on rate-limit, high-demand
+ * (429/503/quota), or per-request timeout so transient failures never surface
+ * as raw "The operation was aborted" errors.
  */
 async function sendWithRotation(
   model: string,
   env: Env,
   body: unknown,
-  signal: AbortSignal,
 ): Promise<{ res: Response; data: GeminiResponse }> {
   const keys = parseApiKeys(env.GEMINI_API_KEY);
   if (keys.length === 0) throw new Error("GEMINI_API_KEY is not configured");
@@ -423,33 +423,49 @@ async function sendWithRotation(
   const rotated = [...keys.slice(start), ...keys.slice(0, start)];
   const ready = rotated.filter((k) => (keyCooldown.get(k) ?? 0) <= now);
   const cooling = rotated.filter((k) => (keyCooldown.get(k) ?? 0) > now);
-  const order = [...ready, ...cooling];
+  const order = [...ready, ...cooling].slice(0, MAX_KEY_ATTEMPTS);
 
-  let lastRes!: Response;
+  let lastRes: Response | undefined;
   let lastData: GeminiResponse = {};
+  let lastNetworkError = "";
 
   for (let i = 0; i < order.length; i++) {
     const key = order[i]!;
-    const res = await sendWithKey(model, key, body, signal);
-    const data = (await res.json()) as GeminiResponse;
-    lastRes = res;
-    lastData = data;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), PER_REQUEST_TIMEOUT_MS);
+    try {
+      const res = await sendWithKey(model, key, body, controller.signal);
+      const data = (await res.json()) as GeminiResponse;
+      lastRes = res;
+      lastData = data;
 
-    const msg = data.error?.message ?? "";
-    const isLimit =
-      res.status === 429 ||
-      res.status === 503 ||
-      (res.status === 403 && /quota|rate|limit|exhausted/i.test(msg));
+      const msg = data.error?.message ?? "";
+      const isLimit =
+        res.status === 429 ||
+        res.status === 503 ||
+        (res.status === 403 && /quota|rate|limit|exhausted/i.test(msg));
 
-    if (isLimit) {
-      keyCooldown.set(key, Date.now() + 60_000);
-      console.warn("gemini key rate-limited, rotating", { model, status: res.status, attempt: i + 1 });
-      continue;
+      if (isLimit) {
+        keyCooldown.set(key, Date.now() + 60_000);
+        console.warn("gemini key rate-limited, rotating", { model, status: res.status, attempt: i + 1 });
+        continue;
+      }
+      return { res, data };
+    } catch (error) {
+      const isAbort = error instanceof Error && (error.name === "AbortError" || /aborted/i.test(error.message));
+      lastNetworkError = isAbort
+        ? `${model}: request timed out after ${PER_REQUEST_TIMEOUT_MS / 1000}s`
+        : error instanceof Error
+          ? error.message
+          : String(error);
+      console.warn("gemini key attempt failed, rotating", { model, attempt: i + 1, error: lastNetworkError });
+    } finally {
+      clearTimeout(timer);
     }
-    return { res, data };
   }
 
-  return { res: lastRes, data: lastData };
+  if (lastRes) return { res: lastRes, data: lastData };
+  throw new Error(lastNetworkError || `${model}: all key attempts failed`);
 }
 
 /**
@@ -581,7 +597,7 @@ export function validateDalilPresence(slides: Slide[], request: Pick<DraftReques
     if (s.role === "dalil" && s.citation?.type !== "hadith" && s.citation?.type !== "quran") {
       throw new DraftError("Dalil slide must include a quran or hadith citation");
     }
-    if (s.role !== "cta" && s.citation?.type !== "kitab") {
+    if (s.role !== "cta" && s.role !== "poin" && s.citation?.type !== "kitab") {
       const combined = `${s.headline ?? ""} ${s.sub ?? ""} ${s.body ?? ""}`;
       if (SCRIPTURE_CUE_RE.test(combined) && !hasValidHadithCitation(s) && !hasValidQuranCitation(s)) {
         throw new DraftError("Slide cites a hadith or Qur'an verse without Arabic text, riwayat, and number");
@@ -696,8 +712,6 @@ export async function analyzeReferenceStyle(
 
   let lastError = "Could not analyze reference image";
   for (const model of models) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
     try {
       const body: Record<string, unknown> = {
         contents: [
@@ -717,10 +731,10 @@ export async function analyzeReferenceStyle(
           thinkingConfig: { thinkingLevel: "minimal" },
         },
       };
-      let { res, data } = await sendWithRotation(model, env, body, controller.signal);
+      let { res, data } = await sendWithRotation(model, env, body);
       if (res.status === 400 && /thinking/i.test(data.error?.message ?? "")) {
         delete (body.generationConfig as Record<string, unknown>).thinkingConfig;
-        ({ res, data } = await sendWithRotation(model, env, body, controller.signal));
+        ({ res, data } = await sendWithRotation(model, env, body));
       }
       if (!res.ok) throw new Error(`${model}: HTTP ${res.status} ${data.error?.message ?? ""}`.trim());
       const text = (data.candidates?.[0]?.content?.parts ?? [])
@@ -734,8 +748,6 @@ export async function analyzeReferenceStyle(
       return { name: name.slice(0, 40), design };
     } catch (error) {
       lastError = error instanceof Error ? error.message : String(error);
-    } finally {
-      clearTimeout(timer);
     }
   }
   throw new DraftError(lastError);

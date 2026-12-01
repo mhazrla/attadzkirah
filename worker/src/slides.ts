@@ -43,13 +43,13 @@ export interface BuiltPage {
 }
 
 const HL_SIZE: Record<FontChoice, number> = {
-  bebas: 114,
-  anton: 98,
-  jakarta: 86,
-  fraunces: 82,
-  caveat: 108,
-  kaushan: 100,
-  signature: 118,
+  bebas: 128,
+  anton: 112,
+  jakarta: 98,
+  fraunces: 94,
+  caveat: 118,
+  kaushan: 110,
+  signature: 126,
 };
 
 const HL_SPACING: Record<DesignSpec["letterSpacing"], string> = {
@@ -138,7 +138,7 @@ function designVars(design: DesignSpec, slide: Slide, fallback: DesignSpec): str
   const p = design.palette ?? fallback.palette;
   const baseSize = HL_SIZE[design.mainFont] ?? 94;
   const size = slide.role === "poin" || slide.role === "quote" || slide.role === "cta"
-    ? Math.round(baseSize * 0.85)
+    ? Math.round(baseSize * 0.9)
     : baseSize;
   const tilt = Number.isFinite(design.accentTiltDeg)
     ? Math.max(-8, Math.min(8, design.accentTiltDeg))
@@ -183,20 +183,20 @@ function slideHtml(
   if (slide.role === "cover") {
     inner = `
       <div class="box" data-box>
-        <h1 class="headline" data-fit data-min="40">${headlineHtml(slide, design)}</h1>
-        ${slide.sub ? `<p class="sub" data-fit data-min="19">${esc(slide.sub)}</p>` : ""}
-        ${slide.arabic ? `<p class="arabic" dir="rtl" data-fit data-min="28">${esc(slide.arabic)}</p>` : ""}
-        ${slide.translation ? `<p class="translation" data-fit data-min="20">${richText(slide.translation)}</p>` : ""}
-        ${slide.body ? `<p class="body" data-fit data-min="20">${richText(slide.body)}</p>` : ""}
+        <h1 class="headline" data-fit data-min="52">${headlineHtml(slide, design)}</h1>
+        ${slide.sub ? `<p class="sub" data-fit data-min="22">${esc(slide.sub)}</p>` : ""}
+        ${slide.arabic ? `<p class="arabic" dir="rtl" data-fit data-min="32">${esc(slide.arabic)}</p>` : ""}
+        ${slide.translation ? `<p class="translation" data-fit data-min="24">${richText(slide.translation)}</p>` : ""}
+        ${slide.body ? `<p class="body" data-fit data-min="24">${richText(slide.body)}</p>` : ""}
         ${citationHtml(slide.citation)}
       </div>`;
   } else if (slide.role === "dalil") {
     inner = `
       <div class="box${slide.arabic ? "" : " no-arabic"}" data-box>
         <p class="label">Dalil</p>
-        ${slide.sub ? `<p class="sub" data-fit data-min="19">${esc(slide.sub)}</p>` : ""}
-        ${slide.arabic ? `<p class="arabic" dir="rtl" data-fit data-min="28">${esc(slide.arabic)}</p>` : ""}
-        ${slide.translation ? `<p class="translation" data-fit data-min="20">${richText(slide.translation)}</p>` : ""}
+        ${slide.sub ? `<p class="sub" data-fit data-min="22">${esc(slide.sub)}</p>` : ""}
+        ${slide.arabic ? `<p class="arabic" dir="rtl" data-fit data-min="32">${esc(slide.arabic)}</p>` : ""}
+        ${slide.translation ? `<p class="translation" data-fit data-min="24">${richText(slide.translation)}</p>` : ""}
         ${citationHtml(slide.citation)}
       </div>`;
   } else if (slide.role === "cta") {
@@ -204,8 +204,8 @@ function slideHtml(
       <div class="box" data-box>
         <img class="wordmark" src="${input.logos.wordmark}" alt="">
         <div class="rule"></div>
-        <h2 class="headline" data-fit data-min="36">${headlineHtml(slide, design)}</h2>
-        ${slide.body ? `<p class="body" data-fit data-min="20">${richText(slide.body)}</p>` : ""}
+        <h2 class="headline" data-fit data-min="46">${headlineHtml(slide, design)}</h2>
+        ${slide.body ? `<p class="body" data-fit data-min="24">${richText(slide.body)}</p>` : ""}
         <div class="handles">
           <span>Instagram ${esc(BRAND.handles.instagram)}</span>
           <span>TikTok ${esc(BRAND.handles.tiktok)}</span>
@@ -215,17 +215,19 @@ function slideHtml(
   } else if (slide.role === "quote") {
     inner = `
       <div class="box" data-box>
-        ${slide.headline ? `<h2 class="headline" data-fit data-min="36">${headlineHtml(slide, design)}</h2>` : `<p class="label">Nukilan</p>`}
-        ${slide.sub ? `<p class="sub" data-fit data-min="19">${esc(slide.sub)}</p>` : ""}
-        ${slide.body ? `<p class="body" data-fit data-min="20">${richText(slide.body)}</p>` : ""}
+        ${slide.headline ? `<h2 class="headline" data-fit data-min="46">${headlineHtml(slide, design)}</h2>` : `<p class="label">Nukilan</p>`}
+        ${slide.sub ? `<p class="sub" data-fit data-min="22">${esc(slide.sub)}</p>` : ""}
+        ${slide.arabic ? `<p class="arabic" dir="rtl" data-fit data-min="30">${esc(slide.arabic)}</p>` : ""}
+        ${slide.translation ? `<p class="translation" data-fit data-min="24">${richText(slide.translation)}</p>` : ""}
+        ${slide.body ? `<p class="body" data-fit data-min="24">${richText(slide.body)}</p>` : ""}
         ${citationHtml(slide.citation)}
       </div>`;
   } else {
     inner = `
       <div class="box" data-box>
-        <h2 class="headline" data-fit data-min="38">${headlineHtml(slide, design)}</h2>
-        ${slide.sub ? `<p class="sub" data-fit data-min="19">${esc(slide.sub)}</p>` : ""}
-        ${slide.body ? `<p class="body" data-fit data-min="20">${richText(slide.body)}</p>` : ""}
+        <h2 class="headline" data-fit data-min="48">${headlineHtml(slide, design)}</h2>
+        ${slide.sub ? `<p class="sub" data-fit data-min="22">${esc(slide.sub)}</p>` : ""}
+        ${slide.body ? `<p class="body" data-fit data-min="24">${richText(slide.body)}</p>` : ""}
         ${citationHtml(slide.citation)}
       </div>`;
   }

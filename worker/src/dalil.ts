@@ -214,6 +214,7 @@ export async function verifyDraft(env: Env, draft: Draft): Promise<VerifyResult>
     const kitab = clean(citation.kitab);
     const jilid = digits(citation.jilid);
     const halaman = digits(citation.halaman);
+    const nomor = clean(citation.nomor || citation.hadith_no);
     const status = clean(citation.status) || "Perkataan Ulama";
     if (!kitab) {
       slides.push(
@@ -225,12 +226,14 @@ export async function verifyDraft(env: Env, draft: Draft): Promise<VerifyResult>
       );
       continue;
     }
-    const ref =
-      jilid && halaman
-        ? `${kitab}, jilid ${jilid}, hlm. ${halaman}`
-        : halaman
-          ? `${kitab}, hlm. ${halaman}`
-          : kitab;
+    const ref = [
+      kitab,
+      jilid ? `jilid ${jilid}` : "",
+      nomor ? `no. ${nomor}` : "",
+      halaman ? `hlm. ${halaman}` : "",
+    ]
+      .filter(Boolean)
+      .join(", ");
     slides.push({
       ...slide,
       citation: {
@@ -238,6 +241,7 @@ export async function verifyDraft(env: Env, draft: Draft): Promise<VerifyResult>
         kitab,
         jilid: jilid || undefined,
         halaman: halaman || undefined,
+        nomor: nomor || undefined,
         status,
         ref,
         verified: false,
