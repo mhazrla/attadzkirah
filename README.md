@@ -49,9 +49,10 @@ the Durable Object so `/status`, `/export` and the Regenerate button work.
   The draft runs at temperature 0.4 with minimal reasoning: at higher
   temperatures the model tended to recite scripture verbatim, which the API
   rejects with an empty `RECITATION` response.
-- Backgrounds: `@cf/black-forest-labs/flux-1-schnell` on Workers AI, two
-  images per carousel (cover and dalil). Point and CTA slides use a solid
-  brand colour instead, so a failed image never breaks a carousel.
+- Backgrounds: `@cf/black-forest-labs/flux-1-schnell` on Workers AI, one
+  conceptual background per content slide (`cover`, `poin`, `dalil`, `quote`)
+  generated in parallel. `cta` slides reuse the cover background with a darker
+  brand scrim, and slides fall back to a style gradient if generation fails.
 - Rendering: Cloudflare Browser Rendering through `@cloudflare/puppeteer`.
   One browser session renders every slide; each carousel costs roughly ten to
   twenty seconds of browser time.
@@ -84,6 +85,7 @@ corpus, and the notes say so.
 | `/create 5 <topic>` | Force a 5-slide carousel (4-8) |
 | `/single <topic>` | Shortcut for a single image |
 | `/link <url>` | Build from a page you send (same overrides work) |
+| `/ref` | Check or clear (`/ref clear`) a saved design reference image |
 | `/style` | Pick a visual style or leave it on Random |
 | `/status` | Show the last job |
 | `/export` | Resend the script as Markdown |
@@ -99,26 +101,36 @@ other styles.
 
 ## Visual styles
 
-`/style` defaults to **Random**: each job picks one of the six curated
-directions. You can pin a style, and the finished-post buttons can re-render
-with another style. Each style has its own layout/composition, not just a color
-swap.
+`/style` defaults to **Random**: each job picks one of the thirteen curated
+poster directions so consecutive posts vary visually while keeping each post
+internally consistent. You can pin a style, and the finished-post buttons can
+re-render with another style. You can also send any reference poster photo
+(alone or with a topic caption) so Gemini Vision adapts its background mood,
+font pairing, palette, and layout automatically to your topic without copying it
+verbatim.
 
 | Id | Look |
 | --- | --- |
-| `editorial` | Warm paper, Fraunces serif, torn-paper photo cover, teal rules, calm magazine feel |
-| `bold` | Bebas Neue condensed, diagonal photo cover, vivid teal/yellow graphic blocks |
-| `dark` | Near-black cinematic, inset gold frame, Fraunces serif, muted gold accents |
-| `cinematic` | Letterbox film-still, dark teal grade, gold rim light, dramatic photo-led mood |
-| `luxury` | Light cream, arched photo window, thin gold frame, refined Fraunces typography |
-| `textured` | Handmade paper grain, taped photo print cover, stamp number, sage/green ink |
+| `scriptmix` | Moody conceptual scene, Kaushan brush accent + Bebas condensed caps, cyan/white contrast |
+| `aurora` | Emerald night aurora glow, luminous neon-bloom Jakarta + Kaushan script |
+| `glitch` | Dark charcoal scene, cyan/magenta chromatic aberration split, subtle scanline grain |
+| `sliced` | Low-key dramatic photo, sliced Bebas condensed uppercase, amber key-phrase highlight |
+| `frosted` | Bright daylight photo, white-stroked Bebas caps over a light frosted lower panel |
+| `mist` | Pale sky fading into monochrome mist at bottom, large dark Caveat handwritten script |
+| `cardstock` | Warm editorial backdrop, tilted kraft paper card sheet, classic Fraunces serif |
+| `distressed` | Moody golden-hour scene, metallic gold Bebas caps + overlapping white Caveat script |
+| `spotlight` | Pitch-black canvas, high-contrast B&W macro upper-right, white Bebas + kraft footer pill |
+| `warmfade` | Bright white upper space fading to sunlit photo bottom, two-tone Fraunces + Caveat |
+| `silk` | Warm champagne-gold upper photo + glowing white Caveat script over soft white paper |
+| `sepia` | Warm sepia-amber atmospheric photo fading into deep espresso brown + bold white Jakarta |
+| `lightstreak` | Deep dark indigo night with cyan/coral horizontal light flares + wide-tracked uppercase |
 
-All styles share the At-Tadzkirah identity (logo, handles, palette) and use a
-mixed type system: Plus Jakarta Sans (UI/body), Fraunces (display serif), Bebas
-Neue (bold condensed), Pinyon Script (accent), and Amiri Quran (ayat). Layout
-patterns are inspired by Behance dakwah references and adapted into an original
-design system for this brand. Text is fitted to its box by a small script, so a
-long headline shrinks instead of clipping.
+All styles share the At-Tadzkirah identity (centered top bar, social footer,
+palette) and use a mixed type system: Plus Jakarta Sans (UI/body), Fraunces
+(serif), Bebas Neue (condensed), Kaushan Script & Caveat (brush/handwritten
+accents), Pinyon Script, and Amiri Quran (ayat). Key phrases wrapped in
+`**...**` are highlighted automatically, and text is fitted to its box by a
+small script so long headlines shrink instead of clipping.
 
 ## Setup
 
@@ -208,7 +220,7 @@ worker/
     text.ts       cleaning and escaping
   public/
     quran/        114 surah files plus index.json
-    fonts/        Amiri Quran, Plus Jakarta Sans, Fraunces, Bebas Neue, Pinyon Script (OFL)
+    fonts/        Amiri Quran, Plus Jakarta Sans, Fraunces, Bebas Neue, Pinyon Script, Kaushan Script, Caveat (OFL)
     brand/        logo icon and wordmark
 scripts/
   fetch-quran.mjs download and split the corpus

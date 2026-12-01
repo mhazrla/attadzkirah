@@ -1,7 +1,7 @@
 ﻿import type { Env } from "./env";
 import { buildMarkdown, selfTest } from "./pipeline";
 import { BRAND } from "./slides";
-import { isStyleId, pickStyle, STYLE_IDS, STYLE_LABELS, type StyleChoice } from "./styles";
+import { isStyleId, STYLE_IDS, STYLE_LABELS, type StyleChoice } from "./styles";
 import {
   answerCallbackQuery,
   getMe,
@@ -12,7 +12,7 @@ import {
   webhookSecretToken,
   type InlineButton,
 } from "./telegram";
-import type { JobState, StyleId } from "./types";
+import type { JobState } from "./types";
 
 export { JobDO } from "./session";
 
@@ -20,6 +20,7 @@ const COMMANDS = [
   { command: "create", description: "Create a post from a topic" },
   { command: "single", description: "Create a single-image post" },
   { command: "link", description: "Create a post from a link" },
+  { command: "ref", description: "Manage a custom design reference" },
   { command: "style", description: "Choose the visual style" },
   { command: "status", description: "Show the last job" },
   { command: "export", description: "Resend the script as Markdown" },
@@ -32,7 +33,7 @@ const MAX_INPUT = 600;
 
 const HELP = `At-Tadzkirah TV carousel bot
 
-Send a topic or a link and the bot returns a ready-to-post visual:
+Send a topic, link, or design reference image and the bot returns a ready-to-post visual:
 single image or carousel, Instagram 4:5 and TikTok 9:16, two captions and a Markdown script.
 
 Commands
@@ -41,6 +42,7 @@ Commands
 /create 5 <topic>        force a 5-slide carousel
 /single <topic>          shortcut for a single image
 /link <url>              create from a page you send
+/ref                     check or clear (/ref clear) your saved design reference
 /style                   choose or randomise the visual style
 /status                  show the last job
 /export                  resend the script as Markdown
@@ -48,12 +50,38 @@ Commands
 /help                    this message
 /id                      show this chat's id
 
+Custom design reference
+Send any poster/design photo (alone to save it, or with a topic caption like "/create Keutamaan sabar"),
+or reply to a photo with /create <topic>. AI adapts its background, font style, palette, and layout
+automatically to your new topic without copying the reference verbatim.
+
 Every Qur'an citation is checked against a local corpus and the Arabic text is
-replaced with the canonical ayah. Hadith and kitab citations are formatted from
-the collection, number, narrator, volume and page you or the model provide.
-Images are generated, sent, and discarded. Nothing is stored.`;
+replaced with the canonical ayah. Images are generated, sent, and discarded.`;
 
 const STYLE_HINT = `Visual styles: random, ${STYLE_IDS.map((id) => `${id} (${STYLE_LABELS[id]})`).join(", ")}.`;
+
+interface TgPhotoSize {
+  file_id: string;
+  file_size?: number;
+}
+
+interface TgDocument {
+  file_id: string;
+  mime_type?: string;
+  file_size?: number;
+}
+
+interface TgMessage {
+  chat?: { id?: number };
+  text?: string;
+  caption?: string;
+  photo?: TgPhotoSize[];
+  document?: TgDocument;
+  reply_to_message?: {
+    photo?: TgPhotoSize[];
+    document?: TgDocument;
+  };
+}
 
 function isOwner(env: Env, chatId: number): boolean {
   const owner = env.OWNER_CHAT_ID?.trim();
@@ -83,10 +111,20 @@ async function startJob(
   style: StyleChoice,
   format: "single" | "carousel" | "auto",
   count: number,
+  referenceFileId?: string,
 ): Promise<StartResult> {
   const res = await jobStub(env, chatId).fetch("https://do/start", {
     method: "POST",
-    body: JSON.stringify({ op: "start", chatId, kind, text, style, format, count }),
+    body: JSON.stringify({
+      op: "start",
+      chatId,
+      kind,
+      text,
+      style,
+      format,
+      count,
+      referenceFileId,
+    }),
   });
   if (res.status === 409) return { ok: false, busy: true };
   return { ok: true, job: (await res.json()) as JobState };
@@ -94,15 +132,19 @@ async function startJob(
 
 const BUSY = "A carousel is already running in this chat. Wait for it to finish, or send /cancel.";
 
-async function stylePref(env: Env, chatId: number): Promise<StyleChoice | null> {
+async function readPrefs(
+  env: Env,
+  chatId: number,
+): Promise<{ style: StyleChoice | null; referenceFileId: string | null }> {
   const res = await jobStub(env, chatId).fetch("https://do/prefs", {
     method: "POST",
     body: JSON.stringify({ op: "prefs" }),
   });
-  const data = (await res.json()) as { style?: string | null };
-  const style = data.style ?? null;
-  if (style === "random") return "random";
-  return style && isStyleId(style) ? style : null;
+  const data = (await res.json()) as { style?: string | null; referenceFileId?: string | null };
+  const raw = data.style ?? null;
+  const style: StyleChoice | null =
+    raw === "random" ? "random" : raw && isStyleId(raw) ? raw : null;
+  return { style, referenceFileId: data.referenceFileId ?? null };
 }
 
 async function saveStylePref(env: Env, chatId: number, style: StyleChoice): Promise<void> {
@@ -112,17 +154,32 @@ async function saveStylePref(env: Env, chatId: number, style: StyleChoice): Prom
   });
 }
 
-/** Preference first, then the last job's style, then random. */
-async function currentStyle(
-  env: Env,
-  chatId: number,
-  job: JobState | null,
-): Promise<StyleChoice> {
-  const pref = await stylePref(env, chatId);
-  if (pref) return pref;
-  const fromJob = job?.style;
-  if (fromJob === "random" || (fromJob && isStyleId(fromJob))) return fromJob;
-  return "random";
+async function saveRefPref(env: Env, chatId: number, fileId: string | null): Promise<void> {
+  await jobStub(env, chatId).fetch("https://do/ref", {
+    method: "POST",
+    body: JSON.stringify({ op: "ref", fileId }),
+  });
+}
+
+function pickPhotoFileId(photos: TgPhotoSize[] | undefined): string | null {
+  if (!photos?.length) return null;
+  const underLimit = photos.filter((p) => !p.file_size || p.file_size <= 4 * 1024 * 1024);
+  const chosen = underLimit[underLimit.length - 1] ?? photos[0];
+  return chosen?.file_id ?? null;
+}
+
+function extractImageFileId(msg: TgMessage): string | null {
+  const directPhoto = pickPhotoFileId(msg.photo);
+  if (directPhoto) return directPhoto;
+  if (msg.document?.mime_type?.startsWith("image/")) {
+    return msg.document.file_id;
+  }
+  const replyPhoto = pickPhotoFileId(msg.reply_to_message?.photo);
+  if (replyPhoto) return replyPhoto;
+  if (msg.reply_to_message?.document?.mime_type?.startsWith("image/")) {
+    return msg.reply_to_message.document.file_id;
+  }
+  return null;
 }
 
 function parseCreateArgs(raw: string): {
@@ -151,12 +208,58 @@ function parseCreateArgs(raw: string): {
   return { format, count, text };
 }
 
-async function handleMessage(env: Env, chatId: number, text: string): Promise<void> {
-  const trimmed = text.trim();
-  const [commandRaw, ...rest] = trimmed.split(/\s+/);
-  const command = (commandRaw ?? "").replace(/^\//, "").split("@")[0]?.toLowerCase() ?? "";
-  const argument = trimmed.slice(commandRaw?.length ?? 0).trim();
+async function launchJob(
+  env: Env,
+  chatId: number,
+  kind: "topic" | "link",
+  text: string,
+  format: "single" | "carousel" | "auto",
+  count: number,
+  explicitRef?: string | null,
+): Promise<void> {
+  const [job, prefs] = await Promise.all([readJob(env, chatId), readPrefs(env, chatId)]);
+  const style: StyleChoice =
+    prefs.style ??
+    (job?.style === "random" || (job?.style && isStyleId(job.style)) ? job.style : "random");
+  const refId = explicitRef ?? prefs.referenceFileId ?? undefined;
+  const started = await startJob(env, chatId, kind, text, style, format, count, refId);
+  if (!started.ok) await sendMessage(env, chatId, BUSY);
+}
+
+async function handleMessage(env: Env, chatId: number, msg: TgMessage): Promise<void> {
   const owner = isOwner(env, chatId);
+  const directImage =
+    pickPhotoFileId(msg.photo) ??
+    (msg.document?.mime_type?.startsWith("image/") ? msg.document.file_id : null);
+  const imageFileId = directImage ?? extractImageFileId(msg);
+
+  const rawInput = (msg.text ?? msg.caption ?? "").trim();
+
+  // Photo/image sent without text or with "/ref" saves the reference for upcoming jobs.
+  if (directImage && (!rawInput || /^\/ref(?:@\S+)?$/i.test(rawInput))) {
+    if (!owner) return void (await sendMessage(env, chatId, "This bot is read-only for this chat."));
+    await saveRefPref(env, chatId, directImage);
+    await sendMessage(
+      env,
+      chatId,
+      "Design reference saved.\n\nSend /create <topic>, /single <topic>, or /link <url> and AI will adapt its background, font style, palette, and layout to your topic (without copying it verbatim). Send /ref clear to reset.",
+    );
+    return;
+  }
+
+  // Photo/image sent with a plain topic caption acts directly as /create <caption text>.
+  const effectiveText =
+    directImage && rawInput && !rawInput.startsWith("/") ? `/create ${rawInput}` : rawInput;
+
+  if (!effectiveText) return;
+
+  if (directImage && owner) {
+    await saveRefPref(env, chatId, directImage);
+  }
+
+  const [commandRaw] = effectiveText.split(/\s+/);
+  const command = (commandRaw ?? "").replace(/^\//, "").split("@")[0]?.toLowerCase() ?? "";
+  const argument = effectiveText.slice(commandRaw?.length ?? 0).trim();
 
   switch (command) {
     case "start":
@@ -170,6 +273,24 @@ async function handleMessage(env: Env, chatId: number, text: string): Promise<vo
         chatId,
         `Chat id: ${chatId}\n\nTo make this bot private, set OWNER_CHAT_ID to this number ` +
           `(comma-separated for several chats) and only those chats can start jobs.`,
+      );
+      return;
+    }
+    case "ref": {
+      if (!owner) return void (await sendMessage(env, chatId, "This bot is read-only for this chat."));
+      const arg = argument.toLowerCase();
+      if (arg === "clear" || arg === "reset" || arg === "off") {
+        await saveRefPref(env, chatId, null);
+        await sendMessage(env, chatId, "Design reference cleared. Preset styles will be used.");
+        return;
+      }
+      const prefs = await readPrefs(env, chatId);
+      await sendMessage(
+        env,
+        chatId,
+        prefs.referenceFileId
+          ? "A custom design reference is active. Send /create <topic> to use it, send a new photo to replace it, or send /ref clear to switch back to presets."
+          : "No design reference saved. Send any poster/design photo (alone or with a topic caption) to adapt its style, fonts, and layout.",
       );
       return;
     }
@@ -196,17 +317,7 @@ async function handleMessage(env: Env, chatId: number, text: string): Promise<vo
           `That topic is too long (${parsed.text.length}/${MAX_INPUT} characters). Send a shorter one.`,
         ));
       }
-      const job = await readJob(env, chatId);
-      const started = await startJob(
-        env,
-        chatId,
-        "topic",
-        parsed.text,
-        await currentStyle(env, chatId, job),
-        parsed.format,
-        parsed.count,
-      );
-      if (!started.ok) await sendMessage(env, chatId, BUSY);
+      await launchJob(env, chatId, "topic", parsed.text, parsed.format, parsed.count, imageFileId);
       return;
     }
     case "single": {
@@ -219,17 +330,7 @@ async function handleMessage(env: Env, chatId: number, text: string): Promise<vo
           `That topic is too long (${argument.length}/${MAX_INPUT} characters). Send a shorter one.`,
         ));
       }
-      const job = await readJob(env, chatId);
-      const started = await startJob(
-        env,
-        chatId,
-        "topic",
-        argument,
-        await currentStyle(env, chatId, job),
-        "single",
-        1,
-      );
-      if (!started.ok) await sendMessage(env, chatId, BUSY);
+      await launchJob(env, chatId, "topic", argument, "single", 1, imageFileId);
       return;
     }
     case "isu":
@@ -242,21 +343,11 @@ async function handleMessage(env: Env, chatId: number, text: string): Promise<vo
       if (parsed.text.length > MAX_INPUT) {
         return void (await sendMessage(env, chatId, "That link is too long. Send a shorter URL."));
       }
-      const job = await readJob(env, chatId);
-      const started = await startJob(
-        env,
-        chatId,
-        "link",
-        parsed.text,
-        await currentStyle(env, chatId, job),
-        parsed.format,
-        parsed.count,
-      );
-      if (!started.ok) await sendMessage(env, chatId, BUSY);
+      await launchJob(env, chatId, "link", parsed.text, parsed.format, parsed.count, imageFileId);
       return;
     }
     case "status": {
-      const job = await readJob(env, chatId);
+      const [job, prefs] = await Promise.all([readJob(env, chatId), readPrefs(env, chatId)]);
       if (!job) return void (await sendMessage(env, chatId, "No job yet. Start with /create <topic>."));
       const styleLabel =
         job.style === "random"
@@ -269,7 +360,8 @@ async function handleMessage(env: Env, chatId: number, text: string): Promise<vo
           `Status: ${job.status}`,
           `Input: ${job.text}`,
           `Format: ${job.format ?? "carousel"}${job.count ? ` (${job.count})` : ""}`,
-          `Style: ${styleLabel}`,
+          `Style: ${job.referenceFileId ? "Custom reference (AI-adapted)" : styleLabel}`,
+          prefs.referenceFileId ? "Saved reference: active (/ref clear to reset)" : "",
           job.error ? `Error: ${job.error}` : "",
           job.notes?.length ? `Notes: ${job.notes.length}` : "",
         ]
@@ -334,14 +426,12 @@ async function handleCallback(
   }
 
   if (action === "style" && a) {
-    const style: StyleChoice = a === "random" ? "random" : isStyleId(a) ? a : "editorial";
-    await saveStylePref(env, chatId, style);
+    const style: StyleChoice = a === "random" ? "random" : isStyleId(a) ? a : STYLE_IDS[0]!;
+    await Promise.all([saveStylePref(env, chatId, style), saveRefPref(env, chatId, null)]);
     const label = style === "random" ? "Random" : STYLE_LABELS[style];
 
-    // "/style" only stores the choice; the buttons under a finished post
-    // re-render it in the new style.
     if (b === "next") {
-      await sendMessage(env, chatId, `Style set to ${label}. Send /create <topic> to use it.`);
+      await sendMessage(env, chatId, `Style set to ${label} (reference cleared). Send /create <topic> to use it.`);
       return;
     }
 
@@ -358,7 +448,16 @@ async function handleCallback(
   if (action === "regen") {
     const job = await readJob(env, chatId);
     if (!job) return void (await sendMessage(env, chatId, "Nothing to regenerate."));
-    const restarted = await startJob(env, chatId, job.kind, job.text, job.style, job.format ?? "auto", job.count ?? 0);
+    const restarted = await startJob(
+      env,
+      chatId,
+      job.kind,
+      job.text,
+      job.style,
+      job.format ?? "auto",
+      job.count ?? 0,
+      job.referenceFileId,
+    );
     if (!restarted.ok) await sendMessage(env, chatId, BUSY);
   }
 }
@@ -445,7 +544,7 @@ export default {
       }
 
       let update: {
-        message?: { chat?: { id?: number }; text?: string };
+        message?: TgMessage;
         callback_query?: { id?: string; data?: string; message?: { chat?: { id?: number } } };
       };
       try {
@@ -454,8 +553,8 @@ export default {
         return new Response("bad request", { status: 400 });
       }
 
-      if (update.message?.chat?.id && typeof update.message.text === "string") {
-        await handleMessage(env, update.message.chat.id, update.message.text);
+      if (update.message?.chat?.id) {
+        await handleMessage(env, update.message.chat.id, update.message);
       } else if (update.callback_query?.message?.chat?.id && update.callback_query.data) {
         await handleCallback(
           env,

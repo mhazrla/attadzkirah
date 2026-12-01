@@ -4,6 +4,7 @@ import type { JobState, PostFormat, StyleId } from "./types";
 
 const KEY = "job";
 const STYLE_KEY = "style";
+const REF_KEY = "referenceFileId";
 
 /**
  * One Durable Object per chat. Holds the last job (text only, never images)
@@ -48,6 +49,7 @@ export class JobDO {
           kind: body.kind === "link" ? "link" : "topic",
           text: String(body.text ?? "").slice(0, 600),
           style,
+          referenceFileId: typeof body.referenceFileId === "string" ? body.referenceFileId : undefined,
           format,
           count,
           status: "queued",
@@ -79,9 +81,22 @@ export class JobDO {
         return Response.json({ ok: true, style });
       }
 
+      case "ref": {
+        if (body.fileId === null) {
+          await this.state.storage.delete(REF_KEY);
+          return Response.json({ ok: true, referenceFileId: null });
+        }
+        if (typeof body.fileId !== "string" || !body.fileId.trim()) {
+          return Response.json({ error: "bad fileId" }, { status: 400 });
+        }
+        await this.state.storage.put(REF_KEY, body.fileId.trim());
+        return Response.json({ ok: true, referenceFileId: body.fileId.trim() });
+      }
+
       case "prefs": {
         const style = (await this.state.storage.get<string>(STYLE_KEY)) ?? null;
-        return Response.json({ style });
+        const referenceFileId = (await this.state.storage.get<string>(REF_KEY)) ?? null;
+        return Response.json({ style, referenceFileId });
       }
 
       default:

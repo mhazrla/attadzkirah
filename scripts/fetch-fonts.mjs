@@ -26,35 +26,43 @@ async function download(url, file) {
   return buf.length;
 }
 
-/** Pick the latin @font-face block and return its woff2 URL. */
-function latinUrl(css) {
+/** Pick the matching @font-face block (preferring a unicode subset if given) and return its woff2 URL. */
+function fontUrl(css, needle = "U+0000-00FF") {
   const blocks = css.split("@font-face").slice(1);
-  const block = blocks.find((b) => b.includes("U+0000-00FF")) ?? blocks[0];
+  const block = blocks.find((b) => b.includes(needle)) ?? blocks[0];
   const url = block?.match(/url\((https:[^)]+\.woff2)\)/)?.[1];
-  if (!url) throw new Error("latin woff2 not found");
+  if (!url) throw new Error(`woff2 not found for ${needle}`);
   return url;
 }
 
 await mkdir(outDir, { recursive: true });
 
-// Arabic: Amiri Quran ships a single weight and covers the Qur'anic marks.
+// Arabic: Amiri Quran splits into /* arabic */ and /* latin */ blocks; fetch the Arabic block!
 const amiri = await cssFor("family=Amiri+Quran");
-console.log("Amiri Quran", await download(latinUrl(amiri), join(outDir, "amiri-quran.woff2")));
+console.log("Amiri Quran", await download(fontUrl(amiri, "U+0600-06FF"), join(outDir, "amiri-quran.woff2")));
 
 // UI and body: variable Plus Jakarta Sans.
 const jakarta = await cssFor("family=Plus+Jakarta+Sans:wght@200..800");
-console.log("Plus Jakarta Sans", await download(latinUrl(jakarta), join(outDir, "jakarta.woff2")));
+console.log("Plus Jakarta Sans", await download(fontUrl(jakarta), join(outDir, "jakarta.woff2")));
 
 // Editorial display serif with optical size and weight axes.
 const fraunces = await cssFor("family=Fraunces:opsz,wght@9..144,300..900");
-console.log("Fraunces", await download(latinUrl(fraunces), join(outDir, "fraunces.woff2")));
+console.log("Fraunces", await download(fontUrl(fraunces), join(outDir, "fraunces.woff2")));
 
 // Condensed poster caps.
 const bebas = await cssFor("family=Bebas+Neue");
-console.log("Bebas Neue", await download(latinUrl(bebas), join(outDir, "bebas.woff2")));
+console.log("Bebas Neue", await download(fontUrl(bebas), join(outDir, "bebas.woff2")));
 
 // Script accent for overlines and kickers.
 const pinyon = await cssFor("family=Pinyon+Script");
-console.log("Pinyon Script", await download(latinUrl(pinyon), join(outDir, "pinyon.woff2")));
+console.log("Pinyon Script", await download(fontUrl(pinyon), join(outDir, "pinyon.woff2")));
+
+// Energetic brush script for poster headlines ("Istiqomah", "Tentang Sholat Malam").
+const kaushan = await cssFor("family=Kaushan+Script");
+console.log("Kaushan Script", await download(fontUrl(kaushan), join(outDir, "kaushan.woff2")));
+
+// Organic handwritten brush script ("Tahu Diri", "Gasken sob...").
+const caveat = await cssFor("family=Caveat:wght@500..700");
+console.log("Caveat", await download(fontUrl(caveat), join(outDir, "caveat.woff2")));
 
 console.log("Fonts ready in", outDir);

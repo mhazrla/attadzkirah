@@ -1,14 +1,75 @@
 export type SlideRole = "cover" | "dalil" | "poin" | "quote" | "cta";
+export type SlidePlacement =
+  | "bottom-left"
+  | "bottom-center"
+  | "bottom-right"
+  | "center"
+  | "top-center";
 export type CitationType = "quran" | "hadith" | "kitab";
 export type StyleId =
-  | "editorial"
-  | "bold"
-  | "dark"
-  | "cinematic"
-  | "luxury"
-  | "textured";
+  | "scriptmix"
+  | "aurora"
+  | "glitch"
+  | "sliced"
+  | "frosted"
+  | "mist"
+  | "cardstock"
+  | "distressed"
+  | "spotlight"
+  | "warmfade"
+  | "silk"
+  | "sepia"
+  | "lightstreak";
 export type Ratio = "ig" | "tiktok";
 export type PostFormat = "single" | "carousel";
+
+export type DesignArchetype =
+  | "dark-photo"
+  | "frosted-bottom"
+  | "mist-top"
+  | "paper-card"
+  | "mono-spotlight"
+  | "warm-white"
+  | "silk-split";
+
+export type LockupMode =
+  | "stack-overlap"
+  | "inline-tuck"
+  | "three-tier"
+  | "split-slice"
+  | "chromatic"
+  | "neon-glow"
+  | "stroke-hollow"
+  | "gold-foil"
+  | "brush-hero"
+  | "classic-serif";
+
+export type FontChoice = "bebas" | "jakarta" | "fraunces" | "caveat" | "kaushan";
+
+export interface DesignPalette {
+  bg: string;
+  fg: string;
+  accent: string;
+  keyBg: string;
+  keyFg: string;
+  sub: string;
+  cite: string;
+}
+
+export interface DesignSpec {
+  archetype: DesignArchetype;
+  lockup: LockupMode;
+  placement: SlidePlacement;
+  mainFont: FontChoice;
+  accentFont: FontChoice;
+  accentTiltDeg: number;
+  uppercase: boolean;
+  letterSpacing: "tight" | "normal" | "wide";
+  headerStyle: "centered" | "left-badge";
+  footerStyle: "minimal" | "kraft-pill";
+  palette: DesignPalette;
+  bgDirection: string;
+}
 
 export interface Citation {
   type: CitationType;
@@ -27,6 +88,10 @@ export interface Citation {
 
 export interface Slide {
   role: SlideRole;
+  /** Optional placement matching where the background's empty negative space sits. */
+  placement?: SlidePlacement;
+  /** Optional contrasting short script/accent phrase paired with the main headline. */
+  accent?: string;
   headline: string;
   sub?: string;
   body?: string;
@@ -40,6 +105,8 @@ export interface Draft {
   topic: string;
   angle: string;
   format: PostFormat;
+  /** Optional AI-adapted design spec (populated when generated from a reference or preset). */
+  design?: DesignSpec;
   slides: Slide[];
   caption_ig: string;
   caption_tiktok: string;
@@ -52,6 +119,8 @@ export interface JobInput {
   text: string;
   /** Pinned style, or "random" to pick one at render time. */
   style: StyleId | "random";
+  /** Optional Telegram file_id of a user-sent reference image. */
+  referenceFileId?: string;
   /** Requested format. "auto" lets the model decide. */
   format: PostFormat | "auto";
   /** Requested slide count. 0 lets the model decide. */
@@ -66,6 +135,8 @@ export interface JobState {
   style: StyleId | "random";
   /** Resolved style used for the render. */
   resolvedStyle?: StyleId;
+  /** Optional Telegram file_id of a user-sent reference image. */
+  referenceFileId?: string;
   format: PostFormat | "auto";
   count: number;
   status: "queued" | "drafting" | "rendering" | "done" | "error";

@@ -73,13 +73,15 @@ const digits = (value: string | undefined): string => (value ?? "").replace(/[^\
 /** Turn a slide into a plain point slide when its citation cannot be verified. */
 function degrade(slide: Slide, note: string, notes: string[]): Slide {
   notes.push(note);
-  if (slide.role === "quote") {
-    // A quote stands on its own text; only the unusable source line is dropped.
+  if (slide.role !== "dalil") {
+    // Non-dalil slides (cover, poin, quote) stand on their own text; drop only the unusable citation.
     return { ...slide, citation: undefined };
   }
   return {
     role: "poin",
+    accent: slide.accent,
     headline: slide.headline,
+    sub: slide.sub,
     body: clean(slide.body || slide.translation || slide.sub || ""),
     bg_prompt: slide.bg_prompt,
   };
@@ -122,7 +124,7 @@ export async function verifyDraft(env: Env, draft: Draft): Promise<VerifyResult>
       continue;
     }
 
-    if (slide.role !== "dalil" && slide.role !== "quote") {
+    if (slide.role === "cta") {
       slides.push(slide);
       continue;
     }

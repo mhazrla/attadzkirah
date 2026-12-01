@@ -1,4 +1,4 @@
-import type { Env } from "./env";
+import { toBase64, type Env } from "./env";
 
 interface TgResponse<T> {
   ok: boolean;
@@ -165,4 +165,30 @@ export async function setMyCommands(
 
 export async function getMe(env: Env): Promise<{ username?: string }> {
   return tg<{ username?: string }>(env, "getMe", {});
+}
+
+function imageMimeFromPath(path: string): string {
+  const lower = path.toLowerCase();
+  if (lower.endsWith(".png")) return "image/png";
+  if (lower.endsWith(".webp")) return "image/webp";
+  return "image/jpeg";
+}
+
+/** Fetch an image sent by the user from Telegram's File API into memory for Gemini Vision. */
+export async function downloadFile(
+  env: Env,
+  fileId: string,
+): Promise<{ base64: string; mime: string }> {
+  const file = await tg<{ file_path?: string }>(env, "getFile", { file_id: fileId });
+  if (!file.file_path) throw new Error("Telegram getFile returned no file_path");
+  const res = await fetch(`https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${file.file_path}`);
+  if (!res.ok) throw new Error(`Telegram file download: HTTP ${res.status}`);
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  if (bytes.byteLength > 4 * 1024 * 1024) {
+    throw new Error("Reference image is larger than 4 MB. Send a compressed photo instead.");
+  }
+  const mime = res.headers.get("content-type")?.startsWith("image/")
+    ? res.headers.get("content-type")!
+    : imageMimeFromPath(file.file_path);
+  return { base64: toBase64(bytes), mime };
 }

@@ -9,8 +9,9 @@ import { readFile } from "node:fs/promises";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { citationLine, parseQuranRef, verifyDraft } from "../worker/src/dalil";
-import { splitPlaceholder } from "../worker/src/gemini";
+import { normalizeDesign, splitPlaceholder } from "../worker/src/gemini";
 import { buildPage } from "../worker/src/slides";
+import { STYLE_IDS } from "../worker/src/styles";
 import { clean, esc } from "../worker/src/text";
 import type { Env } from "../worker/src/env";
 import type { Draft, Slide } from "../worker/src/types";
@@ -185,24 +186,29 @@ async function main(): Promise<void> {
 
   // --- page building -------------------------------------------------------
   const slides: Slide[] = [
-    { role: "cover", headline: "Judul", sub: "Sub" },
-    { role: "poin", headline: "Poin satu", body: "Isi" },
+    { role: "cover", accent: "Istiqomah", headline: "Judul", sub: "Sub", body: "Isi **penting** di sini." },
+    { role: "poin", headline: "Poin satu", body: "Isi **terpilih** <tag>" },
     { role: "dalil", headline: "Dalil", arabic: canonical.ar, translation: canonical.id, citation: { type: "quran", ref: "QS. Al-Baqarah: 261" } },
-    { role: "quote", headline: "Nukilan", body: "Isi" },
+    { role: "quote", headline: "Nukilan", sub: "Ulama berkata:", body: "Isi", citation: { type: "kitab", ref: "Ihya' Ulumuddin, jilid 1, hlm. 23" } },
     { role: "cta", headline: "Ikuti", body: "Bagikan" },
   ];
+  const fonts = {
+    arabic: "data:font/ttf;base64,AA==",
+    latin: "data:font/woff2;base64,AA==",
+    display: "data:font/woff2;base64,AA==",
+    condensed: "data:font/woff2;base64,AA==",
+    script: "data:font/woff2;base64,AA==",
+    brush: "data:font/woff2;base64,AA==",
+    hand: "data:font/woff2;base64,AA==",
+  };
+  const logos = { icon: "data:image/png;base64,AA==", wordmark: "data:image/png;base64,AA==" };
+
   const page = buildPage({
     draft: draftWith(slides),
-    style: "editorial",
+    style: "scriptmix",
     backgrounds: {},
-    fonts: {
-      arabic: "data:font/ttf;base64,AA==",
-      latin: "data:font/woff2;base64,AA==",
-      display: "data:font/woff2;base64,AA==",
-      condensed: "data:font/woff2;base64,AA==",
-      script: "data:font/woff2;base64,AA==",
-    },
-    logos: { icon: "data:image/png;base64,AA==", wordmark: "data:image/png;base64,AA==" },
+    fonts,
+    logos,
   });
   equal("buildPage: ig selector count", page.slides.ig.length, slides.length);
   equal("buildPage: tiktok selector count", page.slides.tiktok.length, slides.length);
@@ -211,9 +217,69 @@ async function main(): Promise<void> {
   check("buildPage: both ratios in html", page.html.includes("r45") && page.html.includes("r916"));
   check("buildPage: one section per slide per ratio", (page.html.match(/<section/g) ?? []).length === slides.length * 2);
   check("buildPage: arabic marked rtl", page.html.includes('dir="rtl"'));
-  check("buildPage: style class applied", page.html.includes("s-editorial"));
-  check("buildPage: plain background for point slide", page.html.includes('class="bg plain"'));
+  check("buildPage: style class applied", page.html.includes("s-scriptmix"));
+  check("buildPage: adaptive placement class applied", page.html.includes("pos-bottom-left"));
+  check("buildPage: plain background for point slide when no perSlide", page.html.includes('class="bg plain"'));
+  check("buildPage: accent rendered", page.html.includes('<span class="hl-accent">Istiqomah</span>'));
+  check("buildPage: key phrase highlighted safely", page.html.includes('<strong class="hl-key">terpilih</strong> &lt;tag&gt;'));
   check("buildPage: fit script embedded", page.html.includes("data-box"));
+
+  const perSlidePage = buildPage({
+    draft: draftWith(slides.slice(0, 2)),
+    style: "cardstock",
+    backgrounds: { perSlide: ["data:image/png;base64,COVER", "data:image/png;base64,POIN"] },
+    fonts,
+    logos,
+  });
+  check("buildPage: perSlide applies background to poin slide", perSlidePage.html.includes("data:image/png;base64,POIN"));
+  equal("styles: 13 styles registered", STYLE_IDS.length, 13);
+  for (const style of STYLE_IDS) {
+    const built = buildPage({ draft: draftWith(slides.slice(0, 2)), style, backgrounds: {}, fonts, logos });
+    check(`styles: ${style} renders class`, built.html.includes(`s-${style}`));
+  }
+
+  // --- AI design spec & safety ---------------------------------------------
+  const customDesign = normalizeDesign({
+    archetype: "warm-white",
+    lockup: "three-tier",
+    placement: "top-center",
+    mainFont: "fraunces",
+    accentFont: "caveat",
+    accentTiltDeg: 99,
+    uppercase: false,
+    letterSpacing: "tight",
+    headerStyle: "left-badge",
+    footerStyle: "minimal",
+    palette: {
+      bg: "#FFFFFF",
+      fg: "#E8A825",
+      accent: "#151515",
+      keyBg: "rgba(232,168,37,.16)",
+      keyFg: "javascript:alert(1)",
+      sub: "#151515",
+      cite: "#3B3B3B",
+    },
+    bgDirection: "warm sunlit wooden chairs",
+  });
+  check("normalizeDesign: returns spec", Boolean(customDesign));
+  equal("normalizeDesign: clamps accentTiltDeg", customDesign?.accentTiltDeg, 8);
+  const customPage = buildPage({
+    draft: { ...draftWith(slides.slice(0, 2)), design: customDesign },
+    style: "scriptmix",
+    backgrounds: {},
+    fonts,
+    logos,
+  });
+  check("buildPage: applies AI design archetype", customPage.html.includes("arch-warm-white"));
+  check("buildPage: applies AI header badge", customPage.html.includes("hdr-left-badge"));
+  check("buildPage: rejects unsafe css color", !customPage.html.includes("javascript:alert"));
+
+  const coverCite = await verifyDraft(
+    env,
+    draftWith([{ role: "cover", headline: "Sedekah", citation: { type: "quran", ref: "", surah: "Al-Baqarah", ayah: 261 } }], "single"),
+  );
+  equal("verify: cover quran citation verified", coverCite.draft.slides[0]?.citation?.verified, true);
+  equal("verify: cover arabic populated", coverCite.draft.slides[0]?.arabic, canonical.ar);
 
   // --- report --------------------------------------------------------------
   if (failures.length) {

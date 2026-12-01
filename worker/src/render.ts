@@ -29,10 +29,14 @@ export async function generateBackground(
   try {
     let result: unknown;
     try {
-      // Newer deployments accept an explicit size; older ones reject it.
-      result = await env.AI.run(model, { prompt, steps: 4, width: 1024, height: 1280 } as never);
+      // Higher step count yields sharper editorial photography; fall back on older runtimes.
+      result = await env.AI.run(model, { prompt, steps: 8, width: 1024, height: 1280 } as never);
     } catch {
-      result = await env.AI.run(model, { prompt, steps: 4 } as never);
+      try {
+        result = await env.AI.run(model, { prompt, steps: 4, width: 1024, height: 1280 } as never);
+      } catch {
+        result = await env.AI.run(model, { prompt, steps: 4 } as never);
+      }
     }
 
     let base64 = "";

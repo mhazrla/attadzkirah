@@ -4,8 +4,8 @@ import { verifyDraft } from "./dalil";
 import { generateBackground, renderSlides } from "./render";
 import { BRAND, buildPage } from "./slides";
 import { pickStyle, STYLE_IDS, STYLE_LABELS, STYLE_PROMPTS } from "./styles";
-import { sendAlbum, sendDocumentBytes, sendMessage, editMessageText } from "./telegram";
-import type { Draft, JobState, Ratio, StyleId } from "./types";
+import { sendAlbum, sendDocumentBytes, sendMessage, editMessageText, downloadFile } from "./telegram";
+import type { Draft, JobState, Ratio, Slide, StyleId } from "./types";
 
 export interface JobPatch {
   status?: JobState["status"];
@@ -23,17 +23,21 @@ let fontCache: {
   display: string;
   condensed: string;
   script: string;
+  brush: string;
+  hand: string;
 } | null = null;
 let logoCache: { icon: string; wordmark: string } | null = null;
 
 async function fonts(env: Env) {
   if (!fontCache) {
-    const [arabic, latin, display, condensed, script] = await Promise.all([
+    const [arabic, latin, display, condensed, script, brush, hand] = await Promise.all([
       assetBase64(env, "/a/fonts/amiri-quran.woff2"),
       assetBase64(env, "/a/fonts/jakarta.woff2"),
       assetBase64(env, "/a/fonts/fraunces.woff2"),
       assetBase64(env, "/a/fonts/bebas.woff2"),
       assetBase64(env, "/a/fonts/pinyon.woff2"),
+      assetBase64(env, "/a/fonts/kaushan.woff2"),
+      assetBase64(env, "/a/fonts/caveat.woff2"),
     ]);
     fontCache = {
       arabic: dataUrl(arabic.base64, "font/woff2"),
@@ -41,6 +45,8 @@ async function fonts(env: Env) {
       display: dataUrl(display.base64, "font/woff2"),
       condensed: dataUrl(condensed.base64, "font/woff2"),
       script: dataUrl(script.base64, "font/woff2"),
+      brush: dataUrl(brush.base64, "font/woff2"),
+      hand: dataUrl(hand.base64, "font/woff2"),
     };
   }
   return fontCache;
@@ -58,53 +64,96 @@ async function logos(env: Env) {
   return logoCache;
 }
 
-const FALLBACK_COVER_PROMPT: Record<StyleId, string> = {
-  editorial:
-    "warm cream textured paper background with soft natural window light, subtle sage green botanical shadow, calm editorial still life, large empty center for typography",
-  bold:
-    "bold abstract Islamic poster background, vivid teal and deep green geometric blocks, strong yellow accent light, clean modern graphic composition, large empty area",
-  dark:
-    "dark moody mosque interior with muted gold light, deep shadow, near-black and emerald tones, cinematic atmosphere, large calm empty center",
-  cinematic:
-    "cinematic dark teal Islamic architecture at dusk, warm golden rim light, atmospheric haze, dramatic depth of field, large empty center for text",
-  luxury:
-    "elegant light cream marble surface with soft daylight, subtle Islamic arch shadow, refined gold accents, airy premium minimal background, large empty center",
-  textured:
-    "warm handmade paper texture with visible fibers and subtle crumpled detail, muted sand and sage tones, soft natural daylight, artisan tactile background, large empty center",
-};
-
-const FALLBACK_DALIL_PROMPT: Record<StyleId, string> = {
-  editorial:
-    "soft dark green textured background, faint paper grain, gentle natural light, calm empty center for Arabic text",
-  bold:
-    "deep teal graphic background with subtle geometric pattern, strong contrast, clean empty center for Arabic text",
-  dark:
-    "near-black textured background with faint muted gold geometric pattern, dramatic low-key light, large empty center",
-  cinematic:
-    "dark cinematic teal background with warm gold atmospheric light, subtle haze, large empty center for Arabic text",
-  luxury:
-    "light cream textured paper with subtle gold geometric arch pattern, soft daylight, elegant empty center for Arabic text",
-  textured:
-    "warm sand handmade paper texture, subtle sage geometric pattern, soft daylight, calm empty center for Arabic text",
+const FALLBACK_BG_PROMPT: Record<StyleId, string> = {
+  scriptmix:
+    "dramatic night ocean horizon under starry sky, deep midnight blue and soft cyan rim light, calm dark lower half for typography",
+  aurora:
+    "dark forest night sky with glowing emerald teal aurora borealis and warm golden mist, luminous peaceful atmosphere",
+  glitch:
+    "dark moody Islamic archway silhouette in deep shadow, subtle cyan and magenta rim lighting, dramatic high-contrast charcoal atmosphere",
+  sliced:
+    "dramatic dark stone mosque corridor with single warm amber sunlight shaft, deep charcoal shadows, clean dark center",
+  frosted:
+    "bright sunlit Islamic courtyard with soft white marble arches and morning daylight, airy calm lower area",
+  mist:
+    "soft pale overcast sky above distant misty monochrome mountain ridges along the bottom edge, vast clean pale upper space",
+  cardstock:
+    "warm sunlit linen and natural oak desk backdrop, soft shallow depth of field, warm earthy tones",
+  distressed:
+    "moody misty forest path at dusk with warm golden sunlight beams piercing through dark trees, deep earthy shadows",
+  spotlight:
+    "high-contrast black and white macro photograph of an antique pocket watch and open book emerging from pure pitch-black shadow on the upper right, solid black lower-left",
+  warmfade:
+    "soft sunlit warm beige wooden lecture chairs and warm morning light along the bottom edge fading cleanly up into vast pure white space",
+  silk:
+    "luminous warm champagne-gold draped silk fabric with soft sparkling golden bokeh in the upper half, airy warm glow",
+  sepia:
+    "warm sepia and amber sunset atmospheric mosque dome silhouette in the upper half fading smoothly into deep dark espresso brown below",
+  lightstreak:
+    "deep dark indigo night horizon with horizontal glowing cyan and warm coral anamorphic light flares across the midground, clean dark foreground",
 };
 
 const NEGATIVE =
   "no text, no letters, no words, no watermark, no logo, no people, no faces, no animals";
 
-function pickPrompt(
-  draft: Draft,
-  role: "cover" | "dalil",
-  fallback: Record<StyleId, string>,
-  style: StyleId,
-): string {
-  const slide = draft.slides.find((s) => s.role === role);
-  const base = slide?.bg_prompt?.trim();
-  const prompt = base && base.length > 20 ? base : fallback[style];
-  const mood = STYLE_PROMPTS[style];
+function slidePrompt(slide: Slide, style: StyleId, customMood?: string): string {
+  const base = slide.bg_prompt?.trim();
+  const prompt = base && base.length > 20 ? base : FALLBACK_BG_PROMPT[style];
+  const mood = customMood?.trim() || STYLE_PROMPTS[style];
   const withStyle = prompt.toLowerCase().includes(mood.toLowerCase().slice(0, 24))
     ? prompt
     : `${prompt}, ${mood}`;
   return /no text/i.test(withStyle) ? withStyle : `${withStyle}, ${NEGATIVE}`;
+}
+
+interface GeneratedBackgrounds {
+  perSlide: Array<string | undefined>;
+  cover?: string;
+  dalil?: string;
+  generated: number;
+  total: number;
+  errors: string[];
+}
+
+/** Generate a conceptual AI background for every content slide in parallel. */
+async function generateSlideBackgrounds(
+  env: Env,
+  draft: Draft,
+  style: StyleId,
+): Promise<GeneratedBackgrounds> {
+  const customMood = draft.design?.bgDirection;
+  const results = await Promise.all(
+    draft.slides.map((slide) =>
+      slide.role === "cta"
+        ? Promise.resolve(null)
+        : generateBackground(env, slidePrompt(slide, style, customMood)),
+    ),
+  );
+
+  const coverIndex = draft.slides.findIndex((s) => s.role === "cover");
+  const coverUrl =
+    (coverIndex >= 0 ? results[coverIndex]?.dataUrl : undefined) ??
+    results.find((r) => r?.dataUrl)?.dataUrl ??
+    undefined;
+  const dalilIndex = draft.slides.findIndex((s) => s.role === "dalil" || s.role === "quote");
+  const dalilUrl = (dalilIndex >= 0 ? results[dalilIndex]?.dataUrl : undefined) ?? undefined;
+
+  const perSlide = draft.slides.map((slide, i) =>
+    slide.role === "cta" ? coverUrl : results[i]?.dataUrl ?? undefined,
+  );
+  const errors = results
+    .map((r, i) => (r?.error ? `Slide ${i + 1}: ${r.error}` : null))
+    .filter((e): e is string => Boolean(e));
+  const nonCta = results.filter((r) => r !== null);
+
+  return {
+    perSlide,
+    cover: coverUrl,
+    dalil: dalilUrl,
+    generated: nonCta.filter((r) => Boolean(r?.dataUrl)).length,
+    total: nonCta.length,
+    errors,
+  };
 }
 
 export function buildMarkdown(draft: Draft, notes: string[]): string {
@@ -118,7 +167,8 @@ export function buildMarkdown(draft: Draft, notes: string[]): string {
   );
   draft.slides.forEach((slide, i) => {
     lines.push(`## Slide ${i + 1} (${slide.role})`, "");
-    lines.push(`**${slide.headline}**`, "");
+    const title = slide.accent ? `${slide.accent} — ${slide.headline}` : slide.headline;
+    lines.push(`**${title}**`, "");
     if (slide.sub) lines.push(slide.sub, "");
     if (slide.arabic) lines.push(slide.arabic, "");
     if (slide.translation) lines.push(`"${slide.translation}"`, "");
@@ -136,7 +186,10 @@ export function buildMarkdown(draft: Draft, notes: string[]): string {
 }
 
 function outputButtons(job: JobState) {
-  const otherStyles = STYLE_IDS.filter((s) => s !== job.style).slice(0, 2);
+  const current = job.resolvedStyle ?? (job.style === "random" ? STYLE_IDS[0]! : job.style);
+  const idx = STYLE_IDS.indexOf(current);
+  const rotated = [...STYLE_IDS.slice(idx + 1), ...STYLE_IDS.slice(0, idx)];
+  const otherStyles = rotated.filter((s) => s !== current).slice(0, 2);
   return [
     [
       { text: "Regenerate", callback_data: `regen:${job.id}` },
@@ -154,7 +207,7 @@ export interface SelfTestResult {
   error?: string;
   slides: number;
   notes: string[];
-  backgrounds: { cover: boolean; dalil: boolean };
+  backgrounds: { cover: boolean; dalil: boolean; generated: number; total: number };
   errors: string[];
   images: Array<{ name: string; bytes: number }>;
   ms: { draft: number; prepare: number; render: number; total: number };
@@ -168,12 +221,12 @@ export interface SelfTestResult {
  */
 export async function selfTest(env: Env): Promise<SelfTestResult> {
   const started = Date.now();
-  const style: StyleId = "editorial";
+  const style: StyleId = STYLE_IDS[0]!;
   const result: SelfTestResult = {
     stage: "draft",
     slides: 0,
     notes: [],
-    backgrounds: { cover: false, dalil: false },
+    backgrounds: { cover: false, dalil: false, generated: 0, total: 0 },
     errors: [],
     images: [],
     ms: { draft: 0, prepare: 0, render: 0, total: 0 },
@@ -197,18 +250,20 @@ export async function selfTest(env: Env): Promise<SelfTestResult> {
     result.notes = notes;
     result.stage = "backgrounds";
 
-    const [coverBg, dalilBg] = await Promise.all([
-      generateBackground(env, pickPrompt(verified, "cover", FALLBACK_COVER_PROMPT, style)),
-      generateBackground(env, pickPrompt(verified, "dalil", FALLBACK_DALIL_PROMPT, style)),
-    ]);
-    result.backgrounds = { cover: Boolean(coverBg.dataUrl), dalil: Boolean(dalilBg.dataUrl) };
-    result.errors = [coverBg.error, dalilBg.error].filter((e): e is string => Boolean(e));
+    const bgs = await generateSlideBackgrounds(env, verified, style);
+    result.backgrounds = {
+      cover: Boolean(bgs.cover),
+      dalil: Boolean(bgs.dalil),
+      generated: bgs.generated,
+      total: bgs.total,
+    };
+    result.errors = bgs.errors;
     result.stage = "build";
 
     const page = buildPage({
       draft: verified,
       style,
-      backgrounds: { cover: coverBg.dataUrl ?? undefined, dalil: dalilBg.dataUrl ?? undefined },
+      backgrounds: { cover: bgs.cover, dalil: bgs.dalil, perSlide: bgs.perSlide },
       fonts: await fonts(env),
       logos: await logos(env),
     });
@@ -256,35 +311,47 @@ export async function runJob(
   try {
     const resolvedStyle = job.style === "random" ? pickStyle(job.resolvedStyle) : job.style;
     await patch({ status: "drafting", error: undefined, resolvedStyle });
-    await status("Drafting the script...");
+
+    let referenceImage: { base64: string; mime: string } | undefined;
+    if (job.referenceFileId) {
+      await status("Reading your design reference...");
+      referenceImage = await downloadFile(env, job.referenceFileId);
+    }
+
+    await status(
+      referenceImage
+        ? "Adapting layout, fonts, and copy from your reference..."
+        : "Drafting the script...",
+    );
 
     const draft = await draftCarousel(env, {
       kind: job.kind,
       text: job.text,
       style: `${STYLE_LABELS[resolvedStyle]}: ${STYLE_PROMPTS[resolvedStyle]}`,
+      referenceImage,
       format: job.format ?? "auto",
       count: job.count ?? 0,
     });
+    // Release the reference image bytes immediately after drafting.
+    referenceImage = undefined;
 
     await status("Checking citations against the Qur'an corpus...");
     const { draft: verified, notes } = await verifyDraft(env, draft);
-    await patch({ draft: verified, notes });
+    await patch({ draft: verified, notes, status: "rendering" });
 
     const countLabel = verified.format === "single" ? "1 image" : `${verified.slides.length} slides`;
-    await status(`Rendering ${countLabel} in two sizes...`);
+    const styleLabel = verified.design
+      ? `Custom reference (${verified.design.archetype} / ${verified.design.lockup})`
+      : STYLE_LABELS[resolvedStyle];
+    await status(`Rendering ${countLabel} in ${styleLabel} (two sizes)...`);
 
-    const [coverBg, dalilBg] = await Promise.all([
-      generateBackground(env, pickPrompt(verified, "cover", FALLBACK_COVER_PROMPT, resolvedStyle)),
-      generateBackground(env, pickPrompt(verified, "dalil", FALLBACK_DALIL_PROMPT, resolvedStyle)),
-    ]);
-    const bgNotes: string[] = [];
-    if (!coverBg.dataUrl) bgNotes.push(`Cover background unavailable: ${coverBg.error ?? "unknown"}`);
-    if (!dalilBg.dataUrl) bgNotes.push(`Dalil background unavailable: ${dalilBg.error ?? "unknown"}`);
+    const bgs = await generateSlideBackgrounds(env, verified, resolvedStyle);
+    const bgNotes = bgs.errors.map((e) => `Background unavailable (${e})`);
 
     const page = buildPage({
       draft: verified,
       style: resolvedStyle,
-      backgrounds: { cover: coverBg.dataUrl ?? undefined, dalil: dalilBg.dataUrl ?? undefined },
+      backgrounds: { cover: bgs.cover, dalil: bgs.dalil, perSlide: bgs.perSlide },
       fonts: await fonts(env),
       logos: await logos(env),
     });
@@ -305,7 +372,7 @@ export async function runJob(
     }
 
     const ig = shots.filter((s) => s.name.startsWith("ig-"));
-    const tk = shots.filter((s) => s.name.startsWith("tk-"));
+    const tk = shots.filter((s) => s.name.startsWith("tiktok-"));
 
     await sendAlbum(env, job.chatId, ig);
     await sendAlbum(env, job.chatId, tk);
@@ -340,7 +407,7 @@ export async function runJob(
       "",
       `Topic: ${verified.topic}`,
       `Format: ${verified.format}`,
-      `Style: ${STYLE_LABELS[resolvedStyle]}`,
+      `Style: ${verified.design ? `Custom reference (${verified.design.lockup})` : STYLE_LABELS[resolvedStyle]}`,
       notes.length + bgNotes.length > 0
         ? `Notes: ${notes.length + bgNotes.length} (see the .md file)`
         : "All Qur'an citations verified against the local corpus.",
@@ -350,7 +417,7 @@ export async function runJob(
 
     await status(summary);
     if (job.messageId) {
-      await editMessageText(env, job.chatId, job.messageId, summary, outputButtons({ ...job, style: resolvedStyle }));
+      await editMessageText(env, job.chatId, job.messageId, summary, outputButtons({ ...job, style: resolvedStyle, resolvedStyle }));
     }
     await patch({ status: "done", updatedAt: Date.now() });
   } catch (error) {

@@ -1,11 +1,14 @@
 // Build static preview pages from the real renderer, without Cloudflare bindings.
-// Run: npx tsx scripts/preview.ts
-import { readFile, mkdir, writeFile } from "node:fs/promises";
+// Includes procedural conceptual backgrounds per style so local previews match
+// production compositing without needing Workers AI.
+// Run: npm run preview
+import { existsSync } from "node:fs";
+import { readdir, readFile, mkdir, unlink, writeFile } from "node:fs/promises";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildPage } from "../worker/src/slides";
 import { STYLE_IDS } from "../worker/src/styles";
-import type { Draft } from "../worker/src/types";
+import type { Draft, StyleId } from "../worker/src/types";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -14,10 +17,224 @@ const out = join(root, "preview");
 const b64 = async (path: string) =>
   (await readFile(join(root, path))).toString("base64");
 
+const svgUrl = (svg: string) =>
+  `data:image/svg+xml;base64,${Buffer.from(svg, "utf8").toString("base64")}`;
+
+function previewBg(style: StyleId, slideIndex: number): string {
+  const shift = (slideIndex % 4) * 70 - 90;
+  switch (style) {
+    case "scriptmix":
+      return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+        <defs>
+          <radialGradient id="g1" cx="50%" cy="32%" r="65%">
+            <stop offset="0%" stop-color="#1E6B8F"/>
+            <stop offset="45%" stop-color="#0B2E42"/>
+            <stop offset="100%" stop-color="#030A11"/>
+          </radialGradient>
+          <radialGradient id="orb" cx="42%" cy="38%" r="50%">
+            <stop offset="0%" stop-color="#A6ECFF" stop-opacity=".9"/>
+            <stop offset="42%" stop-color="#288BB8" stop-opacity=".65"/>
+            <stop offset="100%" stop-color="#061724" stop-opacity="0"/>
+          </radialGradient>
+          <filter id="b"><feGaussianBlur stdDeviation="24"/></filter>
+        </defs>
+        <rect width="1080" height="1350" fill="url(#g1)"/>
+        <circle cx="${540 + shift}" cy="410" r="290" fill="url(#orb)"/>
+        <circle cx="${540 + shift}" cy="410" r="245" fill="none" stroke="#8CE8FF" stroke-opacity=".28" stroke-width="3" filter="url(#b)"/>
+        <circle cx="210" cy="210" r="2.2" fill="#fff" opacity=".75"/>
+        <circle cx="840" cy="190" r="2.6" fill="#9CEBFF" opacity=".8"/>
+        <circle cx="320" cy="340" r="1.8" fill="#fff" opacity=".6"/>
+        <circle cx="760" cy="310" r="2" fill="#fff" opacity=".65"/>
+        <circle cx="150" cy="480" r="2" fill="#fff" opacity=".5"/>
+        <circle cx="910" cy="430" r="2.4" fill="#9CEBFF" opacity=".6"/>
+        <path d="M0 980 Q280 910 560 960 T1080 930 L1080 1350 L0 1350 Z" fill="#040C14" opacity=".92"/>
+      </svg>`);
+
+    case "aurora":
+      return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+        <defs>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#031210"/>
+            <stop offset="55%" stop-color="#072D25"/>
+            <stop offset="100%" stop-color="#020A08"/>
+          </linearGradient>
+          <linearGradient id="curtain" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#22F5A8" stop-opacity=".68"/>
+            <stop offset="50%" stop-color="#D7FF54" stop-opacity=".46"/>
+            <stop offset="100%" stop-color="#008C76" stop-opacity="0"/>
+          </linearGradient>
+          <filter id="blur"><feGaussianBlur stdDeviation="46"/></filter>
+        </defs>
+        <rect width="1080" height="1350" fill="url(#sky)"/>
+        <path d="M-80 ${480 + shift / 2} Q300 220 560 440 T1160 280 L1160 780 Q760 620 460 760 T-80 680 Z" fill="url(#curtain)" filter="url(#blur)"/>
+        <ellipse cx="${540 - shift / 2}" cy="460" rx="360" ry="180" fill="#8EFF7A" opacity=".16" filter="url(#blur)"/>
+        <circle cx="230" cy="180" r="2" fill="#E8FFF4" opacity=".8"/>
+        <circle cx="880" cy="240" r="2.4" fill="#E8FFF4" opacity=".75"/>
+        <circle cx="660" cy="140" r="1.8" fill="#E8FFF4" opacity=".7"/>
+        <path d="M0 1040 L210 950 L420 1030 L690 930 L920 1020 L1080 960 L1080 1350 L0 1350 Z" fill="#020807"/>
+      </svg>`);
+
+    case "glitch":
+      return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+        <defs>
+          <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#0A1016"/>
+            <stop offset="55%" stop-color="#141923"/>
+            <stop offset="100%" stop-color="#06080B"/>
+          </linearGradient>
+          <radialGradient id="c1" cx="30%" cy="35%" r="55%">
+            <stop offset="0%" stop-color="#36F2FF" stop-opacity=".34"/>
+            <stop offset="100%" stop-color="#36F2FF" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="c2" cx="74%" cy="42%" r="52%">
+            <stop offset="0%" stop-color="#FF2E93" stop-opacity=".3"/>
+            <stop offset="100%" stop-color="#FF2E93" stop-opacity="0"/>
+          </radialGradient>
+          <filter id="b"><feGaussianBlur stdDeviation="30"/></filter>
+        </defs>
+        <rect width="1080" height="1350" fill="url(#bg)"/>
+        <rect width="1080" height="1350" fill="url(#c1)"/>
+        <rect width="1080" height="1350" fill="url(#c2)"/>
+        <path d="M290 1350 L290 540 Q290 250 ${540 + shift / 3} 220 Q790 250 790 540 L790 1350 Z" fill="#07090C" opacity=".88"/>
+        <path d="M286 1350 L286 540 Q286 250 ${536 + shift / 3} 220 Q786 250 786 540 L786 1350" fill="none" stroke="#36F2FF" stroke-opacity=".45" stroke-width="4" filter="url(#b)"/>
+        <path d="M296 1350 L296 540 Q296 250 ${546 + shift / 3} 220 Q796 250 796 540 L796 1350" fill="none" stroke="#FF2E93" stroke-opacity=".4" stroke-width="4" filter="url(#b)"/>
+      </svg>`);
+
+    case "sliced":
+      return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+        <defs>
+          <linearGradient id="stone" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#22231F"/>
+            <stop offset="50%" stop-color="#141512"/>
+            <stop offset="100%" stop-color="#090A09"/>
+          </linearGradient>
+          <linearGradient id="beam" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#F5C443" stop-opacity=".42"/>
+            <stop offset="60%" stop-color="#C98D1E" stop-opacity=".14"/>
+            <stop offset="100%" stop-color="#090A09" stop-opacity="0"/>
+          </linearGradient>
+          <filter id="b"><feGaussianBlur stdDeviation="28"/></filter>
+        </defs>
+        <rect width="1080" height="1350" fill="url(#stone)"/>
+        <polygon points="${180 + shift},0 ${460 + shift},0 980,1040 520,1040" fill="url(#beam)" filter="url(#b)"/>
+        <rect x="0" y="0" width="210" height="1350" fill="#0A0B0A" opacity=".75"/>
+        <rect x="860" y="0" width="220" height="1350" fill="#0A0B0A" opacity=".82"/>
+      </svg>`);
+
+    case "frosted":
+      return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+        <defs>
+          <linearGradient id="day" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#B9D7D4"/>
+            <stop offset="45%" stop-color="#DCE8E6"/>
+            <stop offset="100%" stop-color="#EEF2F0"/>
+          </linearGradient>
+          <radialGradient id="sun" cx="65%" cy="18%" r="48%">
+            <stop offset="0%" stop-color="#FFFDF5" stop-opacity=".95"/>
+            <stop offset="100%" stop-color="#FFFDF5" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <rect width="1080" height="1350" fill="url(#day)"/>
+        <rect width="1080" height="1350" fill="url(#sun)"/>
+        <path d="M120 1350 L120 420 Q120 190 310 170 Q500 190 500 420 L500 1350 Z" fill="#7CA39D" opacity=".32"/>
+        <path d="M580 1350 L580 420 Q580 190 770 170 Q960 190 960 420 L960 1350 Z" fill="#6D948E" opacity=".28"/>
+        <path d="M350 1350 L350 480 Q350 280 ${540 + shift / 3} 255 Q730 280 730 480 L730 1350 Z" fill="#92B5AF" opacity=".25"/>
+      </svg>`);
+
+    case "mist":
+      return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+        <defs>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#E7EAEB"/>
+            <stop offset="65%" stop-color="#DDE2E4"/>
+            <stop offset="100%" stop-color="#C8CFD2"/>
+          </linearGradient>
+          <filter id="fog"><feGaussianBlur stdDeviation="16"/></filter>
+        </defs>
+        <rect width="1080" height="1350" fill="url(#sky)"/>
+        <path d="M0 990 Q180 880 390 960 T820 910 L1080 960 L1080 1350 L0 1350 Z" fill="#8B969A" opacity=".45"/>
+        <path d="M0 1050 Q260 960 540 1030 T1080 990 L1080 1350 L0 1350 Z" fill="#5D686C" opacity=".62"/>
+        <ellipse cx="${520 + shift}" cy="1050" rx="640" ry="70" fill="#E7EAEB" opacity=".55" filter="url(#fog)"/>
+        <path d="M0 1130 Q300 1060 610 1120 T1080 1090 L1080 1350 L0 1350 Z" fill="#323B3E" opacity=".88"/>
+      </svg>`);
+
+    case "cardstock":
+      return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+        <defs>
+          <linearGradient id="wood" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#5E4938"/>
+            <stop offset="48%" stop-color="#3F3024"/>
+            <stop offset="100%" stop-color="#221912"/>
+          </linearGradient>
+          <radialGradient id="win" cx="25%" cy="20%" r="70%">
+            <stop offset="0%" stop-color="#FFEAD0" stop-opacity=".42"/>
+            <stop offset="100%" stop-color="#221912" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <rect width="1080" height="1350" fill="url(#wood)"/>
+        <rect width="1080" height="1350" fill="url(#win)"/>
+        <path d="M0 240 L1080 ${540 + shift} L1080 ${820 + shift} L0 520 Z" fill="#FFE6C7" opacity=".08"/>
+      </svg>`);
+
+    case "distressed":
+      return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+        <defs>
+          <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#2B2113"/>
+            <stop offset="48%" stop-color="#19130B"/>
+            <stop offset="100%" stop-color="#090704"/>
+          </linearGradient>
+          <radialGradient id="gold" cx="55%" cy="32%" r="55%">
+            <stop offset="0%" stop-color="#F6BE45" stop-opacity=".5"/>
+            <stop offset="55%" stop-color="#A66E14" stop-opacity=".2"/>
+            <stop offset="100%" stop-color="#090704" stop-opacity="0"/>
+          </radialGradient>
+          <filter id="b"><feGaussianBlur stdDeviation="24"/></filter>
+        </defs>
+        <rect width="1080" height="1350" fill="url(#dusk)"/>
+        <rect width="1080" height="1350" fill="url(#gold)"/>
+        <polygon points="${480 + shift},0 ${660 + shift},0 920,1220 260,1220" fill="#F8CA56" opacity=".14" filter="url(#b)"/>
+        <circle cx="${310 + shift / 2}" cy="380" r="14" fill="#63E6FF" opacity=".55" filter="url(#b)"/>
+        <path d="M0 950 Q260 880 520 960 T1080 900 L1080 1350 L0 1350 Z" fill="#090704" opacity=".9"/>
+      </svg>`);
+
+    case "spotlight":
+      return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+        <rect width="1080" height="1350" fill="#050505"/>
+        <circle cx="${720 + shift / 2}" cy="340" r="210" fill="#2A2A2A" opacity=".8"/>
+      </svg>`);
+
+    case "warmfade":
+      return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+        <rect width="1080" height="1350" fill="#FFFFFF"/>
+        <rect x="0" y="880" width="1080" height="470" fill="#E8D7BC"/>
+      </svg>`);
+
+    case "silk":
+      return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+        <rect width="1080" height="1350" fill="#F8F6F3"/>
+        <rect x="0" y="0" width="1080" height="720" fill="#D59D56"/>
+      </svg>`);
+
+    case "sepia":
+      return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+        <rect width="1080" height="1350" fill="#22150A"/>
+        <ellipse cx="540" cy="360" rx="460" ry="300" fill="#8C5D2D" opacity=".45"/>
+      </svg>`);
+
+    case "lightstreak":
+      return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+        <rect width="1080" height="1350" fill="#070B14"/>
+        <rect x="0" y="540" width="1080" height="24" fill="#5CE1E6" opacity=".4"/>
+        <rect x="0" y="610" width="1080" height="16" fill="#FF8B7B" opacity=".35"/>
+      </svg>`);
+  }
+}
+
 const surah = JSON.parse(
-  await readFile(join(root, "worker/public/quran/002.json"), "utf8"),
+  await readFile(join(root, "worker/public/quran/033.json"), "utf8"),
 ) as { ayahs: Array<{ n: number; ar: string; id: string }> };
-const ayah = surah.ayahs.find((a) => a.n === 261)!;
+const ayah = surah.ayahs.find((a) => a.n === 59)!;
 
 const draft: Draft = {
   topic: "Keutamaan Sedekah",
@@ -26,35 +243,40 @@ const draft: Draft = {
   slides: [
     {
       role: "cover",
-      headline: "Sedekah Tidak Mengurangi Harta",
-      sub: "Yang tampak berkurang, itulah yang menumbuhkan",
+      accent: "Istiqomah",
+      headline: "Sedekah Itu Menumbuhkan",
+      sub: "Ibnul Qayyim rahimahullah berkata:",
+      body: "Orang yang menjaga sedekah akan merasakan **keberkahan yang terus bertambah** di saat hartanya terasa sempit.",
       bg_prompt: "cover",
     },
     {
       role: "poin",
+      accent: "Titipan",
       headline: "Harta yang kita sebut milik",
-      body: "Semua yang ada di tangan kita adalah titipan. Yang benar-benar menjadi milik kita adalah yang kita keluarkan di jalan Allah.",
+      body: "Semua yang ada di tangan kita adalah titipan. Yang benar-benar menjadi milik kita adalah **yang kita keluarkan di jalan Allah**.",
       bg_prompt: "",
     },
     {
       role: "dalil",
-      headline: "Perumpamaan dalam Al-Qur'an",
+      headline: "Perintah Menjaga Hijab",
       arabic: ayah.ar,
       translation: ayah.id,
-      citation: { type: "quran", ref: "QS. Al-Baqarah: 261", verified: true },
+      citation: { type: "quran", ref: "QS. Al-Ahzab: 59", verified: true },
       bg_prompt: "dalil",
     },
     {
       role: "poin",
+      placement: "bottom-right",
       headline: "Satu biji menjadi tujuh ratus",
-      body: "Allah melipatgandakan pahala sedekah seperti benih yang tumbuh. Nominalnya kecil, pertumbuhannya bukan urusan kita.",
+      body: "Allah melipatgandakan pahala sedekah seperti benih yang tumbuh. Nominalnya kecil, **pertumbuhannya bukan urusan kita**.",
       bg_prompt: "",
     },
     {
       role: "dalil",
       headline: "Sedekah tidak mengurangi harta",
+      sub: "Rasulullah shallallahu 'alaihi wa sallam bersabda:",
       translation:
-        "Tidaklah sedekah itu mengurangi harta. Allah menambahkan kepada hamba yang bersedekah kemuliaan dan keberkahan.",
+        "Tidaklah sedekah itu mengurangi harta. Allah menambahkan kepada **hamba yang bersedekah** kemuliaan dan keberkahan.",
       citation: {
         type: "hadith",
         ref: "HR. Muslim no. 2588, dari Abu Hurairah",
@@ -64,19 +286,22 @@ const draft: Draft = {
     },
     {
       role: "quote",
-      headline: "Catatan",
-      body: "Yang kita berikan bukan hilang dari hidup kita, tetapi berpindah menjadi bekal yang kita temui kembali.",
+      accent: "Catatan",
+      headline: "Bekal yang Kembali",
+      sub: "Syaikh Muhammad bin Shalih al-Utsaimin rahimahullah berkata:",
+      body: "Yang kita berikan bukan hilang dari hidup kita, tetapi berpindah menjadi **bekal yang kita temui kembali** di akhirat.",
       citation: {
         type: "kitab",
-        ref: "Ihya' Ulumuddin, jilid 1, hlm. 23",
+        ref: "Majmu' Fatawa wa Rasail Ibnu Utsaimin, jilid 2, hlm. 207",
         verified: false,
       },
       bg_prompt: "",
     },
     {
       role: "cta",
-      headline: "Mulai dari nominal terkecil hari ini",
-      body: "Simpan postingan ini dan bagikan kepada satu orang yang perlu membacanya.",
+      accent: "Mulai Hari Ini",
+      headline: "Dari Nominal Terkecil",
+      body: "Simpan postingan ini dan bagikan kepada **satu orang** yang perlu membacanya.",
       bg_prompt: "",
     },
   ],
@@ -93,6 +318,8 @@ const fonts = {
   display: `data:font/woff2;base64,${await b64("worker/public/fonts/fraunces.woff2")}`,
   condensed: `data:font/woff2;base64,${await b64("worker/public/fonts/bebas.woff2")}`,
   script: `data:font/woff2;base64,${await b64("worker/public/fonts/pinyon.woff2")}`,
+  brush: `data:font/woff2;base64,${await b64("worker/public/fonts/kaushan.woff2")}`,
+  hand: `data:font/woff2;base64,${await b64("worker/public/fonts/caveat.woff2")}`,
 };
 const logos = {
   icon: `data:image/png;base64,${await b64("worker/public/brand/logo-icon.png")}`,
@@ -100,9 +327,25 @@ const logos = {
 };
 
 await mkdir(out, { recursive: true });
+for (const entry of await readdir(out)) {
+  if (entry.endsWith(".html")) await unlink(join(out, entry)).catch(() => undefined);
+}
 
 for (const style of STYLE_IDS) {
-  const page = buildPage({ draft, style, backgrounds: {}, fonts, logos });
+  const photoPath = join(out, "bg", `${style}.jpg`);
+  const photoUrl = existsSync(photoPath)
+    ? `data:image/jpeg;base64,${await b64(`preview/bg/${style}.jpg`)}`
+    : null;
+  const perSlide = draft.slides.map((slide, i) =>
+    photoUrl ?? previewBg(style, slide.role === "cta" ? 0 : i),
+  );
+  const page = buildPage({
+    draft,
+    style,
+    backgrounds: { cover: perSlide[0], perSlide },
+    fonts,
+    logos,
+  });
   await writeFile(join(out, `${style}.html`), page.html, "utf8");
   console.log(`preview/${style}.html`);
 }

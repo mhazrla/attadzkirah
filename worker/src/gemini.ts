@@ -1,48 +1,52 @@
 ﻿import type { Env } from "./env";
+import { PRESET_DESIGNS } from "./styles";
 import { clean } from "./text";
-import type { Draft, Slide } from "./types";
+import type {
+  DesignArchetype,
+  DesignSpec,
+  Draft,
+  FontChoice,
+  LockupMode,
+  Slide,
+  SlidePlacement,
+} from "./types";
 
 const API = "https://generativelanguage.googleapis.com/v1beta/models";
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 const FALLBACK_MODEL = "gemini-3.5-flash";
 const TIMEOUT_MS = 75_000;
 
-const SYSTEM = `You are the content editor for At-Tadzkirah TV, an Indonesian da'wah account that follows the understanding of the Salaf and publishes on Instagram and TikTok.
+const SYSTEM = `You are the senior art director and content editor for At-Tadzkirah TV, an Indonesian da'wah account that follows the understanding of the Salaf and publishes on Instagram and TikTok.
 
-Turn the user's topic or source link into a short post script. The post may be a single image or a carousel.
+Turn the user's topic or source link into a crisp, editorial-grade post script (never generic or template-sounding).
 
 OUTPUT LANGUAGE
 - Every slide text, caption and hashtag is written in Indonesian.
 - Never use emoji, icons, arrows, bullet glyphs, em dashes or decorative symbols.
-- Keep sentences plain and direct. No clickbait that the content cannot support.
+- Keep sentences plain, sharp, and human. No clickbait that the content cannot support.
 
 ANTI-SLOP COPY
 - Start with the substance. Never open with "di era digital", "seiring perkembangan zaman", "di zaman sekarang" or a greeting.
-- Headlines state a claim or a fact. No rhetorical questions and no "Tahukah kamu".
+- Headlines state a sharp claim, contrast, or fact. No rhetorical questions and no "Tahukah kamu".
 - No filler openers: "mari", "mari kita", "yuk" or "ayo". Speak to the reader directly.
 - No "bukan sekadar X, melainkan Y" or "tidak hanya ... tetapi juga". State the claim directly.
 - No chain of three abstract nouns.
 - Do not restate the headline in the body. The body gives the reason, the example or the consequence.
 - Prefer a concrete noun, number or verb over an adjective. Drop "sangat", "begitu" and "luar biasa" unless the source says it.
-- One idea per sentence, at most three sentences per body, and vary the sentence lengths.
+- One idea per sentence, at most two short sentences per body (under 180 characters) so the poster keeps generous negative space.
 - No em dash and no semicolon. Use a period, comma or colon.
 - The CTA names the exact next action, not a generic "share postingan ini".
 
-EXAMPLES
-WRONG: "Ghibah bukan sekadar obrolan ringan, melainkan dosa besar."
-RIGHT: "Ghibah adalah dosa besar."
-WRONG: "Di era digital, menjaga lisan itu penting."
-RIGHT: "Lisan yang tidak dijaga membuka pintu dosa."
-
 STRUCTURE
 - Choose the format that fits the content.
-- Single: exactly 1 slide. Use it when one claim, one ayah, one hadith or one reminder is enough. The slide must be self-contained: it carries the headline, the body or translation, and the source when there is a dalil. Role should be "cover", "dalil" or "poin".
+- Single: exactly 1 slide. Use it when one claim, one ayah, one hadith or one reminder is enough. The slide must be self-contained: it carries the headline, optional accent, attribution/sub, the body or translation, and the source when there is a dalil or quote. Role should be "cover", "dalil" or "quote".
 - Carousel: 4 to 8 slides. Use it when the topic needs steps, several dalils or a clear progression. Slide 1 is "cover", the last slide is "cta". Include at least one "dalil" slide when the topic allows it.
 - One idea per slide.
-- cover headline: max 52 characters, a claim the deck can keep, not a summary and not a question.
-- other headlines: max 64 characters.
-- body: max 240 characters.
-- "sub" is a single short line, max 80 characters.
+- Two-tone poster headline: "accent" is an optional 1-2 word contrasting script/accent phrase (e.g. "Istiqomah", "Tentang", "itu", "Waspada") paired with "headline" (e.g. "ITU BEGINI...", "Sholat Malam", "DEKAT", "TENAR"). Leave "accent" as "" when a single bold headline works better.
+- cover headline: max 42 characters, punchy and poster-worthy.
+- other headlines: max 52 characters.
+- "sub" is a single short line, max 80 characters. Use it for scholar/narrator attribution (e.g. "Ibnul Qayyim rahimahullah berkata:") on quote/dalil/cover posters, or a tight subtitle.
+- body: max 180 characters. You may wrap ONE short key phrase (3-7 words) in **double asterisks** so the poster highlights it, e.g. "Bukan sekadar teori, tetapi **amal yang terus dijaga** setiap hari." (do not bold the whole body).
 - Return every slide field. Use an empty string for a field that does not apply. Never write placeholder tokens.
 
 CITATIONS (critical)
@@ -65,60 +69,160 @@ CAPTIONS
 - caption_tiktok: 150 to 300 characters. First line is the hook, 3 to 5 hashtags at the end.
 - hashtags: 5 to 8 entries, each starting with #, lowercase, no spaces.
 
-IMAGE PROMPTS
-- "bg_prompt" is an English prompt for a text-free background image.
-- Describe subject, composition, lighting and palette. Use the brand palette: teal #00AE9C, deep green #07211E, cream #F7F3E9, muted gold #E8C766.
-- Prefer abstract, geometric, architectural or nature motifs. No human or animal figures.
-- Always end with: "no text, no letters, no watermark, no people, no animals, empty negative space".
-- The cover prompt should leave the lower half calm and uncluttered.`;
+IMAGE PROMPTS & LAYOUT PLACEMENT
+- Every content slide ("cover", "poin", "dalil", "quote") MUST coordinate its "bg_prompt" and "placement" so text always sits inside the calm, empty negative space of the photo. Use "" for "cta" bg_prompt and "center" for "cta" placement.
+- Choose "placement" to match the composition of "bg_prompt":
+  - "bottom-left": put the main visual subject or bright light in the upper-right, leaving the lower-left calm and unobstructed for left-aligned text.
+  - "bottom-right": put the main visual subject or bright light in the upper-left, leaving the lower-right calm and unobstructed for right-aligned text.
+  - "top-center": put the main landscape/horizon/subject in the lower third, leaving the upper sky/space vast and uncluttered.
+  - "bottom-center": put the dramatic focus in the upper half, leaving the lower half calm.
+  - "center": symmetrical atmosphere or radial vignette around a calm center (best for "dalil" and "quote").
+- Describe concrete subject, camera framing, lighting and mood (e.g. starry cosmic horizon, misty mountain peaks, sunlit mosque courtyard, keyhole light beam, calm dark ocean waves, warm wooden desk with soft window light). No human faces or animal figures.
+- Always end "bg_prompt" with: "editorial photography, dramatic lighting, no text, no letters, no words, no watermark, no people, no faces, no animals, empty negative space".`;
+
+const REFERENCE_DIRECTIVE = `
+DESIGN REFERENCE ADAPTATION (critical)
+- The user attached a visual design reference image. Study its layout geometry, font pairing, headline treatment, color palette, lighting mood, and background composition.
+- Populate the "design" object so the output captures the same aesthetic spirit and visual quality, adapted thoughtfully to the user's NEW topic — NEVER copy the reference image or its exact subject literally.
+- Choose the closest "archetype" and "lockup", harmonised "palette" hex colors (ensure strong readable contrast), "mainFont" / "accentFont", "accentTiltDeg" (-6 to 6), "placement", "headerStyle", and "footerStyle".
+- Write "design.bgDirection" and each slide's "bg_prompt" inspired by the reference's lighting, color temperature, and composition, reimagined for the new topic.`;
+
+const BASE_PROPERTIES = {
+  topic: { type: "STRING" },
+  angle: { type: "STRING" },
+  format: { type: "STRING", enum: ["single", "carousel"] },
+  slides: {
+    type: "ARRAY",
+    items: {
+      type: "OBJECT",
+      properties: {
+        role: { type: "STRING", enum: ["cover", "dalil", "poin", "quote", "cta"] },
+        placement: {
+          type: "STRING",
+          enum: ["bottom-left", "bottom-center", "bottom-right", "center", "top-center"],
+        },
+        accent: { type: "STRING" },
+        headline: { type: "STRING" },
+        sub: { type: "STRING" },
+        body: { type: "STRING" },
+        translation: { type: "STRING" },
+        bg_prompt: { type: "STRING" },
+        citation: {
+          type: "OBJECT",
+          properties: {
+            type: { type: "STRING", enum: ["quran", "hadith", "kitab"] },
+            ref: { type: "STRING" },
+            surah: { type: "STRING" },
+            ayah: { type: "INTEGER" },
+            hadith_no: { type: "STRING" },
+            perawi: { type: "STRING" },
+            kitab: { type: "STRING" },
+            jilid: { type: "STRING" },
+            halaman: { type: "STRING" },
+          },
+          required: ["type", "ref"],
+        },
+      },
+      required: ["role", "placement", "accent", "headline", "sub", "body", "translation", "bg_prompt"],
+    },
+  },
+  caption_ig: { type: "STRING" },
+  caption_tiktok: { type: "STRING" },
+  hashtags: { type: "ARRAY", items: { type: "STRING" } },
+} as const;
+
+const DESIGN_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    archetype: {
+      type: "STRING",
+      enum: [
+        "dark-photo",
+        "frosted-bottom",
+        "mist-top",
+        "paper-card",
+        "mono-spotlight",
+        "warm-white",
+        "silk-split",
+      ],
+    },
+    lockup: {
+      type: "STRING",
+      enum: [
+        "stack-overlap",
+        "inline-tuck",
+        "three-tier",
+        "split-slice",
+        "chromatic",
+        "neon-glow",
+        "stroke-hollow",
+        "gold-foil",
+        "brush-hero",
+        "classic-serif",
+      ],
+    },
+    placement: {
+      type: "STRING",
+      enum: ["bottom-left", "bottom-center", "bottom-right", "center", "top-center"],
+    },
+    mainFont: { type: "STRING", enum: ["bebas", "jakarta", "fraunces", "caveat", "kaushan"] },
+    accentFont: { type: "STRING", enum: ["kaushan", "caveat", "fraunces", "jakarta", "bebas"] },
+    accentTiltDeg: { type: "INTEGER" },
+    uppercase: { type: "BOOLEAN" },
+    letterSpacing: { type: "STRING", enum: ["tight", "normal", "wide"] },
+    headerStyle: { type: "STRING", enum: ["centered", "left-badge"] },
+    footerStyle: { type: "STRING", enum: ["minimal", "kraft-pill"] },
+    palette: {
+      type: "OBJECT",
+      properties: {
+        bg: { type: "STRING" },
+        fg: { type: "STRING" },
+        accent: { type: "STRING" },
+        keyBg: { type: "STRING" },
+        keyFg: { type: "STRING" },
+        sub: { type: "STRING" },
+        cite: { type: "STRING" },
+      },
+      required: ["bg", "fg", "accent", "keyBg", "keyFg", "sub", "cite"],
+    },
+    bgDirection: { type: "STRING" },
+  },
+  required: [
+    "archetype",
+    "lockup",
+    "placement",
+    "mainFont",
+    "accentFont",
+    "accentTiltDeg",
+    "uppercase",
+    "letterSpacing",
+    "headerStyle",
+    "footerStyle",
+    "palette",
+    "bgDirection",
+  ],
+} as const;
 
 const SCHEMA = {
   type: "OBJECT",
-  properties: {
-    topic: { type: "STRING" },
-    angle: { type: "STRING" },
-    format: { type: "STRING", enum: ["single", "carousel"] },
-    slides: {
-      type: "ARRAY",
-      items: {
-        type: "OBJECT",
-        properties: {
-          role: { type: "STRING", enum: ["cover", "dalil", "poin", "quote", "cta"] },
-          headline: { type: "STRING" },
-          sub: { type: "STRING" },
-          body: { type: "STRING" },
-          translation: { type: "STRING" },
-          bg_prompt: { type: "STRING" },
-          citation: {
-            type: "OBJECT",
-            properties: {
-              type: { type: "STRING", enum: ["quran", "hadith", "kitab"] },
-              ref: { type: "STRING" },
-              surah: { type: "STRING" },
-              ayah: { type: "INTEGER" },
-              hadith_no: { type: "STRING" },
-              perawi: { type: "STRING" },
-              kitab: { type: "STRING" },
-              jilid: { type: "STRING" },
-              halaman: { type: "STRING" },
-            },
-            required: ["type", "ref"],
-          },
-        },
-        required: ["role", "headline", "sub", "body", "translation", "bg_prompt"],
-      },
-    },
-    caption_ig: { type: "STRING" },
-    caption_tiktok: { type: "STRING" },
-    hashtags: { type: "ARRAY", items: { type: "STRING" } },
-  },
+  properties: BASE_PROPERTIES,
   required: ["topic", "angle", "format", "slides", "caption_ig", "caption_tiktok", "hashtags"],
+} as const;
+
+const SCHEMA_WITH_DESIGN = {
+  type: "OBJECT",
+  properties: {
+    ...BASE_PROPERTIES,
+    design: DESIGN_SCHEMA,
+  },
+  required: ["topic", "angle", "format", "design", "slides", "caption_ig", "caption_tiktok", "hashtags"],
 } as const;
 
 export interface DraftRequest {
   kind: "topic" | "link";
   text: string;
   style: string;
+  referenceImage?: { base64: string; mime: string };
   format: "single" | "carousel" | "auto";
   count: number;
 }
@@ -172,23 +276,38 @@ async function call(
         `Write the post from what this page actually reports. Do not add facts it does not contain.`
       : `TOPIC: ${request.text}\n\nBuild the post around this topic.`;
 
+  const styleLine = request.referenceImage
+    ? "VISUAL STYLE: Derive a fresh DesignSpec and conceptual image prompts inspired by the attached design reference image, adapted to the new topic (do not copy the reference literally)."
+    : `VISUAL STYLE: ${request.style}.`;
+
   const userText =
     `${instruction}\n\n` +
     `${formatHint}\n` +
-    `VISUAL STYLE: ${request.style}.\n` +
+    `${styleLine}\n` +
     `BRAND: At-Tadzkirah TV. Instagram @attadzkirahtvofficial, TikTok @at_tadzkirahtv, YouTube @at-tadzkirahtv.`;
 
+  const parts: Array<Record<string, unknown>> = [];
+  if (request.referenceImage) {
+    parts.push({
+      inlineData: {
+        mimeType: request.referenceImage.mime,
+        data: request.referenceImage.base64,
+      },
+    });
+  }
+  parts.push({ text: userText });
+
   const body: Record<string, unknown> = {
-    systemInstruction: { parts: [{ text: SYSTEM }] },
-    contents: [{ role: "user", parts: [{ text: userText }] }],
+    systemInstruction: {
+      parts: [{ text: request.referenceImage ? `${SYSTEM}\n${REFERENCE_DIRECTIVE}` : SYSTEM }],
+    },
+    contents: [{ role: "user", parts }],
     generationConfig: {
       temperature: 0.4,
       topP: 0.9,
       maxOutputTokens: 65536,
       responseMimeType: "application/json",
-      responseSchema: SCHEMA,
-      // Gemini 3 models think by default; this task does not need it and the
-      // thinking budget would otherwise be spent out of maxOutputTokens.
+      responseSchema: request.referenceImage ? SCHEMA_WITH_DESIGN : SCHEMA,
       thinkingConfig: { thinkingLevel: "minimal" },
     },
   };
@@ -199,7 +318,6 @@ async function call(
   try {
     let res = await send(model, env, body, controller.signal);
     let data = (await res.json()) as GeminiResponse;
-    // Older models reject thinkingConfig; retry once without it.
     if (res.status === 400 && /thinking/i.test(data.error?.message ?? "")) {
       delete (body.generationConfig as Record<string, unknown>).thinkingConfig;
       res = await send(model, env, body, controller.signal);
@@ -209,7 +327,6 @@ async function call(
       throw new Error(`${model}: HTTP ${res.status} ${data.error?.message ?? ""}`.trim());
     }
     const candidate = data.candidates?.[0];
-    // Gemini 3 returns its reasoning as extra parts; only the answer counts.
     const text = (candidate?.content?.parts ?? [])
       .filter((part) => !(part as { thought?: boolean }).thought)
       .map((part) => part.text ?? "")
@@ -234,8 +351,6 @@ function send(
 ): Promise<Response> {
   return fetch(`${API}/${encodeURIComponent(model)}:generateContent`, {
     method: "POST",
-    // The key travels in a header, not the query string, so it never lands in
-    // logs or error messages.
     headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
     body: JSON.stringify(body),
     signal,
@@ -245,7 +360,6 @@ function send(
 /**
  * Gemini sometimes answers an omitted optional string with a long
  * "null_string_placeholder..." token, and can append the next field to it.
- * Drop the token and recover a "bg_prompt:" tail when one is present.
  */
 export function splitPlaceholder(raw: string | undefined | null): { text: string; bg?: string } {
   const input = clean(raw);
@@ -259,6 +373,74 @@ export function splitPlaceholder(raw: string | undefined | null): { text: string
     return { text: input.replace(/null_string_placeholder[\s\S]*$/i, "").trim() };
   }
   return { text: input };
+}
+
+const ARCHETYPES: DesignArchetype[] = [
+  "dark-photo",
+  "frosted-bottom",
+  "mist-top",
+  "paper-card",
+  "mono-spotlight",
+  "warm-white",
+  "silk-split",
+];
+const LOCKUPS: LockupMode[] = [
+  "stack-overlap",
+  "inline-tuck",
+  "three-tier",
+  "split-slice",
+  "chromatic",
+  "neon-glow",
+  "stroke-hollow",
+  "gold-foil",
+  "brush-hero",
+  "classic-serif",
+];
+const FONTS: FontChoice[] = ["bebas", "jakarta", "fraunces", "caveat", "kaushan"];
+const PLACEMENTS: SlidePlacement[] = [
+  "bottom-left",
+  "bottom-center",
+  "bottom-right",
+  "center",
+  "top-center",
+];
+
+function pickEnum<T extends string>(val: unknown, allowed: readonly T[], fallback: T): T {
+  return typeof val === "string" && (allowed as readonly string[]).includes(val)
+    ? (val as T)
+    : fallback;
+}
+
+export function normalizeDesign(raw: unknown): DesignSpec | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const d = raw as Partial<DesignSpec>;
+  const fb = PRESET_DESIGNS.scriptmix;
+  const p = (d.palette ?? {}) as Partial<DesignSpec["palette"]>;
+  return {
+    archetype: pickEnum(d.archetype, ARCHETYPES, fb.archetype),
+    lockup: pickEnum(d.lockup, LOCKUPS, fb.lockup),
+    placement: pickEnum(d.placement, PLACEMENTS, fb.placement),
+    mainFont: pickEnum(d.mainFont, FONTS, fb.mainFont),
+    accentFont: pickEnum(d.accentFont, FONTS, fb.accentFont),
+    accentTiltDeg:
+      typeof d.accentTiltDeg === "number" && Number.isFinite(d.accentTiltDeg)
+        ? Math.max(-8, Math.min(8, Math.round(d.accentTiltDeg)))
+        : fb.accentTiltDeg,
+    uppercase: typeof d.uppercase === "boolean" ? d.uppercase : fb.uppercase,
+    letterSpacing: pickEnum(d.letterSpacing, ["tight", "normal", "wide"] as const, fb.letterSpacing),
+    headerStyle: pickEnum(d.headerStyle, ["centered", "left-badge"] as const, fb.headerStyle),
+    footerStyle: pickEnum(d.footerStyle, ["minimal", "kraft-pill"] as const, fb.footerStyle),
+    palette: {
+      bg: clean(p.bg) || fb.palette.bg,
+      fg: clean(p.fg) || fb.palette.fg,
+      accent: clean(p.accent) || fb.palette.accent,
+      keyBg: clean(p.keyBg) || fb.palette.keyBg,
+      keyFg: clean(p.keyFg) || fb.palette.keyFg,
+      sub: clean(p.sub) || fb.palette.sub,
+      cite: clean(p.cite) || fb.palette.cite,
+    },
+    bgDirection: clean(d.bgDirection) || fb.bgDirection,
+  };
 }
 
 function normalize(raw: unknown, request: DraftRequest): Draft {
@@ -281,17 +463,20 @@ function normalize(raw: unknown, request: DraftRequest): Draft {
     .filter((s): s is Slide => Boolean(s) && typeof s.headline === "string")
     .slice(0, maxSlides)
     .map((s) => {
+      const accent = splitPlaceholder(s.accent);
       const translation = splitPlaceholder(s.translation);
       const bg = splitPlaceholder(s.bg_prompt);
       return {
         role: s.role,
+        placement: pickEnum(s.placement, PLACEMENTS, "bottom-center"),
+        accent: accent.text || undefined,
         headline: clean(s.headline),
         sub: clean(s.sub),
         body: clean(s.body),
         arabic: s.arabic?.trim(),
         translation: translation.text,
         citation: s.citation,
-        bg_prompt: bg.text || translation.bg,
+        bg_prompt: bg.text || translation.bg || accent.bg,
       };
     });
 
@@ -319,6 +504,7 @@ function normalize(raw: unknown, request: DraftRequest): Draft {
     topic: clean(value.topic) || request.text.slice(0, 80),
     angle: clean(value.angle),
     format,
+    design: normalizeDesign(value.design),
     slides,
     caption_ig: clean(value.caption_ig),
     caption_tiktok: clean(value.caption_tiktok),
