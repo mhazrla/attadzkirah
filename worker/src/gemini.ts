@@ -608,7 +608,7 @@ function hasValidQuranCitation(s: Slide): boolean {
   return Boolean(c.surah?.trim() && typeof c.ayah === "number" && c.ayah > 0);
 }
 
-const SCRIPTURE_CUE_RE = /\b(?:rasulullah|nabi)\b.{0,50}\bbersabda\b|\ballah\b.{0,25}\bberfirman\b|\bHR\.\s|\bQS\.\s/i;
+const SCRIPTURE_CUE_RE = /\b(?:rasulullah|nabi)\b.{0,50}\bbersabda\b|\ballah\b.{0,45}\bberfirman\b|\bHR\.\s|\bQS\.\s/i;
 
 /**
  * Enforce that any hadith/Qur'an dalil (or a post explicitly focused on hadith/quran)

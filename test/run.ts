@@ -229,6 +229,20 @@ async function main(): Promise<void> {
     ]),
   );
   equal("verify: kitab shows book, jilid, nomor, hlm", citationLine(kitabFull.draft.slides[0]?.citation), "Badai al-Fawaid, jilid 2, no. 45, hlm. 112");
+  const thalaq = await verifyDraft(
+    env,
+    draftWith([
+      {
+        role: "cover",
+        headline: "Usaha dan Tawakkal",
+        sub: "Allah Ta'ala berfirman:",
+        translation: "Barangsiapa bertawakkal kepada Allah...",
+        citation: { type: "quran", ref: "QS. Ath-Thalaq: 3", surah: "Ath-Thalaq", ayah: 3, status: "Ayat Al-Qur'an" },
+      },
+    ]),
+  );
+  equal("verify: Ath-Thalaq resolves to At-Talaq", thalaq.draft.slides[0]?.citation?.ref, "QS. At-Talaq: 3");
+  check("verify: Ath-Thalaq fills canonical Arabic", Boolean(thalaq.draft.slides[0]?.arabic));
   equal("arabic: detects Latin leak", hasCorruptArabic("وَعَلَى عَمَلِكَ شَahidun"), true);
   equal("arabic: accepts pure Arabic", hasCorruptArabic("مَا نَقَصَتْ صَدَقَةٌ مِنْ مَالٍ"), false);
   equal("keys: parses JSON array", parseApiKeys('["k1","k2","k3"]'), ["k1", "k2", "k3"]);

@@ -30,21 +30,53 @@ const normalizeName = (value: string | undefined): string =>
     .replace(/[’'`´]/g, "")
     .replace(/[^a-z0-9]/g, "");
 
-/** "Al-Baqarah", "al baqara", "Baqarah", "2" all resolve to 2. */
+const phoneticKey = (value: string | undefined): string =>
+  normalizeName(value)
+    .replace(/^(asy|ash|adz|ath|al|ar|as|at|an|az|ad)/, "")
+    .replace(/sh|sy|ts/g, "s")
+    .replace(/th/g, "t")
+    .replace(/dz|dh/g, "z")
+    .replace(/gh/g, "g")
+    .replace(/kh/g, "k")
+    .replace(/aw/g, "au")
+    .replace(/(.)\1+/g, "$1");
+
+const SURAH_ALIASES: Record<string, number> = {
+  alinsyirah: 94,
+  insyirah: 94,
+  almumin: 40,
+  mumin: 40,
+  baniisrail: 17,
+  almasad: 111,
+  masad: 111,
+  almujadalah: 58,
+  mujadalah: 58,
+};
+
+/** "Al-Baqarah", "Ath-Thalaq", "al baqara", "Baqarah", "2" all resolve to their surah. */
 function resolveSurah(index: SurahIndexEntry[], input: string): SurahIndexEntry | null {
   const raw = input.trim();
   if (/^\d{1,3}$/.test(raw)) {
     return index.find((s) => s.number === Number(raw)) ?? null;
   }
   const target = normalizeName(raw);
+  const alias = SURAH_ALIASES[target];
+  if (alias) return index.find((s) => s.number === alias) ?? null;
+
   const exact = index.find((s) => normalizeName(s.name) === target);
   if (exact) return exact;
-  const withoutArticle = target.replace(/^(al|ar|as|at|an|asy|az|ad|ath)/, "");
+
+  const withoutArticle = target.replace(/^(asy|ash|adz|ath|al|ar|as|at|an|az|ad)/, "");
   const loose = index.find((s) => {
     const n = normalizeName(s.name);
-    return n.replace(/^(al|ar|as|at|an|asy|az|ad|ath)/, "") === withoutArticle;
+    return n.replace(/^(asy|ash|adz|ath|al|ar|as|at|an|az|ad)/, "") === withoutArticle;
   });
   if (loose) return loose;
+
+  const pTarget = phoneticKey(raw);
+  const phonetic = index.find((s) => phoneticKey(s.name) === pTarget);
+  if (phonetic) return phonetic;
+
   const prefix = index.find((s) => normalizeName(s.name).startsWith(target) && target.length >= 4);
   return prefix ?? null;
 }
