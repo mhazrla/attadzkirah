@@ -1,4 +1,5 @@
-﻿import type { Env } from "./env";
+﻿import { parseQuranRef } from "./dalil";
+import type { Env } from "./env";
 import { PRESET_DESIGNS } from "./styles";
 import { clean } from "./text";
 import type {
@@ -269,13 +270,15 @@ export async function draftCarousel(env: Env, request: DraftRequest): Promise<Dr
   const searchPasses = models.length === 1 ? [true, true, false] : [true, false];
 
   let lastError = "unknown error";
+  let retryHint: string | undefined;
   for (const model of models) {
     for (const useSearch of searchPasses) {
       try {
-        const raw = await call(env, model, request, useSearch);
+        const raw = await call(env, model, request, useSearch, retryHint);
         return normalize(raw, request);
       } catch (error) {
         lastError = error instanceof Error ? error.message : String(error);
+        retryHint = error instanceof DraftError ? lastError : undefined;
         console.error("gemini draft failed", { model, useSearch, error: lastError });
         // If the model itself returned 503 (high demand) and another fallback model exists,
         // skip useSearch=false on the overloaded model and fall back immediately.
@@ -291,6 +294,7 @@ async function call(
   model: string,
   request: DraftRequest,
   useSearch: boolean,
+  retryHint?: string,
 ): Promise<unknown> {
   const formatHint =
     request.format === "single"
@@ -325,7 +329,8 @@ async function call(
     `${formatHint}\n` +
     `${focusLine}\n` +
     `${styleLine}\n` +
-    `BRAND: At-Tadzkirah TV. Instagram @attadzkirahtvofficial, TikTok @at_tadzkirahtv, YouTube @at-tadzkirahtv.`;
+    `BRAND: At-Tadzkirah TV. Instagram @attadzkirahtvofficial, TikTok @at_tadzkirahtv, YouTube @at-tadzkirahtv.` +
+    (retryHint ? `\n\nPREVIOUS ATTEMPT WAS REJECTED: ${retryHint}. Fix this strictly in your JSON output.` : "");
 
   const parts: Array<Record<string, unknown>> = [];
   if (request.referenceImage) {
@@ -669,7 +674,22 @@ function normalize(raw: unknown, request: DraftRequest): Draft {
         }
       }
       let citation = s.citation;
-      if (citation?.type === "hadith") {
+      if (citation?.type === "quran") {
+        const hasSurahAyah = Boolean(citation.surah?.trim() && typeof citation.ayah === "number" && citation.ayah > 0);
+        if (!hasSurahAyah) {
+          const textRef = `${s.sub ?? ""} ${s.body ?? ""}`.match(/\bQS\.?\s*([A-Za-z'\-\s]+?)\s*[:.]\s*(\d{1,3})\b/i);
+          const parsed =
+            parseQuranRef(clean(citation.ref)) ??
+            (textRef ? { surah: textRef[1]!.trim(), ayah: Number(textRef[2]) } : null);
+          if (parsed) {
+            citation = {
+              ...citation,
+              surah: clean(citation.surah) || parsed.surah,
+              ayah: citation.ayah && citation.ayah > 0 ? citation.ayah : parsed.ayah,
+            };
+          }
+        }
+      } else if (citation?.type === "hadith") {
         const ref = clean(citation.ref);
         const subText = clean(s.sub);
         const hadithNo =
