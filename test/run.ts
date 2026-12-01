@@ -9,7 +9,7 @@ import { readFile } from "node:fs/promises";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { citationLine, parseQuranRef, verifyDraft } from "../worker/src/dalil";
-import { hasCorruptArabic, normalizeDesign, parseApiKeys, splitPlaceholder } from "../worker/src/gemini";
+import { hasCorruptArabic, normalizeDesign, parseApiKeys, splitPlaceholder, validateDalilPresence } from "../worker/src/gemini";
 import { buildPage } from "../worker/src/slides";
 import { STYLE_IDS } from "../worker/src/styles";
 import { clean, esc } from "../worker/src/text";
@@ -219,6 +219,62 @@ async function main(): Promise<void> {
   equal("arabic: accepts pure Arabic", hasCorruptArabic("مَا نَقَصَتْ صَدَقَةٌ مِنْ مَالٍ"), false);
   equal("keys: parses JSON array", parseApiKeys('["k1","k2","k3"]'), ["k1", "k2", "k3"]);
   equal("keys: parses comma/newline list", parseApiKeys("k1, k2\nk3"), ["k1", "k2", "k3"]);
+
+  const throwsOn = (fn: () => void): boolean => {
+    try {
+      fn();
+      return false;
+    } catch {
+      return true;
+    }
+  };
+  equal(
+    "dalil guard: hadith focus without arabic/number rejects",
+    throwsOn(() =>
+      validateDalilPresence(
+        [{ role: "cover", headline: "Jalan Menuju Surga", sub: "Rasulullah bersabda:", body: "Barangsiapa..." }],
+        { contentFocus: "hadith" },
+      ),
+    ),
+    true,
+  );
+  equal(
+    "dalil guard: cover citing Rasulullah bersabda without citation rejects",
+    throwsOn(() =>
+      validateDalilPresence(
+        [{ role: "cover", headline: "Jalan Menuju Surga", sub: "Rasulullah shallallahu 'alaihi wa sallam bersabda:", body: "Barangsiapa menempuh jalan..." }],
+        { contentFocus: "auto" },
+      ),
+    ),
+    true,
+  );
+  equal(
+    "dalil guard: cover with complete hadith arabic + citation passes",
+    throwsOn(() =>
+      validateDalilPresence(
+        [{
+          role: "cover",
+          headline: "Jalan Menuju Surga",
+          sub: "Rasulullah shallallahu 'alaihi wa sallam bersabda:",
+          arabic: "مَنْ سَلَكَ طَرِيقًا يَلْتَمِسُ فِيهِ عِلْمًا سَهَّلَ اللَّهُ لَهُ بِهِ طَرِيقًا إِلَى الْجَنَّةِ",
+          translation: "Barangsiapa menempuh jalan untuk mencari ilmu...",
+          citation: { type: "hadith", kitab: "Shahih Muslim", hadith_no: "2699", perawi: "Abu Hurairah", status: "Shahih" },
+        }],
+        { contentFocus: "hadith" },
+      ),
+    ),
+    false,
+  );
+  equal(
+    "dalil guard: ulama quote without hadith/quran passes",
+    throwsOn(() =>
+      validateDalilPresence(
+        [{ role: "quote", headline: "Keutamaan Ilmu", sub: "Ibnul Qayyim rahimahullah berkata:", body: "Ilmu adalah kehidupan hati.", citation: { type: "kitab", kitab: "Miftah Daris Sa'adah", status: "Perkataan Ulama" } }],
+        { contentFocus: "ulama" },
+      ),
+    ),
+    false,
+  );
 
   // --- page building -------------------------------------------------------
   const slides: Slide[] = [

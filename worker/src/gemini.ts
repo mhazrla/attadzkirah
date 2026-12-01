@@ -53,11 +53,12 @@ STRUCTURE
 - Return every slide field. Use an empty string for a field that does not apply. Never write placeholder tokens.
 
 CITATIONS, ARABIC & DORAR.NET DALIL (critical)
-- Whenever a slide is "dalil" (or cites a Qur'an verse or Hadith):
-  1. "arabic": pure Arabic script ONLY (for Qur'an, leave "" since the local corpus replaces it; for Hadith, copy the exact Arabic matan from dorar.net in pure Arabic letters + harakat — NEVER mix Latin transliteration letters like a-z inside Arabic!).
-  2. "translation": accurate Indonesian translation.
+- Whenever a slide is "dalil" OR cites a Qur'an verse or Hadith — INCLUDING on a "single" post with role "cover" or "dalil":
+  1. "arabic": pure Arabic script ONLY (for Qur'an, leave "" since the local corpus replaces it; for Hadith, copy the exact Arabic matan from dorar.net in pure Arabic letters + harakat — NEVER omit Arabic and NEVER mix Latin transliteration letters like a-z inside Arabic!).
+  2. "translation": accurate Indonesian translation (put the hadith/verse translation in "translation", not just in "body").
   3. "citation.status": authenticity/ruling status (e.g. "Shahih", "Hasan", "Muttafaqun 'alaih", "Shahih (Al-Albani)", or "Ayat Al-Qur'an").
   4. Ayah / Hadith number + Riwayat: Qur'an MUST include "surah" and "ayah" number; Hadith MUST include "kitab", "hadith_no" (exact number, never empty!), "perawi", and "dorar_url" from dorar.net.
+- Never write "Rasulullah ... bersabda:" or "Allah berfirman:" on a "cover" slide with empty "arabic" or missing "citation" — that is invalid.
 - Hadith & Atsar MUST be sourced exclusively from dorar.net using Google Search (search with "site:dorar.net"). Prefer Shahih or Hasan narrations with an explicit hadith number. Never invent an ayah number, hadith number, narrator, or status.
 - For "quote" (perkataan ulama / mutiara salaf): put the scholar's name in "sub" (e.g. "Syaikhul Islam Ibnu Taimiyah rahimahullah berkata:"), the quote in "body", and in "citation" set type="kitab", "kitab" (book/source title), optional "jilid"/"halaman", and "status" ("Perkataan Ulama" or "Mutiara Salaf"). Leave "arabic" as "" unless you have the exact pure Arabic text with zero Latin characters.
 - Never paraphrase a Qur'anic verse as if it were the verse itself.
@@ -543,6 +544,52 @@ export function hasCorruptArabic(text: string | undefined | null): boolean {
   return /[A-Za-z\uFFFD]/.test(text);
 }
 
+function hasValidHadithCitation(s: Slide): boolean {
+  const c = s.citation;
+  if (!c || c.type !== "hadith") return false;
+  if (!s.arabic?.trim()) return false;
+  if (!c.kitab?.trim() || !c.perawi?.trim() || !c.status?.trim()) return false;
+  return Boolean(c.hadith_no && /\d/.test(c.hadith_no));
+}
+
+function hasValidQuranCitation(s: Slide): boolean {
+  const c = s.citation;
+  if (!c || c.type !== "quran") return false;
+  return Boolean(c.surah?.trim() && typeof c.ayah === "number" && c.ayah > 0);
+}
+
+const SCRIPTURE_CUE_RE = /\b(?:rasulullah|nabi)\b.{0,50}\bbersabda\b|\ballah\b.{0,25}\bberfirman\b|\bHR\.\s|\bQS\.\s/i;
+
+/**
+ * Enforce that any hadith/Qur'an dalil (or a post explicitly focused on hadith/quran)
+ * includes full Arabic text (for hadith), riwayat/surah, hadith/ayah number, and status.
+ */
+export function validateDalilPresence(slides: Slide[], request: Pick<DraftRequest, "contentFocus">): void {
+  if (request.contentFocus === "hadith" && !slides.some(hasValidHadithCitation)) {
+    throw new DraftError("Missing required hadith dalil fields (arabic, kitab, hadith_no, perawi, status)");
+  }
+  if (request.contentFocus === "quran" && !slides.some(hasValidQuranCitation)) {
+    throw new DraftError("Missing required Qur'an citation (surah and ayah)");
+  }
+  for (const s of slides) {
+    if (s.citation?.type === "hadith" && !hasValidHadithCitation(s)) {
+      throw new DraftError("Incomplete hadith dalil: must include arabic, kitab, hadith_no, perawi, and status");
+    }
+    if (s.citation?.type === "quran" && !hasValidQuranCitation(s)) {
+      throw new DraftError("Incomplete Qur'an dalil: must include surah and ayah");
+    }
+    if (s.role === "dalil" && s.citation?.type !== "hadith" && s.citation?.type !== "quran") {
+      throw new DraftError("Dalil slide must include a quran or hadith citation");
+    }
+    if (s.role !== "cta" && s.citation?.type !== "kitab") {
+      const combined = `${s.headline ?? ""} ${s.sub ?? ""} ${s.body ?? ""}`;
+      if (SCRIPTURE_CUE_RE.test(combined) && !hasValidHadithCitation(s) && !hasValidQuranCitation(s)) {
+        throw new DraftError("Slide cites a hadith or Qur'an verse without Arabic text, riwayat, and number");
+      }
+    }
+  }
+}
+
 function normalize(raw: unknown, request: DraftRequest): Draft {
   const value = raw as Partial<Draft> | null;
   if (!value || !Array.isArray(value.slides) || value.slides.length === 0) {
@@ -604,6 +651,8 @@ function normalize(raw: unknown, request: DraftRequest): Draft {
   } else if (slides[0] && slides[0].role === "cta") {
     slides[0].role = "cover";
   }
+
+  validateDalilPresence(slides, request);
 
   return {
     topic: clean(value.topic) || request.text.slice(0, 80),
