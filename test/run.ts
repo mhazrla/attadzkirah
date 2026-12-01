@@ -9,7 +9,7 @@ import { readFile } from "node:fs/promises";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { citationLine, parseQuranRef, verifyDraft } from "../worker/src/dalil";
-import { hasCorruptArabic, normalizeDesign, splitPlaceholder } from "../worker/src/gemini";
+import { hasCorruptArabic, normalizeDesign, parseApiKeys, splitPlaceholder } from "../worker/src/gemini";
 import { buildPage } from "../worker/src/slides";
 import { STYLE_IDS } from "../worker/src/styles";
 import { clean, esc } from "../worker/src/text";
@@ -217,6 +217,8 @@ async function main(): Promise<void> {
   equal("verify: mutiara salaf keeps status", noNumber.draft.slides[1]?.citation?.status, "Mutiara Salaf");
   equal("arabic: detects Latin leak", hasCorruptArabic("وَعَلَى عَمَلِكَ شَahidun"), true);
   equal("arabic: accepts pure Arabic", hasCorruptArabic("مَا نَقَصَتْ صَدَقَةٌ مِنْ مَالٍ"), false);
+  equal("keys: parses JSON array", parseApiKeys('["k1","k2","k3"]'), ["k1", "k2", "k3"]);
+  equal("keys: parses comma/newline list", parseApiKeys("k1, k2\nk3"), ["k1", "k2", "k3"]);
 
   // --- page building -------------------------------------------------------
   const slides: Slide[] = [

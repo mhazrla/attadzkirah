@@ -1,6 +1,7 @@
 ﻿# Copy to .dev.vars for `wrangler dev`. Never commit the filled file.
 TELEGRAM_BOT_TOKEN=
-GEMINI_API_KEY=
+# Single key, comma-separated list, or JSON array of keys for automatic rotation.
+GEMINI_API_KEY=[]
 WEBHOOK_SECRET=
 # Optional: comma separated chat ids allowed to start jobs.
 OWNER_CHAT_ID=

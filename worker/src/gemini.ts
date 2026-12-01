@@ -342,12 +342,10 @@ async function call(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    let res = await send(model, env, body, controller.signal);
-    let data = (await res.json()) as GeminiResponse;
+    let { res, data } = await sendWithRotation(model, env, body, controller.signal);
     if (res.status === 400 && /thinking/i.test(data.error?.message ?? "")) {
       delete (body.generationConfig as Record<string, unknown>).thinkingConfig;
-      res = await send(model, env, body, controller.signal);
-      data = (await res.json()) as GeminiResponse;
+      ({ res, data } = await sendWithRotation(model, env, body, controller.signal));
     }
     if (!res.ok) {
       throw new Error(`${model}: HTTP ${res.status} ${data.error?.message ?? ""}`.trim());
@@ -369,18 +367,88 @@ async function call(
   }
 }
 
-function send(
+const keyCooldown = new Map<string, number>();
+let keyCursor = 0;
+
+/** Parse GEMINI_API_KEY as a JSON array or comma/newline-separated list of keys. */
+export function parseApiKeys(raw: string | undefined): string[] {
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed) return [];
+  if (trimmed.startsWith("[")) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) return parsed.map((k) => String(k).trim()).filter(Boolean);
+    } catch {
+      // Fall through to delimiter split.
+    }
+  }
+  return trimmed
+    .split(/[\n,;]+/)
+    .map((k) => k.trim())
+    .filter(Boolean);
+}
+
+function sendWithKey(
   model: string,
-  env: Env,
+  apiKey: string,
   body: unknown,
   signal: AbortSignal,
 ): Promise<Response> {
   return fetch(`${API}/${encodeURIComponent(model)}:generateContent`, {
     method: "POST",
-    headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+    headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
     body: JSON.stringify(body),
     signal,
   });
+}
+
+/**
+ * Rotate through all configured API keys automatically on rate-limit / high-demand
+ * responses (429/503/quota) so transient key limits never surface as bot errors.
+ */
+async function sendWithRotation(
+  model: string,
+  env: Env,
+  body: unknown,
+  signal: AbortSignal,
+): Promise<{ res: Response; data: GeminiResponse }> {
+  const keys = parseApiKeys(env.GEMINI_API_KEY);
+  if (keys.length === 0) throw new Error("GEMINI_API_KEY is not configured");
+
+  const now = Date.now();
+  const start = keyCursor % keys.length;
+  keyCursor = (keyCursor + 1) % keys.length;
+
+  const rotated = [...keys.slice(start), ...keys.slice(0, start)];
+  const ready = rotated.filter((k) => (keyCooldown.get(k) ?? 0) <= now);
+  const cooling = rotated.filter((k) => (keyCooldown.get(k) ?? 0) > now);
+  const order = [...ready, ...cooling];
+
+  let lastRes!: Response;
+  let lastData: GeminiResponse = {};
+
+  for (let i = 0; i < order.length; i++) {
+    const key = order[i]!;
+    const res = await sendWithKey(model, key, body, signal);
+    const data = (await res.json()) as GeminiResponse;
+    lastRes = res;
+    lastData = data;
+
+    const msg = data.error?.message ?? "";
+    const isLimit =
+      res.status === 429 ||
+      res.status === 503 ||
+      (res.status === 403 && /quota|rate|limit|exhausted/i.test(msg));
+
+    if (isLimit) {
+      keyCooldown.set(key, Date.now() + 60_000);
+      console.warn("gemini key rate-limited, rotating", { model, status: res.status, attempt: i + 1 });
+      continue;
+    }
+    return { res, data };
+  }
+
+  return { res: lastRes, data: lastData };
 }
 
 /**
@@ -600,12 +668,10 @@ export async function analyzeReferenceStyle(
           thinkingConfig: { thinkingLevel: "minimal" },
         },
       };
-      let res = await send(model, env, body, controller.signal);
-      let data = (await res.json()) as GeminiResponse;
+      let { res, data } = await sendWithRotation(model, env, body, controller.signal);
       if (res.status === 400 && /thinking/i.test(data.error?.message ?? "")) {
         delete (body.generationConfig as Record<string, unknown>).thinkingConfig;
-        res = await send(model, env, body, controller.signal);
-        data = (await res.json()) as GeminiResponse;
+        ({ res, data } = await sendWithRotation(model, env, body, controller.signal));
       }
       if (!res.ok) throw new Error(`${model}: HTTP ${res.status} ${data.error?.message ?? ""}`.trim());
       const text = (data.candidates?.[0]?.content?.parts ?? [])
