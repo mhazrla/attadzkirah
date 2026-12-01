@@ -44,8 +44,9 @@ the Durable Object so `/status`, `/export` and the Regenerate button work.
 
 ### Models
 
-- Text: `gemini-3.5-flash-lite` with `gemini-3.6-flash` as fallback. Both are
-  on the free Gemini tier. Override with `AI_MODEL` and `AI_FALLBACK_MODEL`.
+- Text: `gemini-3.5-flash-lite` with `gemini-3.6-flash` as fallback. `GEMINI_API_KEY`
+  accepts a single key, a comma-separated list, or a JSON array of keys for
+  automatic round-robin rotation and 60s cooldown on `429`/`503`/quota errors.
   The draft runs at temperature 0.4 with minimal reasoning: at higher
   temperatures the model tended to recite scripture verbatim, which the API
   rejects with an empty `RECITATION` response.
@@ -124,10 +125,10 @@ verbatim.
 
 All styles share the At-Tadzkirah identity (centered top bar, social footer,
 palette) and use a mixed type system: Plus Jakarta Sans (UI/body), Fraunces
-(serif), Bebas Neue (condensed), Kaushan Script & Caveat (brush/handwritten
-accents), Pinyon Script, and Amiri Quran (ayat). Key phrases wrapped in
-`**...**` are highlighted automatically, and text is fitted to its box by a
-small script so long headlines shrink instead of clipping.
+(serif), Bebas Neue & Anton (bold condensed/impact), Kaushan Script, Caveat &
+Sacramento (brush/signature accents), Pinyon Script, and Amiri Quran (ayat).
+Key phrases wrapped in `**...**` are highlighted automatically, and text is
+fitted to its box by a small script so long headlines shrink instead of clipping.
 
 ## Setup
 
@@ -144,7 +145,7 @@ Create the secrets:
 
 ```bash
 npx wrangler secret put TELEGRAM_BOT_TOKEN
-npx wrangler secret put GEMINI_API_KEY
+npx wrangler secret put GEMINI_API_KEY      # single key or JSON array ["key1","key2"]
 npx wrangler secret put WEBHOOK_SECRET      # any long random string
 npx wrangler secret put OWNER_CHAT_ID       # optional, comma separated
 ```
@@ -248,7 +249,7 @@ deck rather than a greeting.
   is compared in constant time and a mismatch gets `403`. Updates are accepted
   as `POST` only, and malformed JSON is rejected before any work is done.
 - **Who can run jobs.** `OWNER_CHAT_ID` is an allowlist; when it is unset,
-  anyone who finds the bot can start jobs. Send `/id` and add the number to the
+  anyone who finds the bot can start jobs. Add your Telegram chat ID to the
   secret to close it.
 - **Input size.** A topic or URL longer than 600 characters is refused before
   it reaches Gemini.

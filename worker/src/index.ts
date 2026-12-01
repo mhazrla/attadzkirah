@@ -41,22 +41,22 @@ const COMMANDS = [
 const MAX_INPUT = 600;
 
 const RANDOM_TOPICS = [
-  "Keutamaan ikhlas dalam beramal",
-  "Bahaya riya dan pamer amal ibadah",
-  "Menjaga lisan di media sosial",
-  "Keutamaan sholat malam dan munajat",
-  "Sabar menghadapi ujian hidup",
-  "Istiqomah di atas sunnah hingga akhir hayat",
-  "Keutamaan istighfar dan bertaubat",
-  "Membersihkan hati dari sifat hasad",
-  "Adab penuntut ilmu terhadap ilmu dan guru",
-  "Keberkahan sedekah di waktu lapang dan sempit",
-  "Mengingat kematian agar hati tidak keras",
-  "Berbakti kepada kedua orang tua",
-  "Bahaya ghibah dan menggunjing sesama muslim",
-  "Hakikat tawakal dan ikhtiar",
-  "Keutamaan membaca dan mentadabburi Al-Qur'an",
-  "Menjaga waktu dari perkara yang sia-sia",
+  "Sincerity (ikhlas) in worship and daily deeds",
+  "The danger of showing off (riya) in righteous deeds",
+  "Guarding the tongue and speech on social media",
+  "Virtues of the night prayer (tahajjud) and private supplication",
+  "Patience (sabr) when facing trials in life",
+  "Steadfastness (istiqamah) upon the Sunnah",
+  "Virtues of seeking forgiveness (istighfar) and repentance",
+  "Purifying the heart from envy (hasad)",
+  "Etiquette of a seeker of knowledge toward scholars and learning",
+  "Blessings of charity in times of ease and hardship",
+  "Remembering death to soften a hardened heart",
+  "Honoring and serving one's parents (birrul walidain)",
+  "The danger of backbiting (ghibah) among Muslims",
+  "True reliance on Allah (tawakkul) alongside taking means",
+  "Virtues of reciting and reflecting on the Qur'an",
+  "Guarding time from heedlessness and idle pursuits",
 ];
 
 const HELP = `At-Tadzkirah TV bot
@@ -352,7 +352,7 @@ async function sendStyleGallery(env: Env, chatId: number): Promise<void> {
   await sendMessage(
     env,
     chatId,
-    "Pilih style di bawah ini, atau tambah style baru dari gambar referensi:",
+    "Choose a style below, or add a new style from a reference image:",
     stylePickerButtons(customStyles),
   );
 }
@@ -360,12 +360,12 @@ async function sendStyleGallery(env: Env, chatId: number): Promise<void> {
 function contentFocusButtons(): InlineButton[][] {
   return [
     [
-      { text: "Hadis (Dorar.net)", callback_data: "w:focus:hadith" },
-      { text: "Perkataan Ulama / Salaf", callback_data: "w:focus:ulama" },
+      { text: "Hadith (Dorar.net)", callback_data: "w:focus:hadith" },
+      { text: "Scholar / Salaf Quote", callback_data: "w:focus:ulama" },
     ],
     [
-      { text: "Ayat Al-Qur'an", callback_data: "w:focus:quran" },
-      { text: "Bebas (AI Pilih)", callback_data: "w:focus:auto" },
+      { text: "Qur'an Ayah", callback_data: "w:focus:quran" },
+      { text: "Auto (AI Picks)", callback_data: "w:focus:auto" },
     ],
   ];
 }
@@ -401,7 +401,7 @@ async function saveNewStyleFromPhoto(
   fileId: string,
   caption?: string,
 ): Promise<void> {
-  await sendMessage(env, chatId, "Menganalisis gaya desain, font, warna, dan layout gambar...");
+  await sendMessage(env, chatId, "Analyzing reference design, typography, palette, and layout...");
   const image = await downloadFile(env, fileId);
   const { name, design } = await analyzeReferenceStyle(env, image, caption || undefined);
   const item: CustomStyle = {
@@ -419,7 +419,7 @@ async function saveNewStyleFromPhoto(
   await sendMessage(
     env,
     chatId,
-    `Style baru "${item.name}" berhasil disimpan ke database dan diaktifkan (${design.archetype} / ${design.lockup}).\n\nKirim /create untuk mulai membuat postingan.`,
+    `New style "${item.name}" saved to the database and activated (${design.archetype} / ${design.lockup}).\n\nSend /create to start a post with this style.`,
   );
 }
 
@@ -454,7 +454,7 @@ async function handleMessage(env: Env, chatId: number, msg: TgMessage): Promise<
       return void (await sendMessage(
         env,
         chatId,
-        `Topik terlalu panjang (${effectiveText.length}/${MAX_INPUT} karakter). Kirim lebih singkat.`,
+        `Topic is too long (${effectiveText.length}/${MAX_INPUT} characters). Send a shorter one.`,
       ));
     }
     await saveWizard(env, chatId, {
@@ -466,7 +466,7 @@ async function handleMessage(env: Env, chatId: number, msg: TgMessage): Promise<
     await sendMessage(
       env,
       chatId,
-      `Tema: ${effectiveText}\n\nPilih jenis sumber/konten yang ingin diutamakan:`,
+      `Topic: ${effectiveText}\n\nChoose the content source focus:`,
       contentFocusButtons(),
     );
     return;
@@ -494,7 +494,7 @@ async function handleMessage(env: Env, chatId: number, msg: TgMessage): Promise<
         const style: StyleChoice = picked === "random" ? "random" : picked;
         await Promise.all([saveStylePref(env, chatId, style), saveRefPref(env, chatId, null)]);
         const label = style === "random" ? "Random" : STYLE_LABELS[style];
-        await sendMessage(env, chatId, `Style aktif: ${label}. Kirim /create untuk mulai.`);
+        await sendMessage(env, chatId, `Active style set to ${label}. Send /create to start.`);
         return;
       }
       const [prefs, customStyles] = await Promise.all([readPrefs(env, chatId), listCustomStyles(env)]);
@@ -505,11 +505,11 @@ async function handleMessage(env: Env, chatId: number, msg: TgMessage): Promise<
         ? `Custom: ${activeCustom.name}`
         : prefs.style && prefs.style !== "random"
           ? STYLE_LABELS[prefs.style]
-          : "Random (berganti tiap postingan)";
+          : "Random (rotates every post)";
       await sendMessage(
         env,
         chatId,
-        `Style aktif saat ini: ${activeLabel}\nTotal style: ${STYLE_IDS.length} bawaan + ${customStyles.length} custom.\n\nPilih aksi:`,
+        `Active style: ${activeLabel}\nAvailable: ${STYLE_IDS.length} built-in + ${customStyles.length} custom.\n\nChoose an action:`,
         styleMenuButtons(),
       );
       return;
@@ -519,17 +519,17 @@ async function handleMessage(env: Env, chatId: number, msg: TgMessage): Promise<
       if (!owner) return void (await sendMessage(env, chatId, "This bot is read-only for this chat."));
       if (!argument) {
         await saveWizard(env, chatId, { step: "format", updatedAt: Date.now() });
-        await sendMessage(env, chatId, "Pilih format postingan:", [
+        await sendMessage(env, chatId, "Choose the post format:", [
           [
-            { text: "Single (1 gambar)", callback_data: "w:fmt:single" },
-            { text: "Carousel (4-8 slide)", callback_data: "w:fmt:carousel" },
+            { text: "Single (1 image)", callback_data: "w:fmt:single" },
+            { text: "Carousel (4-8 slides)", callback_data: "w:fmt:carousel" },
           ],
-          [{ text: "Biar AI Pilih", callback_data: "w:fmt:auto" }],
+          [{ text: "Auto (AI Picks)", callback_data: "w:fmt:auto" }],
         ]);
         return;
       }
       const parsed = parseCreateArgs(argument);
-      if (!parsed.text) return void (await sendMessage(env, chatId, "Usage: /create atau /create <topik>"));
+      if (!parsed.text) return void (await sendMessage(env, chatId, "Usage: /create or /create <topic>"));
       if (parsed.text.length > MAX_INPUT) {
         return void (await sendMessage(
           env,
@@ -546,10 +546,10 @@ async function handleMessage(env: Env, chatId: number, msg: TgMessage): Promise<
       if (!owner) return void (await sendMessage(env, chatId, "This bot is read-only for this chat."));
       if (!argument) {
         await saveWizard(env, chatId, { step: "topic_mode", format: "single", updatedAt: Date.now() });
-        await sendMessage(env, chatId, "Format: Single (1 gambar).\nPilih tema postingan:", [
+        await sendMessage(env, chatId, "Format: Single (1 image).\nChoose topic mode:", [
           [
-            { text: "Tema Custom", callback_data: "w:top:custom" },
-            { text: "Tema Random", callback_data: "w:top:random" },
+            { text: "Custom Topic", callback_data: "w:top:custom" },
+            { text: "Random Topic", callback_data: "w:top:random" },
           ],
         ]);
         return;
@@ -650,10 +650,10 @@ async function handleCallback(
     if (a === "fmt" && b) {
       const format: PostFormat | "auto" = b === "single" || b === "carousel" ? b : "auto";
       await saveWizard(env, chatId, { step: "topic_mode", format, updatedAt: Date.now() });
-      await sendMessage(env, chatId, "Pilih tema postingan:", [
+      await sendMessage(env, chatId, "Choose topic mode:", [
         [
-          { text: "Tema Custom", callback_data: "w:top:custom" },
-          { text: "Tema Random", callback_data: "w:top:random" },
+          { text: "Custom Topic", callback_data: "w:top:custom" },
+          { text: "Random Topic", callback_data: "w:top:random" },
         ],
       ]);
       return;
@@ -663,7 +663,7 @@ async function handleCallback(
       const format = wizard?.format ?? "auto";
       if (b === "custom") {
         await saveWizard(env, chatId, { step: "await_topic", format, updatedAt: Date.now() });
-        await sendMessage(env, chatId, "Ketik tema/topik yang ingin dibuat (atau kirim URL https://...):");
+        await sendMessage(env, chatId, "Type the topic you want to post about (or send an https://... URL):");
         return;
       }
       const topic = RANDOM_TOPICS[Math.floor(Math.random() * RANDOM_TOPICS.length)] ?? RANDOM_TOPICS[0]!;
@@ -676,7 +676,7 @@ async function handleCallback(
       await sendMessage(
         env,
         chatId,
-        `Tema Random: ${topic}\n\nPilih jenis sumber/konten:`,
+        `Random topic: ${topic}\n\nChoose the content source focus:`,
         contentFocusButtons(),
       );
       return;
@@ -685,7 +685,7 @@ async function handleCallback(
       const wizard = await readWizard(env, chatId);
       const text = wizard?.text?.trim();
       if (!text) {
-        await sendMessage(env, chatId, "Sesi /create sudah habis. Kirim /create untuk mulai lagi.");
+        await sendMessage(env, chatId, "This /create session has expired. Send /create to start again.");
         return;
       }
       const format = wizard?.format ?? "auto";
@@ -710,7 +710,7 @@ async function handleCallback(
     await sendMessage(
       env,
       chatId,
-      "Kirim gambar/poster referensi desainnya sekarang (boleh tambah caption nama style, misal: Neon Gelap). AI akan menganalisis dan menyimpannya ke database style.",
+      "Send a reference poster or design image now (optionally add a style name as caption, e.g. Dark Neon). AI will analyze and save it to your style database.",
     );
     return;
   }
@@ -720,7 +720,7 @@ async function handleCallback(
     const chosen = customStyles.find((s) => s.id === a);
     if (!chosen) return void (await sendMessage(env, chatId, "Custom style not found."));
     await saveCustomStylePref(env, chatId, chosen.id);
-    await sendMessage(env, chatId, `Style aktif: Custom "${chosen.name}". Kirim /create untuk mulai.`);
+    await sendMessage(env, chatId, `Active style: Custom "${chosen.name}". Send /create to start.`);
     return;
   }
 
@@ -744,13 +744,13 @@ async function handleCallback(
     const label = style === "random" ? "Random" : STYLE_LABELS[style];
 
     if (b === "next") {
-      await sendMessage(env, chatId, `Style aktif: ${label}. Kirim /create untuk mulai.`);
+      await sendMessage(env, chatId, `Active style: ${label}. Send /create to start.`);
       return;
     }
 
     const job = await readJob(env, chatId);
     if (!job) {
-      await sendMessage(env, chatId, `Style aktif: ${label}. Kirim /create untuk mulai.`);
+      await sendMessage(env, chatId, `Active style: ${label}. Send /create to start.`);
       return;
     }
     const restarted = await startJob(env, chatId, job.kind, job.text, style, job.format ?? "auto", job.count ?? 0, {
