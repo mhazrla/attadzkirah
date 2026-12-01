@@ -13,7 +13,7 @@ import type {
 
 const API = "https://generativelanguage.googleapis.com/v1beta/models";
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
-const FALLBACK_MODEL = "gemini-3.6-flash";
+const FALLBACK_MODEL = "gemini-3.5-flash-lite";
 const PER_REQUEST_TIMEOUT_MS = 30_000;
 const MAX_KEY_ATTEMPTS = 6;
 const MAX_TIMEOUT_ATTEMPTS = 2;
@@ -276,9 +276,9 @@ export async function draftCarousel(env: Env, request: DraftRequest): Promise<Dr
       } catch (error) {
         lastError = error instanceof Error ? error.message : String(error);
         console.error("gemini draft failed", { model, useSearch, error: lastError });
-        // If the model itself returned 503 (high demand), skip useSearch=false on the same
-        // overloaded model and immediately fall back to the next model.
-        if (/\bHTTP 503\b/i.test(lastError)) break;
+        // If the model itself returned 503 (high demand) and another fallback model exists,
+        // skip useSearch=false on the overloaded model and fall back immediately.
+        if (/\bHTTP 503\b/i.test(lastError) && models.length > 1) break;
       }
     }
   }
