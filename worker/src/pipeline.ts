@@ -28,7 +28,7 @@ let fontCache: {
   hand: string;
   signature: string;
 } | null = null;
-let logoCache: { icon: string; wordmark: string } | null = null;
+let logoCache: { icon: string } | null = null;
 
 async function fonts(env: Env) {
   if (!fontCache) {
@@ -62,10 +62,8 @@ async function fonts(env: Env) {
 async function logos(env: Env) {
   if (!logoCache) {
     const icon = await assetBase64(env, "/a/brand/logo-icon.png");
-    const wordmark = await assetBase64(env, "/a/brand/logo-wordmark.png");
     logoCache = {
       icon: dataUrl(icon.base64, "image/png"),
-      wordmark: dataUrl(wordmark.base64, "image/png"),
     };
   }
   return logoCache;
@@ -98,6 +96,10 @@ const FALLBACK_BG_PROMPT: Record<StyleId, string> = {
     "warm sepia and amber sunset atmospheric mosque dome silhouette in the upper half fading smoothly into deep dark espresso brown below",
   lightstreak:
     "deep dark indigo night horizon with horizontal glowing cyan and warm coral anamorphic light flares across the midground, clean dark foreground",
+  editorial:
+    "minimalist light grey architectural gallery room with soft diagonal warm sunbeam, vast calm empty upper wall space, subtle white blossom tree on the lower-right",
+  storytelling:
+    "warm candlelit dark stone study room with soft amber window light on the right and deep dark espresso shadow on the left, peaceful contemplative atmosphere",
 };
 
 const NEGATIVE =

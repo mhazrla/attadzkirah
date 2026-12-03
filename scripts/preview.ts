@@ -228,6 +228,20 @@ function previewBg(style: StyleId, slideIndex: number): string {
         <rect x="0" y="540" width="1080" height="24" fill="#5CE1E6" opacity=".4"/>
         <rect x="0" y="610" width="1080" height="16" fill="#FF8B7B" opacity=".35"/>
       </svg>`);
+
+    case "editorial":
+      return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+        <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ECECEC"/><stop offset="1" stop-color="#D4D4D4"/></linearGradient></defs>
+        <rect width="1080" height="1350" fill="url(#g)"/>
+        <polygon points="320,0 640,0 1080,1040 1080,1350 760,1350" fill="#FFFFFF" opacity=".35"/>
+      </svg>`);
+
+    case "storytelling":
+      return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+        <rect width="1080" height="1350" fill="#16110A"/>
+        <radialGradient id="c" cx=".8" cy=".55" r=".5"><stop offset="0" stop-color="#8A632A" stop-opacity=".55"/><stop offset="1" stop-color="#16110A" stop-opacity="0"/></radialGradient>
+        <rect width="1080" height="1350" fill="url(#c)"/>
+      </svg>`);
   }
 }
 
@@ -328,7 +342,6 @@ const fonts = {
 };
 const logos = {
   icon: `data:image/png;base64,${await b64("worker/public/brand/logo-icon.png")}`,
-  wordmark: `data:image/png;base64,${await b64("worker/public/brand/logo-wordmark.png")}`,
 };
 
 await mkdir(out, { recursive: true });

@@ -81,7 +81,6 @@ body{font-family:'Jakarta',system-ui,-apple-system,sans-serif;-webkit-font-smoot
 .label{font-size:17px;letter-spacing:.26em;text-transform:uppercase;font-weight:700;color:var(--accent,#FFE169);opacity:.92}
 .rule{height:2px;width:72px;background:var(--accent,#FFE169);opacity:.78}
 
-.wordmark{height:58px;width:auto;max-width:58%;object-fit:contain;filter:var(--wordmark-filter,none)}
 .handles{display:flex;flex-direction:column;gap:6px;font-size:22px;font-weight:600;color:var(--body-color,#F7F3E9)}
 
 /* Footer variants */
@@ -133,7 +132,6 @@ body{font-family:'Jakarta',system-ui,-apple-system,sans-serif;-webkit-font-smoot
 .arch-paper-card .bg::after{background:linear-gradient(180deg,rgba(24,20,16,.18) 0%,rgba(24,20,16,.28) 50%,rgba(16,13,10,.62) 100%)}
 .arch-paper-card .box{flex:0 1 auto;margin:auto 16px;width:calc(100% - 32px);background:linear-gradient(165deg,#F3E7D6 0%,#E6D5BF 100%);padding:54px 50px;border-radius:6px;box-shadow:0 28px 64px rgba(0,0,0,.48),0 2px 0 rgba(255,255,255,.35) inset;transform:rotate(-1.1deg);justify-content:center;align-items:center;text-align:center}
 .arch-paper-card .body,.arch-paper-card .translation,.arch-paper-card .arabic,.arch-paper-card .handles{color:#1E1A16}
-.arch-paper-card .l-cta .wordmark,.arch-paper-card.l-cta .wordmark{filter:none}
 
 .arch-mono-spotlight{--logo-filter:brightness(0) invert(1);--brand-color:#FFFFFF;--grain-opacity:.06}
 .arch-mono-spotlight .bg{filter:grayscale(100%) contrast(1.24)}
@@ -150,6 +148,27 @@ body{font-family:'Jakarta',system-ui,-apple-system,sans-serif;-webkit-font-smoot
 .arch-silk-split .top{text-shadow:0 2px 12px rgba(90,52,12,.5)}
 .arch-silk-split .bg::after{background:linear-gradient(180deg,rgba(120,76,24,.08) 0%,rgba(248,246,243,.08) 38%,rgba(248,246,243,.92) 56%,#F8F6F3 100%)}
 .arch-silk-split .body,.arch-silk-split .translation,.arch-silk-split .arabic,.arch-silk-split .handles{color:#1E1915}
+
+.arch-editorial-panel{--logo-filter:brightness(0) saturate(100%) opacity(.9);--brand-color:#222222;--foot-color:#EDEDED;--grain-opacity:.02;--vignette:none}
+.arch-editorial-panel .bg::after{background:linear-gradient(180deg,rgba(240,240,240,.84) 0%,rgba(240,240,240,.62) 44%,rgba(240,240,240,.08) 100%)}
+.arch-editorial-panel .frame::before{content:"";position:absolute;top:116px;left:0;right:0;border-top:1.5px dashed rgba(90,90,90,.36);pointer-events:none;z-index:1}
+.arch-editorial-panel .frame::after{content:"";position:absolute;top:0;bottom:54px;left:56px;border-left:1.5px dashed rgba(90,90,90,.36);pointer-events:none;z-index:1}
+.arch-editorial-panel .body,.arch-editorial-panel .translation,.arch-editorial-panel .arabic,.arch-editorial-panel .handles{color:#1D1D1F}
+.arch-editorial-panel.l-dalil .bg::after,.arch-editorial-panel.l-quote .bg::after{background:rgba(245,245,245,.92)}
+.arch-editorial-panel.l-poin{--logo-filter:brightness(0) invert(1);--brand-color:#FFFFFF;--key-color:#E04B53;--sub-color:rgba(242,242,242,.86);--cite-color:rgba(225,225,225,.78)}
+.arch-editorial-panel.l-poin .bg::after{background:linear-gradient(90deg,rgba(20,20,22,.45) 0%,rgba(20,20,22,.15) 60%,rgba(20,20,22,0) 100%)}
+.arch-editorial-panel.l-poin .box{flex:0 1 auto;margin:auto auto auto -64px;width:72%;max-width:72%;background:rgba(28,28,30,.92);border-radius:0 36px 36px 0;padding:48px 48px 48px 64px;justify-content:center;align-items:flex-start;text-align:left;box-shadow:0 24px 60px rgba(0,0,0,.32)}
+.arch-editorial-panel.l-poin .headline{align-items:flex-start;color:#FFFFFF}
+.arch-editorial-panel.l-poin .sub,.arch-editorial-panel.l-poin .body{max-width:100%;color:#F2F2F2}
+.arch-editorial-panel .foot{background:#1C1C1E;margin:12px -64px -52px;padding:15px 48px;justify-content:space-between;color:#EDEDED}
+.arch-editorial-panel .foot-page{background:#B5232A;color:#FFFFFF;padding:4px 14px;border-radius:999px;font-size:15px}
+
+.s-storytelling .bg::after{background:linear-gradient(90deg,rgba(22,17,10,.96) 0%,rgba(22,17,10,.88) 54%,rgba(22,17,10,.22) 100%)}
+.s-storytelling .box{justify-content:center;align-items:flex-start;text-align:left;max-width:74%;padding-bottom:24px}
+.s-storytelling .headline{align-items:flex-start}
+.s-storytelling .hl-accent{font-family:'Fraunces',serif;font-style:italic;font-weight:600;font-size:.9em;transform:none;text-shadow:none}
+.s-storytelling .sub,.s-storytelling .body,.s-storytelling .translation{max-width:100%}
+.s-storytelling .cite-row{justify-content:flex-start}
 
 /* Lockup treatments (like an editor's layer styles) */
 .lk-stack-overlap .hl-accent{margin-bottom:-20px;margin-left:-6px;text-shadow:0 6px 20px rgba(0,0,0,.72)}
@@ -494,6 +513,52 @@ export const PRESET_DESIGNS: Record<StyleId, DesignSpec> = {
     bgDirection:
       "deep dark indigo night scene with horizontal glowing cyan and warm coral anamorphic light flares across the midground, clean dark foreground",
   },
+  editorial: {
+    archetype: "editorial-panel",
+    lockup: "classic-serif",
+    placement: "top-center",
+    mainFont: "jakarta",
+    accentFont: "jakarta",
+    accentTiltDeg: 0,
+    uppercase: true,
+    letterSpacing: "tight",
+    headerStyle: "centered",
+    footerStyle: "minimal",
+    palette: {
+      bg: "#EBEBEB",
+      fg: "#222222",
+      accent: "#B5232A",
+      keyBg: "transparent",
+      keyFg: "#B5232A",
+      sub: "#444444",
+      cite: "#555555",
+    },
+    bgDirection:
+      "minimalist light grey architectural gallery room with soft diagonal warm sunbeam and calm empty upper wall space, subtle contemplative tree or minimalist object in the lower-right",
+  },
+  storytelling: {
+    archetype: "dark-photo",
+    lockup: "inline-tuck",
+    placement: "bottom-left",
+    mainFont: "jakarta",
+    accentFont: "fraunces",
+    accentTiltDeg: 0,
+    uppercase: false,
+    letterSpacing: "tight",
+    headerStyle: "left-badge",
+    footerStyle: "kraft-pill",
+    palette: {
+      bg: "#16110A",
+      fg: "#F5F1EA",
+      accent: "#E2C16B",
+      keyBg: "transparent",
+      keyFg: "#FFFFFF",
+      sub: "rgba(245,241,234,.92)",
+      cite: "rgba(226,193,107,.82)",
+    },
+    bgDirection:
+      "warm candlelit dark stone study room with soft amber light on the right side and deep dark espresso shadow on the left for storytelling copy",
+  },
 };
 
 export const STYLE_IDS: StyleId[] = [
@@ -510,6 +575,8 @@ export const STYLE_IDS: StyleId[] = [
   "silk",
   "sepia",
   "lightstreak",
+  "editorial",
+  "storytelling",
 ];
 
 export const STYLE_LABELS: Record<StyleId, string> = {
@@ -526,6 +593,8 @@ export const STYLE_LABELS: Record<StyleId, string> = {
   silk: "Golden Silk",
   sepia: "Warm Sepia",
   lightstreak: "Light Streak",
+  editorial: "Editorial Panel",
+  storytelling: "Storytelling",
 };
 
 export const STYLE_DESCRIPTIONS: Record<StyleId, string> = {
@@ -542,6 +611,8 @@ export const STYLE_DESCRIPTIONS: Record<StyleId, string> = {
   silk: "Warm champagne-gold upper photo + glowing white script on white paper",
   sepia: "Warm sepia-amber upper photo fading to deep espresso + bold Jakarta",
   lightstreak: "Dark indigo night with cyan/coral flares + wide-tracked caps",
+  editorial: "Light architectural canvas, dashed grid, crimson accent & dark narrative panel",
+  storytelling: "Warm candlelit left-fade narrative, Jakarta + italic gold Fraunces & kraft pill",
 };
 
 export const STYLE_PROMPTS: Record<StyleId, string> = Object.fromEntries(

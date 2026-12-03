@@ -19,7 +19,9 @@ export type StyleId =
   | "warmfade"
   | "silk"
   | "sepia"
-  | "lightstreak";
+  | "lightstreak"
+  | "editorial"
+  | "storytelling";
 export type Ratio = "ig" | "tiktok";
 export type PostFormat = "single" | "carousel";
 export type ContentFocus = "auto" | "hadith" | "ulama" | "quran";
@@ -39,7 +41,8 @@ export type DesignArchetype =
   | "paper-card"
   | "mono-spotlight"
   | "warm-white"
-  | "silk-split";
+  | "silk-split"
+  | "editorial-panel";
 
 export type LockupMode =
   | "stack-overlap"

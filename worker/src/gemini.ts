@@ -41,10 +41,11 @@ ANTI-SLOP COPY
 - The CTA names the exact next action, not a generic "share postingan ini".
 
 STRUCTURE
-- Choose the format and content angle that best fits the topic. Posts do NOT have to be only dalil: you may create:
-  1. Dalil post/slide (Qur'an or Hadith from dorar.net).
-  2. Kaidah singkat / prinsip syar'i (concise principle with clear reasoning).
-  3. Perkataan ulama / Mutiara salaf (authentic quote from classical scholars or the Salaf, e.g. Ibnul Qayyim, Syaikh al-Utsaimin, Sufyan ats-Tsauri, Fudhail bin Iyyadh).
+- Choose the format and content angle that best fits the topic. Posts do NOT have to be only cold dalil: you may create:
+  1. Storytelling / Reflective Narrative post/slide: open with a relatable human question or everyday reflection (e.g. "Sebenarnya mau ngapain lagi di sisa usiamu ini..."), build warm conversational context, then bridge smoothly into a Qur'an ayah, Hadith (dorar.net), or Mutiara Salaf.
+  2. Dalil post/slide (Qur'an or Hadith from dorar.net).
+  3. Kaidah singkat / prinsip syar'i (concise principle with clear reasoning).
+  4. Perkataan ulama / Mutiara salaf (authentic quote from classical scholars or the Salaf, e.g. Ibnul Qayyim, Syaikh al-Utsaimin, Sufyan ats-Tsauri, Fudhail bin Iyyadh).
 - Single: exactly 1 slide. Role may be "cover" (for kaidah/nasihat), "quote" (for perkataan ulama / mutiara salaf), or "dalil" (for Qur'an/Hadis).
 - Carousel: 4 to 8 slides. Slide 1 is "cover", the last slide is "cta", and middle slides may mix "poin" (kaidah/explanation), "quote" (perkataan ulama / mutiara salaf), and "dalil" (Qur'an/Hadis).
 - One idea per slide.
@@ -52,7 +53,7 @@ STRUCTURE
 - cover headline: max 42 characters, punchy and poster-worthy.
 - other headlines: max 52 characters.
 - "sub" is a single short line, max 80 characters. Use it for scholar/narrator attribution (e.g. "Ibnul Qayyim rahimahullah berkata:" or "Rasulullah shallallahu 'alaihi wa sallam bersabda:") on quote/dalil/cover posters, or a tight subtitle.
-- body: max 180 characters. You may wrap ONE short key phrase (3-7 words) in **double asterisks** so the poster highlights it, e.g. "Bukan sekadar teori, tetapi **amal yang terus dijaga** setiap hari." (do not bold the whole body).
+- body: max 260 characters (two short reflective sentences or storytelling paragraphs separated by a newline when appropriate). You may wrap ONE or TWO short key phrases (3-7 words) in **double asterisks** so the poster highlights them (do not bold the whole body).
 - Return every slide field. Use an empty string for a field that does not apply. Never write placeholder tokens.
 
 CITATIONS, ARABIC & DORAR.NET DALIL (critical)
@@ -161,6 +162,7 @@ const DESIGN_SCHEMA = {
         "mono-spotlight",
         "warm-white",
         "silk-split",
+        "editorial-panel",
       ],
     },
     lockup: {
@@ -521,6 +523,7 @@ const ARCHETYPES: DesignArchetype[] = [
   "mono-spotlight",
   "warm-white",
   "silk-split",
+  "editorial-panel",
 ];
 const LOCKUPS: LockupMode[] = [
   "stack-overlap",

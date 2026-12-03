@@ -34,7 +34,7 @@ export interface BuildInput {
     hand: string;
     signature: string;
   };
-  logos: { icon: string; wordmark: string };
+  logos: { icon: string };
 }
 
 export interface BuiltPage {
@@ -137,9 +137,11 @@ function headerHtml(design: DesignSpec, handle: string, iconSrc: string): string
 function designVars(design: DesignSpec, slide: Slide, fallback: DesignSpec): string {
   const p = design.palette ?? fallback.palette;
   const baseSize = HL_SIZE[design.mainFont] ?? 94;
-  const size = slide.role === "poin" || slide.role === "quote" || slide.role === "cta"
-    ? Math.round(baseSize * 0.9)
-    : baseSize;
+  const size = slide.role === "dalil"
+    ? Math.round(baseSize * 0.78)
+    : slide.role === "poin" || slide.role === "quote" || slide.role === "cta"
+      ? Math.round(baseSize * 0.9)
+      : baseSize;
   const tilt = Number.isFinite(design.accentTiltDeg)
     ? Math.max(-8, Math.min(8, design.accentTiltDeg))
     : 0;
@@ -200,9 +202,13 @@ function slideHtml(
         ${citationHtml(slide.citation)}
       </div>`;
   } else if (slide.role === "dalil") {
+    const dalilHeadline =
+      slide.headline && !/^dalil$/i.test(slide.headline.trim())
+        ? slide
+        : { ...slide, headline: input.draft.topic };
     inner = `
       <div class="box${slide.arabic ? "" : " no-arabic"}" data-box>
-        <p class="label">Dalil</p>
+        ${dalilHeadline.headline ? `<h2 class="headline" data-fit data-min="42">${headlineHtml(dalilHeadline, design)}</h2>` : ""}
         ${slide.sub ? `<p class="sub" data-fit data-min="22">${esc(slide.sub)}</p>` : ""}
         ${slide.arabic ? `<p class="arabic" dir="rtl" data-fit data-min="32">${esc(slide.arabic)}</p>` : ""}
         ${slide.translation ? `<p class="translation" data-fit data-min="24">${richText(slide.translation)}</p>` : ""}
@@ -211,7 +217,6 @@ function slideHtml(
   } else if (slide.role === "cta") {
     inner = `
       <div class="box" data-box>
-        <img class="wordmark" src="${input.logos.wordmark}" alt="">
         <div class="rule"></div>
         <h2 class="headline" data-fit data-min="46">${headlineHtml(slide, design)}</h2>
         ${slide.body ? `<p class="body" data-fit data-min="24">${richText(slide.body)}</p>` : ""}

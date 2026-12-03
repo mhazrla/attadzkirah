@@ -363,7 +363,7 @@ async function main(): Promise<void> {
     hand: "data:font/woff2;base64,AA==",
     signature: "data:font/woff2;base64,AA==",
   };
-  const logos = { icon: "data:image/png;base64,AA==", wordmark: "data:image/png;base64,AA==" };
+  const logos = { icon: "data:image/png;base64,AA==" };
 
   const page = buildPage({
     draft: draftWith(slides),
@@ -379,8 +379,26 @@ async function main(): Promise<void> {
   check("buildPage: both ratios in html", page.html.includes("r45") && page.html.includes("r916"));
   check("buildPage: one section per slide per ratio", (page.html.match(/<section/g) ?? []).length === slides.length * 2);
   check("buildPage: arabic marked rtl", page.html.includes('dir="rtl"'));
+  check("buildPage: dalil renders styled headline instead of Dalil label", !page.html.includes('<p class="label">Dalil</p>'));
   check("buildPage: style class applied", page.html.includes("s-scriptmix"));
   check("buildPage: adaptive placement class applied", page.html.includes("pos-bottom-left"));
+  const editorialPage = buildPage({
+    draft: draftWith(slides),
+    style: "editorial",
+    backgrounds: {},
+    fonts,
+    logos,
+  });
+  check("buildPage: editorial style uses editorial-panel archetype", editorialPage.html.includes("arch-editorial-panel"));
+  const storyPage = buildPage({
+    draft: draftWith(slides),
+    style: "storytelling",
+    backgrounds: {},
+    fonts,
+    logos,
+  });
+  check("buildPage: storytelling style class applied", storyPage.html.includes("s-storytelling"));
+  check("buildPage: wordmark image removed", !page.html.includes("class=\"wordmark\""));
   check("buildPage: plain background for point slide when no perSlide", page.html.includes('class="bg plain"'));
   check("buildPage: accent rendered", page.html.includes('<span class="hl-accent">Istiqomah</span>'));
   check("buildPage: key phrase highlighted safely", page.html.includes('<strong class="hl-key">terpilih</strong> &lt;tag&gt;'));
