@@ -149,10 +149,11 @@ body{font-family:'Jakarta',system-ui,-apple-system,sans-serif;-webkit-font-smoot
 .arch-silk-split .bg::after{background:linear-gradient(180deg,rgba(120,76,24,.08) 0%,rgba(248,246,243,.08) 38%,rgba(248,246,243,.92) 56%,#F8F6F3 100%)}
 .arch-silk-split .body,.arch-silk-split .translation,.arch-silk-split .arabic,.arch-silk-split .handles{color:#1E1915}
 
-.arch-editorial-panel{--logo-filter:brightness(0) saturate(100%) opacity(.9);--brand-color:#222222;--foot-color:#EDEDED;--grain-opacity:.02;--vignette:none}
-.arch-editorial-panel .bg::after{background:linear-gradient(180deg,rgba(240,240,240,.84) 0%,rgba(240,240,240,.62) 44%,rgba(240,240,240,.08) 100%)}
-.arch-editorial-panel .frame::before{content:"";position:absolute;top:116px;left:0;right:0;border-top:1.5px dashed rgba(90,90,90,.36);pointer-events:none;z-index:1}
-.arch-editorial-panel .frame::after{content:"";position:absolute;top:0;bottom:54px;left:56px;border-left:1.5px dashed rgba(90,90,90,.36);pointer-events:none;z-index:1}
+.arch-editorial-panel{--logo-filter:brightness(0) saturate(100%) opacity(.92);--brand-color:#222222;--foot-color:#EDEDED;--grain-opacity:.025;--vignette:none}
+.arch-editorial-panel .bg::after{background:linear-gradient(180deg,rgba(242,242,242,.42) 0%,rgba(242,242,242,.18) 42%,rgba(242,242,242,0) 72%)}
+.arch-editorial-panel .frame::before{content:"";position:absolute;top:112px;left:0;right:0;border-top:1.5px dashed rgba(70,70,70,.48);pointer-events:none;z-index:2}
+.arch-editorial-panel .frame::after{content:"✦";position:absolute;top:0;bottom:54px;left:56px;border-left:1.5px dashed rgba(70,70,70,.48);padding-top:98px;text-indent:-8px;font-size:15px;line-height:1;color:rgba(70,70,70,.68);pointer-events:none;z-index:2}
+.arch-editorial-panel .foot-sep{display:none}
 .arch-editorial-panel .body,.arch-editorial-panel .translation,.arch-editorial-panel .arabic,.arch-editorial-panel .handles{color:#1D1D1F}
 .arch-editorial-panel.l-dalil .bg::after,.arch-editorial-panel.l-quote .bg::after{background:rgba(245,245,245,.92)}
 .arch-editorial-panel.l-poin{--logo-filter:brightness(0) invert(1);--brand-color:#FFFFFF;--key-color:#E04B53;--sub-color:rgba(242,242,242,.86);--cite-color:rgba(225,225,225,.78)}

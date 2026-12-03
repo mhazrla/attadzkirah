@@ -390,6 +390,19 @@ async function main(): Promise<void> {
     logos,
   });
   check("buildPage: editorial style uses editorial-panel archetype", editorialPage.html.includes("arch-editorial-panel"));
+  const panoPage = buildPage({
+    draft: draftWith(slides),
+    style: "editorial",
+    backgrounds: { cover: "data:image/png;base64,AA==", perSlide: slides.map(() => "data:image/png;base64,AA==") },
+    fonts,
+    logos,
+  });
+  check(
+    "buildPage: editorial carousel pans background seamlessly across slides",
+    panoPage.html.includes(`background-size:${slides.length * 100}% 100%`) &&
+      panoPage.html.includes("background-position:0% 50%") &&
+      panoPage.html.includes("background-position:100% 50%"),
+  );
   const storyPage = buildPage({
     draft: draftWith(slides),
     style: "storytelling",

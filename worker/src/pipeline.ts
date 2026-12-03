@@ -124,13 +124,33 @@ interface GeneratedBackgrounds {
   errors: string[];
 }
 
-/** Generate a conceptual AI background for every content slide in parallel. */
+/** Generate conceptual AI backgrounds (or one seamless panoramic scene for editorial carousels). */
 async function generateSlideBackgrounds(
   env: Env,
   draft: Draft,
   style: StyleId,
 ): Promise<GeneratedBackgrounds> {
   const customMood = draft.design?.bgDirection;
+  const isPanoramic =
+    (style === "editorial" || draft.design?.archetype === "editorial-panel") &&
+    draft.format === "carousel" &&
+    draft.slides.length > 1;
+
+  if (isPanoramic) {
+    const coverSlide = draft.slides.find((s) => s.role === "cover") ?? draft.slides[0]!;
+    const panoPrompt = `${slidePrompt(coverSlide, style, customMood)}, wide panoramic horizontal composition spanning seamlessly from left to right`;
+    const pano = await generateBackground(env, panoPrompt, { width: 1536, height: 768 });
+    const panoUrl = pano.dataUrl ?? undefined;
+    return {
+      perSlide: draft.slides.map(() => panoUrl),
+      cover: panoUrl,
+      dalil: panoUrl,
+      generated: panoUrl ? draft.slides.length : 0,
+      total: draft.slides.length,
+      errors: pano.error ? [`Panorama: ${pano.error}`] : [],
+    };
+  }
+
   const results = await Promise.all(
     draft.slides.map((slide) =>
       slide.role === "cta"

@@ -231,16 +231,39 @@ function previewBg(style: StyleId, slideIndex: number): string {
 
     case "editorial":
       return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
-        <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ECECEC"/><stop offset="1" stop-color="#D4D4D4"/></linearGradient></defs>
-        <rect width="1080" height="1350" fill="url(#g)"/>
-        <polygon points="320,0 640,0 1080,1040 1080,1350 760,1350" fill="#FFFFFF" opacity=".35"/>
+        <defs>
+          <linearGradient id="wallL" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D7D7D7"/><stop offset="1" stop-color="#EFEFEF"/></linearGradient>
+          <linearGradient id="wallR" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#C6C6C6"/><stop offset="1" stop-color="#EAEAEA"/></linearGradient>
+          <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#DFDFDF"/><stop offset="1" stop-color="#B8B8B8"/></linearGradient>
+          <linearGradient id="beam" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".55"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
+        </defs>
+        <rect width="1080" height="1350" fill="url(#wallR)"/>
+        <polygon points="0,0 410,0 410,1040 0,1150" fill="url(#wallL)"/>
+        <polygon points="0,1150 410,1040 1080,1040 1080,1350 0,1350" fill="url(#floor)"/>
+        <polygon points="360,0 620,0 1080,820 1080,1080 680,1080" fill="url(#beam)"/>
+        <path d="M840 1120 C835 1030 855 960 895 895 C925 845 940 785 920 730 C895 660 820 645 775 680" stroke="#2B2B2D" stroke-width="18" fill="none" stroke-linecap="round"/>
+        <path d="M885 905 C935 880 970 840 990 795" stroke="#2B2B2D" stroke-width="10" fill="none" stroke-linecap="round"/>
+        <path d="M855 975 C815 950 790 915 780 875" stroke="#2B2B2D" stroke-width="8" fill="none" stroke-linecap="round"/>
+        <circle cx="810" cy="690" r="85" fill="#F6F6F6" opacity=".88"/>
+        <circle cx="910" cy="720" r="95" fill="#ECECEC" opacity=".85"/>
+        <circle cx="745" cy="755" r="70" fill="#F2F2F2" opacity=".82"/>
+        <circle cx="980" cy="795" r="65" fill="#F4F4F4" opacity=".82"/>
+        <rect x="650" y="990" width="95" height="14" rx="4" fill="#3C322A"/>
+        <rect x="665" y="1004" width="10" height="95" fill="#3C322A"/>
+        <rect x="720" y="1004" width="10" height="95" fill="#3C322A"/>
+        <ellipse cx="785" cy="1125" rx="185" ry="18" fill="#000" opacity=".14"/>
       </svg>`);
 
     case "storytelling":
       return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+        <defs>
+          <radialGradient id="c" cx=".78" cy=".52" r=".58"><stop offset="0" stop-color="#D49B45" stop-opacity=".72"/><stop offset=".5" stop-color="#6B4A1E" stop-opacity=".35"/><stop offset="1" stop-color="#16110A" stop-opacity="0"/></radialGradient>
+        </defs>
         <rect width="1080" height="1350" fill="#16110A"/>
-        <radialGradient id="c" cx=".8" cy=".55" r=".5"><stop offset="0" stop-color="#8A632A" stop-opacity=".55"/><stop offset="1" stop-color="#16110A" stop-opacity="0"/></radialGradient>
+        <rect x="680" y="120" width="220" height="280" rx="8" fill="#2A1F12" opacity=".7"/>
         <rect width="1080" height="1350" fill="url(#c)"/>
+        <path d="M770 1060 C770 910 830 820 890 820 C950 820 995 910 995 1060 Z" fill="#1E160D" opacity=".85"/>
+        <circle cx="885" cy="765" r="54" fill="#2A1F12" opacity=".9"/>
       </svg>`);
   }
 }

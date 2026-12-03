@@ -24,16 +24,19 @@ export interface BackgroundResult {
 export async function generateBackground(
   env: Env,
   prompt: string,
+  size?: { width: number; height: number },
 ): Promise<BackgroundResult> {
   const model = "@cf/black-forest-labs/flux-1-schnell" as never;
+  const width = size?.width ?? 1024;
+  const height = size?.height ?? 1280;
   try {
     let result: unknown;
     try {
       // Higher step count yields sharper editorial photography; fall back on older runtimes.
-      result = await env.AI.run(model, { prompt, steps: 8, width: 1024, height: 1280 } as never);
+      result = await env.AI.run(model, { prompt, steps: 8, width, height } as never);
     } catch {
       try {
-        result = await env.AI.run(model, { prompt, steps: 4, width: 1024, height: 1280 } as never);
+        result = await env.AI.run(model, { prompt, steps: 4, width, height } as never);
       } catch {
         result = await env.AI.run(model, { prompt, steps: 4 } as never);
       }

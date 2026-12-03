@@ -176,7 +176,14 @@ function slideHtml(
   const size = BRAND.sizes[ratio];
   const handle = ratio === "ig" ? BRAND.handles.instagram : BRAND.handles.tiktok;
   const bg = bgFor(slide, index, input);
-  const bgDiv = `<div class="bg${bg ? "" : " plain"}"${bg ? ` style="background-image:url('${bg}')"` : ""}></div>`;
+  const isPanoramic = design.archetype === "editorial-panel" && total > 1 && Boolean(bg);
+  const bgPosX = total > 1 ? Math.round((index / (total - 1)) * 10000) / 100 : 50;
+  const bgStyle = bg
+    ? isPanoramic
+      ? ` style="background-image:url('${bg}');background-size:${total * 100}% 100%;background-position:${bgPosX}% 50%"`
+      : ` style="background-image:url('${bg}')"`
+    : "";
+  const bgDiv = `<div class="bg${bg ? "" : " plain"}"${bgStyle}></div>`;
   const id = `${ratio === "ig" ? "ig" : "tk"}-${index + 1}`;
   const page = total > 1 ? `<span class="foot-sep">·</span><span class="foot-page">${index + 1} / ${total}</span>` : "";
   const placement = placementOf(slide, design);
