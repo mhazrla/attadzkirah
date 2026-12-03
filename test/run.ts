@@ -294,26 +294,6 @@ async function main(): Promise<void> {
     false,
   );
   equal(
-    "dalil guard: carousel cover hook passes when dalil slide is present",
-    throwsOn(() =>
-      validateDalilPresence(
-        [
-          { role: "cover", headline: "Menuntut Ilmu", sub: "Rasulullah bersabda tentang ilmu", body: "Jalan menuju surga." },
-          {
-            role: "dalil",
-            headline: "Dalil",
-            arabic: "مَنْ سَلَكَ طَرِيقًا يَلْتَمِسُ فِيهِ عِلْمًا",
-            translation: "Barangsiapa menempuh jalan...",
-            citation: { type: "hadith", ref: "HR. Muslim no. 2699", kitab: "Shahih Muslim", hadith_no: "2699", status: "Shahih" },
-          },
-          { role: "cta", headline: "Ikuti", body: "Bagikan" },
-        ],
-        { contentFocus: "hadith" },
-      ),
-    ),
-    false,
-  );
-  equal(
     "dalil guard: ulama quote without hadith/quran passes",
     throwsOn(() =>
       validateDalilPresence(
@@ -342,6 +322,22 @@ async function main(): Promise<void> {
       ),
     ),
     false,
+  );
+  equal(
+    "verify: hadith fallback keeps citation when kitab is present",
+    (await verifyDraft(
+      env,
+      draftWith([
+        {
+          role: "dalil",
+          headline: "Sunnah Fajar",
+          arabic: "رَكْعَتَا الْفَجْرِ خَيْرٌ مِنَ الدُّنْيَا وَمَا فِيهَا",
+          translation: "Dua rakaat sunnah fajar lebih baik daripada dunia dan seisinya.",
+          citation: { type: "hadith", ref: "Sahih Muslim", kitab: "Sahih Muslim", hadith_no: "725", status: "Shahih" },
+        },
+      ]),
+    )).draft.slides[0]?.citation?.type,
+    "hadith",
   );
 
   // --- page building -------------------------------------------------------

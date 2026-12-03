@@ -722,11 +722,14 @@ function normalize(raw: unknown, request: DraftRequest): Draft {
           ref.match(/\b(\d{1,5})\b/)?.[1] ||
           `${subText} ${bodyText}`.match(/(?:HR\.?|hadis|hadits)[^.\n]{0,40}?(?:no\.?|nomor|#|:|\()\s*(\d+)/i)?.[1] ||
           "";
+        const kitabFromRef = ref
+          .replace(/^(?:HR\.?|Hadis\s+Riwayat|Riwayat)\s*/i, "")
+          .replace(/\s*(?:no\.?|nomor|#|:|\(|,|\bdari\b|\d).*$/i, "")
+          .trim();
         const kitab =
           clean(citation.kitab) ||
-          ref.match(/\bHR\.?\s*([^,:(\d]+)/i)?.[1]?.trim() ||
-          ref.match(/^([A-Za-z'\-\s]{4,}?)\s*(?:no\.?|nomor|#|:|\(|\d)/i)?.[1]?.trim() ||
-          `${subText} ${bodyText}`.match(/\bHR\.?\s*([^,:(\d\n]+)/i)?.[1]?.trim() ||
+          (kitabFromRef.length >= 3 ? kitabFromRef : "") ||
+          `${subText} ${bodyText}`.match(/\b(?:HR\.?|Riwayat)\s*([^,:(\d\n]+)/i)?.[1]?.trim() ||
           "";
         const perawi =
           clean(citation.perawi) ||
