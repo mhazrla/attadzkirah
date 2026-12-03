@@ -615,6 +615,7 @@ const SCRIPTURE_CUE_RE = /\b(?:rasulullah|nabi)\b.{0,50}\bbersabda\b|\ballah\b.{
  * includes full Arabic text (for hadith), riwayat/surah, hadith/ayah number, and status.
  */
 export function validateDalilPresence(slides: Slide[], request: Pick<DraftRequest, "contentFocus">): void {
+  const hasAnyValidDalil = slides.some((s) => hasValidHadithCitation(s) || hasValidQuranCitation(s));
   if (request.contentFocus === "hadith" && !slides.some(hasValidHadithCitation)) {
     const candidate = slides.find((s) => s.citation?.type === "hadith" || s.role === "dalil") ?? slides[0];
     const missing = candidate ? missingHadithFields(candidate).join(", ") : "arabic, kitab, hadith_no, status";
@@ -634,6 +635,8 @@ export function validateDalilPresence(slides: Slide[], request: Pick<DraftReques
       throw new DraftError("Dalil slide must include a quran or hadith citation");
     }
     if (s.role !== "cta" && s.role !== "poin" && s.citation?.type !== "kitab") {
+      // On a multi-slide carousel, allow the cover hook to mention a hadith/verse if a dalil slide already exists.
+      if (s.role === "cover" && slides.length > 1 && hasAnyValidDalil) continue;
       const combined = `${s.headline ?? ""} ${s.sub ?? ""} ${s.body ?? ""}`;
       if (SCRIPTURE_CUE_RE.test(combined) && !hasValidHadithCitation(s) && !hasValidQuranCitation(s)) {
         throw new DraftError("Slide cites a hadith or Qur'an verse without Arabic text, riwayat, and number");
@@ -705,13 +708,15 @@ function normalize(raw: unknown, request: DraftRequest): Draft {
         const hadithNo =
           clean(citation.hadith_no) ||
           clean(citation.nomor) ||
-          ref.match(/(?:no\.?|nomor|#)\s*(\d+)/i)?.[1] ||
-          `${subText} ${bodyText}`.match(/(?:HR\.?|hadis|hadits)[^.\n]{0,40}?(?:no\.?|nomor|#)\s*(\d+)/i)?.[1] ||
+          ref.match(/(?:no\.?|nomor|#|:|\()\s*(\d+)/i)?.[1] ||
+          ref.match(/\b(\d{1,5})\b/)?.[1] ||
+          `${subText} ${bodyText}`.match(/(?:HR\.?|hadis|hadits)[^.\n]{0,40}?(?:no\.?|nomor|#|:|\()\s*(\d+)/i)?.[1] ||
           "";
         const kitab =
           clean(citation.kitab) ||
-          ref.match(/\bHR\.?\s*([^,0-9]+)/i)?.[1]?.trim() ||
-          `${subText} ${bodyText}`.match(/\bHR\.?\s*([^,0-9()\n]+)/i)?.[1]?.trim() ||
+          ref.match(/\bHR\.?\s*([^,:(\d]+)/i)?.[1]?.trim() ||
+          ref.match(/^([A-Za-z'\-\s]{4,}?)\s*(?:no\.?|nomor|#|:|\(|\d)/i)?.[1]?.trim() ||
+          `${subText} ${bodyText}`.match(/\bHR\.?\s*([^,:(\d\n]+)/i)?.[1]?.trim() ||
           "";
         const perawi =
           clean(citation.perawi) ||

@@ -294,11 +294,51 @@ async function main(): Promise<void> {
     false,
   );
   equal(
+    "dalil guard: carousel cover hook passes when dalil slide is present",
+    throwsOn(() =>
+      validateDalilPresence(
+        [
+          { role: "cover", headline: "Menuntut Ilmu", sub: "Rasulullah bersabda tentang ilmu", body: "Jalan menuju surga." },
+          {
+            role: "dalil",
+            headline: "Dalil",
+            arabic: "مَنْ سَلَكَ طَرِيقًا يَلْتَمِسُ فِيهِ عِلْمًا",
+            translation: "Barangsiapa menempuh jalan...",
+            citation: { type: "hadith", ref: "HR. Muslim no. 2699", kitab: "Shahih Muslim", hadith_no: "2699", status: "Shahih" },
+          },
+          { role: "cta", headline: "Ikuti", body: "Bagikan" },
+        ],
+        { contentFocus: "hadith" },
+      ),
+    ),
+    false,
+  );
+  equal(
     "dalil guard: ulama quote without hadith/quran passes",
     throwsOn(() =>
       validateDalilPresence(
         [{ role: "quote", headline: "Keutamaan Ilmu", sub: "Ibnul Qayyim rahimahullah berkata:", body: "Ilmu adalah kehidupan hati.", citation: { type: "kitab", kitab: "Miftah Daris Sa'adah", status: "Perkataan Ulama" } }],
         { contentFocus: "ulama" },
+      ),
+    ),
+    false,
+  );
+  equal(
+    "dalil guard: carousel cover hook passes when dalil slide is present",
+    throwsOn(() =>
+      validateDalilPresence(
+        [
+          { role: "cover", headline: "Menuntut Ilmu", sub: "Rasulullah bersabda tentang ilmu", body: "Jalan menuju surga." },
+          {
+            role: "dalil",
+            headline: "Dalil",
+            arabic: "مَنْ سَلَكَ طَرِيقًا يَلْتَمِسُ فِيهِ عِلْمًا",
+            translation: "Barangsiapa menempuh jalan...",
+            citation: { type: "hadith", ref: "HR. Muslim no. 2699", kitab: "Shahih Muslim", hadith_no: "2699", status: "Shahih" },
+          },
+          { role: "cta", headline: "Ikuti", body: "Bagikan" },
+        ],
+        { contentFocus: "hadith" },
       ),
     ),
     false,
