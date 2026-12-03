@@ -412,10 +412,51 @@ async function main(): Promise<void> {
   });
   check("buildPage: storytelling style class applied", storyPage.html.includes("s-storytelling"));
   check("buildPage: wordmark image removed", !page.html.includes("class=\"wordmark\""));
+  const quoteWithArabic = buildPage({
+    draft: draftWith([
+      {
+        role: "quote",
+        headline: "Peringatan Ulama",
+        sub: "Ibnul Qayyim rahimahullah berkata:",
+        arabic: "لما كان عرض الميت",
+        translation: "Karena kehormatan orang yang sudah mati...",
+        body: "Allah menyamakan orang yang berghibah...",
+        citation: { type: "kitab", ref: "Al-Wabil ash-Shoyyib", status: "Mutiara Salaf" },
+      },
+    ]),
+    style: "storytelling",
+    backgrounds: {},
+    fonts,
+    logos,
+  });
+  check(
+    "buildPage: quote with arabic + translation omits redundant body paragraph",
+    quoteWithArabic.html.includes("Karena kehormatan orang yang sudah mati") &&
+      !quoteWithArabic.html.includes("Allah menyamakan orang yang berghibah"),
+  );
+  check(
+    "buildPage: status badge only renders for hadith, not quran/kitab",
+    !page.html.includes('<span class="cite-status">') &&
+      !quoteWithArabic.html.includes('<span class="cite-status">') &&
+      buildPage({
+        draft: draftWith([
+          {
+            role: "dalil",
+            headline: "Hadis",
+            arabic: "إِنَّمَا الأَعْمَالُ بِالنِّيَّاتِ",
+            translation: "Sesungguhnya setiap amal tergantung niatnya.",
+            citation: { type: "hadith", ref: "HR. Al-Bukhari no. 1", status: "Shahih" },
+          },
+        ]),
+        style: "scriptmix",
+        backgrounds: {},
+        fonts,
+        logos,
+      }).html.includes('<span class="cite-status">Shahih</span>'),
+  );
   check("buildPage: plain background for point slide when no perSlide", page.html.includes('class="bg plain"'));
   check("buildPage: accent rendered", page.html.includes('<span class="hl-accent">Istiqomah</span>'));
   check("buildPage: key phrase highlighted safely", page.html.includes('<strong class="hl-key">terpilih</strong> &lt;tag&gt;'));
-  check("buildPage: dalil status badge rendered", page.html.includes('<span class="cite-status">Ayat Al-Qur&#39;an</span>'));
   check("buildPage: fit script embedded", page.html.includes("data-box"));
 
   const perSlidePage = buildPage({

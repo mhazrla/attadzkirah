@@ -118,9 +118,11 @@ function headlineHtml(slide: Slide, design: DesignSpec): string {
 
 function citationHtml(citation: Citation | undefined): string {
   if (!citation?.ref) return "";
-  return `<div class="cite-row"><span class="citation">${esc(citation.ref)}</span>${
-    citation.status ? `<span class="cite-status">${esc(citation.status)}</span>` : ""
-  }</div>`;
+  const statusBadge =
+    citation.type === "hadith" && citation.status
+      ? `<span class="cite-status">${esc(citation.status)}</span>`
+      : "";
+  return `<div class="cite-row"><span class="citation">${esc(citation.ref)}</span>${statusBadge}</div>`;
 }
 
 function fxLayer(): string {
@@ -190,7 +192,11 @@ function slideHtml(
 
   const normText = (v?: string) =>
     (v ?? "").replace(/\*\*/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().toLowerCase();
-  const isDupBody = Boolean(slide.translation && slide.body && normText(slide.translation) === normText(slide.body));
+  const isDupBody = Boolean(
+    slide.translation &&
+      slide.body &&
+      (Boolean(slide.arabic) || normText(slide.translation) === normText(slide.body)),
+  );
   const shownTranslation =
     isDupBody && slide.body?.includes("**") && !slide.translation?.includes("**")
       ? slide.body

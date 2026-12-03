@@ -54,7 +54,7 @@ STRUCTURE
 - other headlines: max 52 characters.
 - "sub" is a single short line, max 80 characters. Use it for scholar/narrator attribution (e.g. "Ibnul Qayyim rahimahullah berkata:" or "Rasulullah shallallahu 'alaihi wa sallam bersabda:") on quote/dalil/cover posters, or a tight subtitle.
 - body: max 260 characters (two short reflective sentences or storytelling paragraphs separated by a newline when appropriate). You may wrap ONE or TWO short key phrases (3-7 words) in **double asterisks** so the poster highlights them (do not bold the whole body).
-- Return every slide field. Use an empty string for a field that does not apply. Never write placeholder tokens.
+- On ANY slide that has "arabic" and "translation", leave "body" as "" so the meaning is never repeated or paraphrased twice.
 
 CITATIONS, ARABIC & DORAR.NET DALIL (critical)
 - Whenever a slide is "dalil" OR cites a Qur'an verse or Hadith — INCLUDING on a "single" post with role "cover" or "dalil":
@@ -678,7 +678,10 @@ function normalize(raw: unknown, request: DraftRequest): Draft {
       }
       let finalTranslation = translation.text || undefined;
       let finalBody = clean(s.body) || undefined;
-      if (finalTranslation && finalBody) {
+      if (cleanArabic && finalTranslation && finalBody) {
+        // When Arabic + translation are already present, drop redundant paraphrased body.
+        finalBody = undefined;
+      } else if (finalTranslation && finalBody) {
         const norm = (v: string) => v.replace(/\*\*/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().toLowerCase();
         if (norm(finalTranslation) === norm(finalBody)) {
           // Prefer whichever version carries **highlight** markup as translation, drop duplicate body.
