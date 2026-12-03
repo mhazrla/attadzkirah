@@ -413,7 +413,7 @@ async function main(): Promise<void> {
     logos,
   });
   check("buildPage: perSlide applies background to poin slide", perSlidePage.html.includes("data:image/png;base64,POIN"));
-  equal("styles: 13 styles registered", STYLE_IDS.length, 13);
+  equal("styles: 15 styles registered", STYLE_IDS.length, 15);
   for (const style of STYLE_IDS) {
     const built = buildPage({ draft: draftWith(slides.slice(0, 2)), style, backgrounds: {}, fonts, logos });
     check(`styles: ${style} renders class`, built.html.includes(`s-${style}`));
