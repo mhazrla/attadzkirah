@@ -560,6 +560,52 @@ export const PRESET_DESIGNS: Record<StyleId, DesignSpec> = {
     bgDirection:
       "warm candlelit dark stone study room with soft amber light on the right side and deep dark espresso shadow on the left for storytelling copy",
   },
+  keyhole: {
+    archetype: "dark-photo",
+    lockup: "neon-glow",
+    placement: "bottom-left",
+    mainFont: "jakarta",
+    accentFont: "kaushan",
+    accentTiltDeg: -4,
+    uppercase: false,
+    letterSpacing: "tight",
+    headerStyle: "centered",
+    footerStyle: "minimal",
+    palette: {
+      bg: "#120714",
+      fg: "#FFFFFF",
+      accent: "#FF5E6C",
+      keyBg: "transparent",
+      keyFg: "#FFD166",
+      sub: "rgba(245,232,240,.88)",
+      cite: "rgba(225,205,220,.78)",
+    },
+    bgDirection:
+      "dark plum-charcoal room with a dramatic glowing white-amber keyhole light beam and tiny silhouette on the upper-right, clean dark lower-left",
+  },
+  cosmiclens: {
+    archetype: "dark-photo",
+    lockup: "stack-overlap",
+    placement: "bottom-left",
+    mainFont: "jakarta",
+    accentFont: "kaushan",
+    accentTiltDeg: -3,
+    uppercase: false,
+    letterSpacing: "tight",
+    headerStyle: "centered",
+    footerStyle: "minimal",
+    palette: {
+      bg: "#07151C",
+      fg: "#FFFFFF",
+      accent: "#6EE7F9",
+      keyBg: "transparent",
+      keyFg: "#6EE7F9",
+      sub: "rgba(224,244,250,.88)",
+      cite: "rgba(195,228,238,.78)",
+    },
+    bgDirection:
+      "deep teal midnight silhouette holding a glowing circular lens revealing a starry nebula galaxy on the upper-right, clean dark lower-left",
+  },
 };
 
 export const STYLE_IDS: StyleId[] = [
@@ -578,6 +624,8 @@ export const STYLE_IDS: StyleId[] = [
   "lightstreak",
   "editorial",
   "storytelling",
+  "keyhole",
+  "cosmiclens",
 ];
 
 export const STYLE_LABELS: Record<StyleId, string> = {
@@ -596,6 +644,8 @@ export const STYLE_LABELS: Record<StyleId, string> = {
   lightstreak: "Light Streak",
   editorial: "Editorial Panel",
   storytelling: "Storytelling",
+  keyhole: "Keyhole Glow",
+  cosmiclens: "Cosmic Lens",
 };
 
 export const STYLE_DESCRIPTIONS: Record<StyleId, string> = {
@@ -614,6 +664,8 @@ export const STYLE_DESCRIPTIONS: Record<StyleId, string> = {
   lightstreak: "Dark indigo night with cyan/coral flares + wide-tracked caps",
   editorial: "Light architectural canvas, dashed grid, crimson accent & dark narrative panel",
   storytelling: "Warm candlelit left-fade narrative, Jakarta + italic gold Fraunces & kraft pill",
+  keyhole: "Dark plum keyhole light beam, neon-bloom coral/gold Jakarta + Kaushan script",
+  cosmiclens: "Deep teal starry lens upper-right, bold Jakarta + cyan Kaushan script",
 };
 
 export const STYLE_PROMPTS: Record<StyleId, string> = Object.fromEntries(

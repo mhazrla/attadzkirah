@@ -284,7 +284,10 @@ export async function draftCarousel(env: Env, request: DraftRequest): Promise<Dr
         console.error("gemini draft failed", { model, useSearch, error: lastError });
         // If the model itself returned 503 (high demand) and another fallback model exists,
         // skip useSearch=false on the overloaded model and fall back immediately.
-        if (/\bHTTP 503\b/i.test(lastError) && models.length > 1) break;
+        if (/\bHTTP 503\b/i.test(lastError)) {
+          if (models.length > 1) break;
+          await new Promise((r) => setTimeout(r, 2500));
+        }
       }
     }
   }
@@ -463,8 +466,9 @@ async function sendWithRotation(
       if (res.status === 503) {
         consecutive503++;
         console.warn("gemini model 503 high demand", { model, attempt: i + 1 });
-        // 503 is a model-level capacity issue; try at most 1 other key then fall back to next model.
-        if (consecutive503 >= 2) break;
+        // 503 is a model-level capacity spike; rotate up to 3 keys with brief backoff.
+        if (consecutive503 >= 3) break;
+        await new Promise((r) => setTimeout(r, 1500));
         continue;
       }
 
@@ -611,7 +615,7 @@ function hasValidQuranCitation(s: Slide): boolean {
   return Boolean(c.surah?.trim() && typeof c.ayah === "number" && c.ayah > 0);
 }
 
-const SCRIPTURE_CUE_RE = /\b(?:rasulullah|nabi)\b.{0,50}\bbersabda\b|\ballah\b.{0,45}\bberfirman\b|\bHR\.\s|\bQS\.\s/i;
+const SCRIPTURE_CUE_RE = /\b(?:rasulullah|nabi)\b.{0,60}\bbersabda\b|\ballah\b.{0,60}\bberfirman\b|\bHR\.\s|\bQS\.\s/i;
 
 /**
  * Enforce that any hadith/Qur'an dalil (or a post explicitly focused on hadith/quran)
@@ -640,7 +644,7 @@ export function validateDalilPresence(slides: Slide[], request: Pick<DraftReques
     if (s.role !== "cta" && s.role !== "poin" && s.citation?.type !== "kitab") {
       // On a multi-slide carousel, allow the cover hook to mention a hadith/verse if a dalil slide already exists.
       if (s.role === "cover" && slides.length > 1 && hasAnyValidDalil) continue;
-      const combined = `${s.headline ?? ""} ${s.sub ?? ""} ${s.body ?? ""}`;
+      const combined = `${s.headline ?? ""} ${s.sub ?? ""} ${s.body ?? ""} ${s.translation ?? ""}`;
       if (SCRIPTURE_CUE_RE.test(combined) && !hasValidHadithCitation(s) && !hasValidQuranCitation(s)) {
         throw new DraftError("Slide cites a hadith or Qur'an verse without Arabic text, riwayat, and number");
       }

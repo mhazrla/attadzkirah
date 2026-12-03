@@ -21,7 +21,9 @@ export type StyleId =
   | "sepia"
   | "lightstreak"
   | "editorial"
-  | "storytelling";
+  | "storytelling"
+  | "keyhole"
+  | "cosmiclens";
 export type Ratio = "ig" | "tiktok";
 export type PostFormat = "single" | "carousel";
 export type ContentFocus = "auto" | "hadith" | "ulama" | "quran";

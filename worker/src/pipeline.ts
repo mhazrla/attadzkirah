@@ -100,6 +100,10 @@ const FALLBACK_BG_PROMPT: Record<StyleId, string> = {
     "minimalist light grey architectural gallery room with soft diagonal warm sunbeam, vast calm empty upper wall space, subtle white blossom tree on the lower-right",
   storytelling:
     "warm candlelit dark stone study room with soft amber window light on the right and deep dark espresso shadow on the left, peaceful contemplative atmosphere",
+  keyhole:
+    "dramatic dark plum-charcoal room with a glowing white-amber keyhole light beam and lone silhouette in the upper-right, deep dark empty lower-left for typography",
+  cosmiclens:
+    "deep teal midnight atmosphere with a glowing circular magnifying glass revealing a starry galaxy in the upper-right, calm dark lower-left for typography",
 };
 
 const NEGATIVE =

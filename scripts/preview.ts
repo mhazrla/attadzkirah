@@ -265,6 +265,24 @@ function previewBg(style: StyleId, slideIndex: number): string {
         <path d="M770 1060 C770 910 830 820 890 820 C950 820 995 910 995 1060 Z" fill="#1E160D" opacity=".85"/>
         <circle cx="885" cy="765" r="54" fill="#2A1F12" opacity=".9"/>
       </svg>`);
+
+    case "keyhole":
+      return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+        <rect width="1080" height="1350" fill="#120714"/>
+        <radialGradient id="k" cx=".78" cy=".34" r=".42"><stop offset="0" stop-color="#FFE6E6" stop-opacity=".95"/><stop offset=".5" stop-color="#8C1D40" stop-opacity=".45"/><stop offset="1" stop-color="#120714" stop-opacity="0"/></radialGradient>
+        <rect width="1080" height="1350" fill="url(#k)"/>
+        <circle cx="835" cy="400" r="115" fill="#FFF7F0" opacity=".92"/>
+        <polygon points="790,460 880,460 930,680 740,680" fill="#FFF7F0" opacity=".92"/>
+      </svg>`);
+
+    case "cosmiclens":
+      return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+        <rect width="1080" height="1350" fill="#07151C"/>
+        <radialGradient id="g" cx=".72" cy=".34" r=".45"><stop offset="0" stop-color="#6EE7F9" stop-opacity=".55"/><stop offset="1" stop-color="#07151C" stop-opacity="0"/></radialGradient>
+        <rect width="1080" height="1350" fill="url(#g)"/>
+        <circle cx="760" cy="430" r="185" fill="#0D2C3A" stroke="#6EE7F9" stroke-width="10"/>
+        <circle cx="720" cy="390" r="4" fill="#FFF"/><circle cx="810" cy="460" r="3" fill="#FFF"/><circle cx="780" cy="350" r="3" fill="#6EE7F9"/>
+      </svg>`);
   }
 }
 
