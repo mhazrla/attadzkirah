@@ -23,7 +23,19 @@ export type StyleId =
   | "editorial"
   | "storytelling"
   | "keyhole"
-  | "cosmiclens";
+  | "cosmiclens"
+  | "monolith"
+  | "sakura"
+  | "rainyglass"
+  | "crimsonwood"
+  | "forestbridge"
+  | "tealleaf"
+  | "amberstreet"
+  | "coralghutra"
+  | "goldenhighway"
+  | "oceanpaper"
+  | "monstera"
+  | "asphalt";
 export type Ratio = "ig" | "tiktok";
 export type PostFormat = "single" | "carousel";
 export type ContentFocus = "auto" | "hadith" | "ulama" | "quran";

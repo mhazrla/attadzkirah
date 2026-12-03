@@ -104,6 +104,30 @@ const FALLBACK_BG_PROMPT: Record<StyleId, string> = {
     "dramatic dark plum-charcoal room with a glowing white-amber keyhole light beam and lone silhouette in the upper-right, deep dark empty lower-left for typography",
   cosmiclens:
     "deep teal midnight atmosphere with a glowing circular magnifying glass revealing a starry galaxy in the upper-right, calm dark lower-left for typography",
+  monolith:
+    "moody dark misty ocean with a dramatic solitary dark rock spire rising in the center, overcast charcoal sky above and dark calm sea below",
+  sakura:
+    "bright pastel sky with pink cherry blossom sakura branches on the left and a soft snow-capped mountain peak on the upper right, serene daylight",
+  rainyglass:
+    "dark moody night city window covered in glistening raindrops, soft bokeh streetlights in deep charcoal shadow, calm dark atmosphere",
+  crimsonwood:
+    "dark charred rustic wood planks with glowing crimson and warm ember sparks rising from below, dramatic low-key lighting",
+  forestbridge:
+    "deep lush emerald forest wooden suspension bridge leading into misty trees with soft golden sunlight rays, calm left side for typography",
+  tealleaf:
+    "dark moody close-up tropical palm leaves with metallic teal highlights and deep black shadows, subtle bokeh particles",
+  amberstreet:
+    "moody rain-slicked night alley lit by glowing warm orange streetlights with a lone hooded silhouette walking away in the center",
+  coralghutra:
+    "dark smoky charcoal backdrop with subtle red-and-white keffiyeh fabric edge on the right and warm floating ember dust",
+  goldenhighway:
+    "warm sunset city highway traffic lights viewed through blurred chain-link fence bokeh with golden ember sparks",
+  oceanpaper:
+    "split dark black-and-cyan fluid marble ink upper half meeting crumpled deep cobalt blue paper texture in the lower half",
+  monstera:
+    "lush dark emerald tropical monstera and palm leaves overhead flat-lay with rich natural shadows",
+  asphalt:
+    "dark wet textured urban asphalt road with a few tiny green leaves and warm golden bokeh particles, clean dark center-left",
 };
 
 const NEGATIVE =

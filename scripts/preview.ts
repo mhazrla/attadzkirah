@@ -283,6 +283,100 @@ function previewBg(style: StyleId, slideIndex: number): string {
         <circle cx="760" cy="430" r="185" fill="#0D2C3A" stroke="#6EE7F9" stroke-width="10"/>
         <circle cx="720" cy="390" r="4" fill="#FFF"/><circle cx="810" cy="460" r="3" fill="#FFF"/><circle cx="780" cy="350" r="3" fill="#6EE7F9"/>
       </svg>`);
+
+    case "monolith":
+      return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+        <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#222727"/><stop offset=".6" stop-color="#3E4443"/><stop offset="1" stop-color="#191E1E"/></linearGradient></defs>
+        <rect width="1080" height="1350" fill="url(#sky)"/>
+        <rect x="0" y="900" width="1080" height="450" fill="#171C1C" opacity=".82"/>
+        <polygon points="540,310 665,1120 415,1120" fill="#141615"/>
+        <polygon points="540,310 600,1120 530,1120" fill="#232625" opacity=".7"/>
+      </svg>`);
+
+    case "sakura":
+      return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+        <defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C8DFEE"/><stop offset="1" stop-color="#F7EAEF"/></linearGradient></defs>
+        <rect width="1080" height="1350" fill="url(#s)"/>
+        <polygon points="500,660 880,260 1080,660" fill="#9BB2C4" opacity=".6"/>
+        <circle cx="140" cy="240" r="130" fill="#F4A7BA" opacity=".72"/>
+        <circle cx="90" cy="430" r="110" fill="#F7BAC9" opacity=".68"/>
+      </svg>`);
+
+    case "rainyglass":
+      return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+        <rect width="1080" height="1350" fill="#0B0E10"/>
+        <circle cx="240" cy="360" r="95" fill="#1F2933" opacity=".5"/>
+        <circle cx="820" cy="480" r="120" fill="#2A343D" opacity=".45"/>
+        <circle cx="320" cy="640" r="18" fill="#B91C1C" opacity=".4"/>
+        <circle cx="720" cy="590" r="14" fill="#FFD100" opacity=".35"/>
+      </svg>`);
+
+    case "crimsonwood":
+      return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+        <rect width="1080" height="1350" fill="#120806"/>
+        <radialGradient id="cw" cx=".5" cy=".5" r=".55"><stop offset="0" stop-color="#991B1B" stop-opacity=".75"/><stop offset="1" stop-color="#120806" stop-opacity="0"/></radialGradient>
+        <rect width="1080" height="1350" fill="url(#cw)"/>
+      </svg>`);
+
+    case "forestbridge":
+      return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+        <rect width="1080" height="1350" fill="#09120B"/>
+        <polygon points="480,120 600,120 820,1350 260,1350" fill="#2E3D26" opacity=".55"/>
+        <radialGradient id="fb" cx=".5" cy=".18" r=".45"><stop offset="0" stop-color="#D9F99D" stop-opacity=".45"/><stop offset="1" stop-color="#09120B" stop-opacity="0"/></radialGradient>
+        <rect width="1080" height="1350" fill="url(#fb)"/>
+      </svg>`);
+
+    case "tealleaf":
+      return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+        <rect width="1080" height="1350" fill="#040A0C"/>
+        <ellipse cx="780" cy="480" rx="460" ry="120" transform="rotate(-24 780 480)" fill="#134E4A" opacity=".55"/>
+        <ellipse cx="300" cy="960" rx="420" ry="110" transform="rotate(18 300 960)" fill="#0F766E" opacity=".4"/>
+      </svg>`);
+
+    case "amberstreet":
+      return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+        <rect width="1080" height="1350" fill="#120A06"/>
+        <radialGradient id="as" cx=".5" cy=".36" r=".48"><stop offset="0" stop-color="#EA580C" stop-opacity=".72"/><stop offset="1" stop-color="#120A06" stop-opacity="0"/></radialGradient>
+        <rect width="1080" height="1350" fill="url(#as)"/>
+        <path d="M430 880 C430 720 490 640 540 640 C590 640 650 720 650 880 Z" fill="#0B0F12" opacity=".9"/>
+      </svg>`);
+
+    case "coralghutra":
+      return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+        <rect width="1080" height="1350" fill="#0E0C0E"/>
+        <radialGradient id="cg" cx=".8" cy=".6" r=".5"><stop offset="0" stop-color="#991B1B" stop-opacity=".42"/><stop offset="1" stop-color="#0E0C0E" stop-opacity="0"/></radialGradient>
+        <rect width="1080" height="1350" fill="url(#cg)"/>
+      </svg>`);
+
+    case "goldenhighway":
+      return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+        <rect width="1080" height="1350" fill="#120E09"/>
+        <radialGradient id="gh" cx=".55" cy=".25" r=".5"><stop offset="0" stop-color="#F59E0B" stop-opacity=".55"/><stop offset="1" stop-color="#120E09" stop-opacity="0"/></radialGradient>
+        <rect width="1080" height="1350" fill="url(#gh)"/>
+      </svg>`);
+
+    case "oceanpaper":
+      return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+        <rect width="1080" height="1350" fill="#0B1318"/>
+        <polygon points="0,720 1080,620 1080,1350 0,1350" fill="#155E8A"/>
+        <circle cx="220" cy="240" r="180" fill="#38BDF8" opacity=".28"/>
+      </svg>`);
+
+    case "monstera":
+      return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+        <rect width="1080" height="1350" fill="#08120A"/>
+        <ellipse cx="260" cy="260" rx="220" ry="150" transform="rotate(-20 260 260)" fill="#365314" opacity=".65"/>
+        <ellipse cx="820" cy="340" rx="240" ry="160" transform="rotate(24 820 340)" fill="#4D7C0F" opacity=".55"/>
+        <ellipse cx="520" cy="1080" rx="320" ry="180" fill="#3F6212" opacity=".55"/>
+      </svg>`);
+
+    case "asphalt":
+      return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+        <rect width="1080" height="1350" fill="#111312"/>
+        <circle cx="760" cy="260" r="140" fill="#2A2E2C" opacity=".45"/>
+        <circle cx="840" cy="1040" r="12" fill="#FACC15" opacity=".35"/>
+        <circle cx="220" cy="960" r="8" fill="#84CC16" opacity=".4"/>
+      </svg>`);
   }
 }
 
