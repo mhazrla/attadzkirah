@@ -455,6 +455,7 @@ async function main(): Promise<void> {
   check("buildPage: accent rendered", page.html.includes('<span class="hl-accent">Istiqomah</span>'));
   check("buildPage: key phrase highlighted safely", page.html.includes('<strong class="hl-key">terpilih</strong> &lt;tag&gt;'));
   check("buildPage: fit script embedded", page.html.includes("data-box"));
+  check("buildPage: footer shows 4 social icons + @at-tadzkirahtv", page.html.includes("foot-soc") && page.html.includes("@at-tadzkirahtv"));
 
   const perSlidePage = buildPage({
     draft: draftWith(slides.slice(0, 2)),
@@ -555,6 +556,14 @@ async function main(): Promise<void> {
     check(`kajian: ${kStyle} includes partner logos`, kPage.html.includes("data:image/png;base64,L3"));
     check(`kajian: ${kStyle} includes speaker`, kPage.html.includes("Sultan Hasanuddin, Lc."));
     check(`kajian: ${kStyle} includes infaq`, kPage.html.includes("721-936-8687"));
+    check(
+      `kajian: ${kStyle} includes all 4 social icons`,
+      kPage.html.includes("soc-tt") &&
+        kPage.html.includes("soc-ig") &&
+        kPage.html.includes("soc-fb") &&
+        kPage.html.includes("soc-yt") &&
+        kPage.html.includes("@at-tadzkirahtv"),
+    );
     equal(`kajian: ${kStyle} has 2 selectors`, kPage.selectors.length, 2);
     const kThumb = await readFile(join(publicDir, "kajian-styles", `${kStyle}.jpg`));
     check(`kajian: ${kStyle} thumbnail exists`, kThumb.byteLength > 5_000);

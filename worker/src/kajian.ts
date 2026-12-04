@@ -104,6 +104,7 @@ const SVG_WA = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2C6
 const SVG_CAL = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`;
 const SVG_PIN = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>`;
 const SVG_BOOK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>`;
+const SVG_IG = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7.75 2h8.5A5.75 5.75 0 0 1 22 7.75v8.5A5.75 5.75 0 0 1 16.25 22h-8.5A5.75 5.75 0 0 1 2 16.25v-8.5A5.75 5.75 0 0 1 7.75 2zm0 2A3.75 3.75 0 0 0 4 7.75v8.5A3.75 3.75 0 0 0 7.75 20h8.5A3.75 3.75 0 0 0 20 16.25v-8.5A3.75 3.75 0 0 0 16.25 4h-8.5zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm5.25-2.5a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5z"/></svg>`;
 const SVG_FB = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4v-8.5z"/></svg>`;
 const SVG_YT = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.58 7.19a2.5 2.5 0 0 0-1.76-1.77C18.25 5 12 5 12 5s-6.25 0-7.82.42A2.5 2.5 0 0 0 2.42 7.19 26 26 0 0 0 2 12a26 26 0 0 0 .42 4.81 2.5 2.5 0 0 0 1.76 1.77C5.75 19 12 19 12 19s6.25 0 7.82-.42a2.5 2.5 0 0 0 1.76-1.77A26 26 0 0 0 22 12a26 26 0 0 0-.42-4.81zM10 15V9l5.2 3-5.2 3z"/></svg>`;
 const SVG_TT = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1v-3.5a6.37 6.37 0 0 0-.79-.05A6.34 6.34 0 0 0 3.15 15a6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.81a8.26 8.26 0 0 0 4.76 1.5V6.86a4.82 4.82 0 0 1-1-.17z"/></svg>`;
@@ -117,6 +118,18 @@ function partnerLogosHtml(partnerLogos: string[]): string {
     </div>`;
 }
 
+function socialRowHtml(social?: string): string {
+  const handle = esc(social || "@at-tadzkirahtv");
+  return `
+      <div class="kj-soc">
+        <span class="soc-ic soc-tt">${SVG_TT}</span>
+        <span class="soc-ic soc-ig">${SVG_IG}</span>
+        <span class="soc-ic soc-fb">${SVG_FB}</span>
+        <span class="soc-ic soc-yt">${SVG_YT}</span>
+        <span class="kj-handle">${handle}</span>
+      </div>`;
+}
+
 function footerBarHtml(
   poster: KajianPoster,
   partnerLogos: string[],
@@ -126,7 +139,6 @@ function footerBarHtml(
   const account = esc(poster.infaq?.account ?? "721-936-8687");
   const holder = esc(poster.infaq?.holder ?? "a.n. Masjid Jami At-Tadzkirah");
   const contact = esc(poster.contact ?? "0812-1010-0616");
-  const social = esc(poster.social ?? "@at-tadzkirahtv");
 
   return `
   <footer class="kj-footer kj-footer-${variant}">
@@ -150,12 +162,7 @@ function footerBarHtml(
     </div>
     <div class="kj-fcol">
       <div class="kj-flabel">Sosial Media :</div>
-      <div class="kj-soc">
-        <span class="soc-ic soc-fb">${SVG_FB}</span>
-        <span class="soc-ic soc-yt">${SVG_YT}</span>
-        <span class="soc-ic soc-tt">${SVG_TT}</span>
-        <span class="kj-handle">${social}</span>
-      </div>
+      ${socialRowHtml(poster.social)}
     </div>
   </footer>`;
 }
@@ -271,10 +278,7 @@ function renderWarmMosque(poster: KajianPoster, bgUrl: string | null, partnerLog
   <footer class="wm-strip">
     ${partnerLogosHtml(partnerLogos)}
     <div class="wm-strip-soc">
-      <span class="soc-ic">${SVG_FB}</span>
-      <span class="soc-ic">${SVG_TT}</span>
-      <span class="soc-ic">${SVG_YT}</span>
-      <span class="wm-handle">${esc(poster.social ?? "@at-tadzkirahtv")}</span>
+      ${socialRowHtml(poster.social)}
     </div>
   </footer>`;
 }
@@ -572,7 +576,7 @@ function renderTarbiyahSerif(poster: KajianPoster, bgUrl: string | null, partner
       <div class="ts-foot-bar">
         <span>${SVG_WA} ${esc(poster.contact ?? "0812-1010-0616")}</span>
         <span>${esc(poster.infaq?.bank ?? "BSI")} ${esc(poster.infaq?.account ?? "721-936-8687")}</span>
-        <span>${esc(poster.social ?? "@at-tadzkirahtv")}</span>
+        ${socialRowHtml(poster.social)}
       </div>
     </div>
   </div>`;
@@ -645,9 +649,8 @@ function renderNuzulMinimal(poster: KajianPoster, bgUrl: string | null, partnerL
     <div class="nz-foot">
       <div class="nz-logos">${partnerLogosHtml(partnerLogos)}</div>
       <div class="nz-foot-meta">
-        <span>${esc(poster.social ?? "@at-tadzkirahtv")}</span>
-        <span>WA ${esc(poster.contact ?? "0812-1010-0616")}</span>
-        <span>${esc(poster.infaq?.bank ?? "BSI")} ${esc(poster.infaq?.account ?? "721-936-8687")}</span>
+        ${socialRowHtml(poster.social)}
+        <span>WA ${esc(poster.contact ?? "0812-1010-0616")} · ${esc(poster.infaq?.bank ?? "BSI")} ${esc(poster.infaq?.account ?? "721-936-8687")}</span>
       </div>
     </div>
   </div>`;
@@ -683,6 +686,7 @@ function renderChalkBoard(poster: KajianPoster, bgUrl: string | null, partnerLog
         <div class="cb-meta-sep"></div>
         <div class="cb-meta-right">
           <div class="cb-logos">${partnerLogosHtml(partnerLogos)}</div>
+          ${socialRowHtml(poster.social)}
           <div class="cb-infaq">${esc(poster.infaq?.bank ?? "BSI")} ${esc(poster.infaq?.account ?? "721-936-8687")} · WA ${esc(poster.contact ?? "0812-1010-0616")}</div>
         </div>
       </div>
@@ -733,7 +737,7 @@ function renderStickerBold(poster: KajianPoster, bgUrl: string | null, partnerLo
     <div class="anb-foot-row">
       <div class="anb-pill-bar">
         <div class="anb-logos">${partnerLogosHtml(partnerLogos)}</div>
-        <span>${esc(poster.social ?? "@at-tadzkirahtv")}</span>
+        ${socialRowHtml(poster.social)}
         <span>${esc(poster.infaq?.bank ?? "BSI")} ${esc(poster.infaq?.account ?? "721-936-8687")}</span>
       </div>
       <div class="anb-live-pill">LIVE ${SVG_YT}</div>
@@ -793,7 +797,7 @@ function renderGrungeBook(poster: KajianPoster, bgUrl: string | null, partnerLog
     <div class="anb-foot-row">
       <div class="anb-pill-bar">
         <div class="anb-logos">${partnerLogosHtml(partnerLogos)}</div>
-        <span>${esc(poster.social ?? "@at-tadzkirahtv")}</span>
+        ${socialRowHtml(poster.social)}
       </div>
       <div class="anb-live-pill">LIVE ${SVG_YT}</div>
     </div>
@@ -869,7 +873,8 @@ body{background:#0b0f17;display:flex;flex-direction:column;gap:24px;align-items:
 .kj-fcol{display:flex;flex-direction:column;gap:7px}
 .kj-flabel{font-size:16px;font-weight:600;opacity:.75}
 .partner-logos{display:flex;align-items:center;gap:10px}
-.p-logo{width:40px;height:40px;object-fit:contain;filter:drop-shadow(0 2px 6px rgba(0,0,0,.35))}
+.p-logo{width:40px;height:40px;object-fit:contain;filter:brightness(0) invert(1) drop-shadow(0 2px 6px rgba(0,0,0,.35))}
+.kj-footer-light .p-logo,.anb-corner-tab img,.ts-logo-circle{filter:drop-shadow(0 1px 3px rgba(0,0,0,.14))}
 .kj-hl{color:#fde68a}
 .kj-s-swiss-dakwah .kj-hl{color:#c2410c}
 .kj-s-nuzul-minimal .kj-hl{color:#e2c7a4}
@@ -889,7 +894,7 @@ body{background:#0b0f17;display:flex;flex-direction:column;gap:24px;align-items:
 .kj-soc{display:flex;align-items:center;gap:7px}
 .soc-ic{width:24px;height:24px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0}
 .soc-ic svg{width:15px;height:15px}
-.soc-fb{background:#1877f2}.soc-yt{background:#dc2626}.soc-tt{background:#111827}
+.soc-fb{background:#1877f2}.soc-yt{background:#dc2626}.soc-tt{background:#18181b}.soc-ig{background:linear-gradient(135deg,#f59e0b,#ec4899,#8b5cf6)}
 .kj-handle{font-size:16px;font-weight:700;margin-left:4px;white-space:nowrap}
 
 /* 1. Midnight Lantern */
@@ -1121,7 +1126,7 @@ body{background:#0b0f17;display:flex;flex-direction:column;gap:24px;align-items:
 .kj-body-nuzul{padding:58px 66px 40px;text-align:left}
 .nz-top{display:flex;align-items:center;gap:18px}
 .nz-brand-sq{width:68px;height:68px;background:rgba(255,255,255,.16);border-radius:8px;display:flex;align-items:center;justify-content:center;padding:8px}
-.nz-brand-sq img{width:100%;height:100%;object-fit:contain}
+.nz-brand-sq img{width:100%;height:100%;object-fit:contain;filter:brightness(0) invert(1)}
 .nz-tag{font-size:22px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#fff}
 .nz-bar-short{width:78px;height:4px;background:#b99c7b;margin:10px 0}
 .nz-main{margin:auto 0;max-width:740px}

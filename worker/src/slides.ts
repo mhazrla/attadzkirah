@@ -136,6 +136,16 @@ function headerHtml(design: DesignSpec, handle: string, iconSrc: string): string
   return `<div class="top"><img class="logo" src="${iconSrc}" alt=""><span class="brand-sep"></span><span class="brand">${esc(BRAND.name)}</span></div>`;
 }
 
+function isLightHex(color: string): boolean | null {
+  const m = color.trim().match(/^#([0-9a-f]{6})$/i);
+  if (!m) return null;
+  const n = parseInt(m[1]!, 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.55;
+}
+
 function designVars(design: DesignSpec, slide: Slide, fallback: DesignSpec): string {
   const p = design.palette ?? fallback.palette;
   const baseSize = HL_SIZE[design.mainFont] ?? 94;
@@ -147,9 +157,17 @@ function designVars(design: DesignSpec, slide: Slide, fallback: DesignSpec): str
   const tilt = Number.isFinite(design.accentTiltDeg)
     ? Math.max(-8, Math.min(8, design.accentTiltDeg))
     : 0;
+  const bgHex = safeColor(p.bg, fallback.palette.bg);
+  const light = isLightHex(bgHex);
+  const logoFilter =
+    light === null
+      ? undefined
+      : light
+        ? "none"
+        : "brightness(0) invert(1)";
   const keyBg = safeColor(p.keyBg, fallback.palette.keyBg);
   return [
-    `--bg-color:${safeColor(p.bg, fallback.palette.bg)}`,
+    `--bg-color:${bgHex}`,
     `--fg-color:${safeColor(p.fg, fallback.palette.fg)}`,
     `--accent:${safeColor(p.accent, fallback.palette.accent)}`,
     `--key-bg:${keyBg}`,
@@ -157,13 +175,14 @@ function designVars(design: DesignSpec, slide: Slide, fallback: DesignSpec): str
     `--key-pad:${keyBg !== "transparent" ? "2px 8px" : "0"}`,
     `--sub-color:${safeColor(p.sub, fallback.palette.sub)}`,
     `--cite-color:${safeColor(p.cite, fallback.palette.cite)}`,
+    logoFilter ? `--logo-filter:${logoFilter}` : "",
     `--main-font:${FONT_STACK[design.mainFont] ?? FONT_STACK[fallback.mainFont]}`,
     `--accent-font:${FONT_STACK[design.accentFont] ?? FONT_STACK[fallback.accentFont]}`,
     `--accent-tilt:${tilt}deg`,
     `--hl-size:${size}px`,
     `--hl-spacing:${HL_SPACING[design.letterSpacing] ?? "0em"}`,
     `--hl-transform:${design.uppercase ? "uppercase" : "none"}`,
-  ].join(";");
+  ].filter(Boolean).join(";");
 }
 
 function slideHtml(
@@ -271,6 +290,12 @@ function slideHtml(
     `pos-${placement}`,
   ].join(" ");
 
+const FOOT_SOCIAL_ICONS =
+  `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1v-3.5a6.37 6.37 0 0 0-.79-.05A6.34 6.34 0 0 0 3.15 15a6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.81a8.26 8.26 0 0 0 4.76 1.5V6.86a4.82 4.82 0 0 1-1-.17z"/></svg>` +
+  `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.75 2h8.5A5.75 5.75 0 0 1 22 7.75v8.5A5.75 5.75 0 0 1 16.25 22h-8.5A5.75 5.75 0 0 1 2 16.25v-8.5A5.75 5.75 0 0 1 7.75 2zm0 2A3.75 3.75 0 0 0 4 7.75v8.5A3.75 3.75 0 0 0 7.75 20h8.5A3.75 3.75 0 0 0 20 16.25v-8.5A3.75 3.75 0 0 0 16.25 4h-8.5zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm5.25-2.5a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5z"/></svg>` +
+  `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4v-8.5z"/></svg>` +
+  `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.58 7.19a2.5 2.5 0 0 0-1.76-1.77C18.25 5 12 5 12 5s-6.25 0-7.82.42A2.5 2.5 0 0 0 2.42 7.19 26 26 0 0 0 2 12a26 26 0 0 0 .42 4.81 2.5 2.5 0 0 0 1.76 1.77C5.75 19 12 19 12 19s6.25 0 7.82-.42a2.5 2.5 0 0 0 1.76-1.77A26 26 0 0 0 22 12a26 26 0 0 0-.42-4.81zM10 15V9l5.2 3-5.2 3z"/></svg>`;
+
   return `
 <section class="${classes}" data-slide="${id}" style="${designVars(design, slide, fallback)}">
   ${bgDiv}
@@ -278,7 +303,7 @@ function slideHtml(
   <div class="pad">
     ${headerHtml(design, handle, input.logos.icon)}
     ${inner}
-    <div class="foot"><span>${esc(handle)}</span>${page}</div>
+    <div class="foot"><span class="foot-soc">${FOOT_SOCIAL_ICONS}<span>@at-tadzkirahtv</span></span>${page}</div>
   </div>
 </section>`;
 }

@@ -85,6 +85,8 @@ body{font-family:'Jakarta',system-ui,-apple-system,sans-serif;-webkit-font-smoot
 
 /* Footer variants */
 .foot{display:flex;justify-content:center;align-items:center;gap:14px;font-size:17px;font-weight:500;letter-spacing:.04em;color:var(--foot-color,rgba(255,255,255,.76));margin-top:12px;flex-shrink:0}
+.foot-soc{display:inline-flex;align-items:center;gap:7px}
+.foot-soc svg{width:15px;height:15px;opacity:.92;flex-shrink:0}
 .foot-sep{opacity:.45}
 .foot-page{font-weight:700;color:var(--accent,#FFE169)}
 .ftr-kraft-pill .foot{background:linear-gradient(165deg,#E7DAC5 0%,#D3BFA0 100%);color:#1E1710;padding:9px 24px;border-radius:14px;width:max-content;align-self:center;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.5)}
@@ -115,12 +117,12 @@ body{font-family:'Jakarta',system-ui,-apple-system,sans-serif;-webkit-font-smoot
 .arch-dark-photo{--logo-filter:brightness(0) invert(1);--brand-color:#FFFFFF;--foot-color:rgba(255,255,255,.78)}
 .arch-dark-photo .bg::after{background:linear-gradient(180deg,rgba(5,10,14,.14) 0%,rgba(5,10,14,.42) 46%,rgba(4,8,12,.92) 100%)}
 
-.arch-frosted-bottom{--logo-filter:brightness(0) saturate(100%) opacity(.88);--brand-color:#15201E;--foot-color:#2C3E3B;--grain-opacity:.035;--vignette:none}
+.arch-frosted-bottom{--logo-filter:none;--brand-color:#15201E;--foot-color:#2C3E3B;--grain-opacity:.035;--vignette:none}
 .arch-frosted-bottom .bg::after{background:linear-gradient(180deg,rgba(244,245,243,.04) 0%,rgba(244,245,243,.52) 40%,rgba(244,245,243,.92) 62%,#F4F5F3 100%)}
 .arch-frosted-bottom.pos-top-center .bg::after{background:linear-gradient(180deg,#F4F5F3 0%,rgba(244,245,243,.9) 42%,rgba(244,245,243,.42) 66%,rgba(244,245,243,.08) 100%)}
 .arch-frosted-bottom .body,.arch-frosted-bottom .translation,.arch-frosted-bottom .arabic,.arch-frosted-bottom .handles{color:#15201E}
 
-.arch-mist-top{--logo-filter:brightness(0) saturate(100%) opacity(.85);--brand-color:#1A2022;--foot-color:#FFFFFF;--grain-opacity:.04;--vignette:none}
+.arch-mist-top{--logo-filter:none;--brand-color:#1A2022;--foot-color:#FFFFFF;--grain-opacity:.04;--vignette:none}
 .arch-mist-top .bg{background-position:center bottom;filter:grayscale(100%) contrast(1.06)}
 .arch-mist-top .bg::after{background:linear-gradient(180deg,#E7EAEB 0%,#E7EAEB 42%,rgba(231,234,235,.72) 68%,rgba(231,234,235,.18) 100%)}
 .arch-mist-top .foot{text-shadow:0 1px 8px rgba(0,0,0,.55)}
@@ -137,7 +139,7 @@ body{font-family:'Jakarta',system-ui,-apple-system,sans-serif;-webkit-font-smoot
 .arch-mono-spotlight .bg{filter:grayscale(100%) contrast(1.24)}
 .arch-mono-spotlight .bg::after{background:radial-gradient(circle at 66% 24%,rgba(5,5,5,.04) 0%,rgba(5,5,5,.58) 54%,#050505 88%)}
 
-.arch-warm-white{--logo-filter:brightness(0) saturate(100%) opacity(.9);--brand-color:#151515;--foot-color:#1C1C1C;--grain-opacity:.025;--vignette:none}
+.arch-warm-white{--logo-filter:none;--brand-color:#151515;--foot-color:#1C1C1C;--grain-opacity:.025;--vignette:none}
 .arch-warm-white .bg{background-position:center bottom}
 .arch-warm-white .bg::after{background:linear-gradient(180deg,#FFFFFF 0%,#FFFFFF 52%,rgba(255,255,255,.8) 74%,rgba(255,255,255,.16) 100%)}
 .arch-warm-white .foot{text-shadow:0 1px 10px rgba(255,255,255,.9)}
@@ -149,7 +151,7 @@ body{font-family:'Jakarta',system-ui,-apple-system,sans-serif;-webkit-font-smoot
 .arch-silk-split .bg::after{background:linear-gradient(180deg,rgba(120,76,24,.08) 0%,rgba(248,246,243,.08) 38%,rgba(248,246,243,.92) 56%,#F8F6F3 100%)}
 .arch-silk-split .body,.arch-silk-split .translation,.arch-silk-split .arabic,.arch-silk-split .handles{color:#1E1915}
 
-.arch-editorial-panel{--logo-filter:brightness(0) saturate(100%) opacity(.92);--brand-color:#222222;--foot-color:#EDEDED;--grain-opacity:.025;--vignette:none}
+.arch-editorial-panel{--logo-filter:none;--brand-color:#222222;--foot-color:#EDEDED;--grain-opacity:.025;--vignette:none}
 .arch-editorial-panel .bg::after{background:linear-gradient(180deg,rgba(242,242,242,.42) 0%,rgba(242,242,242,.18) 42%,rgba(242,242,242,0) 72%)}
 .arch-editorial-panel .frame::before{content:"";position:absolute;top:112px;left:0;right:0;border-top:1.5px dashed rgba(70,70,70,.48);pointer-events:none;z-index:2}
 .arch-editorial-panel .frame::after{content:"✦";position:absolute;top:0;bottom:54px;left:56px;border-left:1.5px dashed rgba(70,70,70,.48);padding-top:98px;text-indent:-8px;font-size:15px;line-height:1;color:rgba(70,70,70,.68);pointer-events:none;z-index:2}
