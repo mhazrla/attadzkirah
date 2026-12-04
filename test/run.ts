@@ -543,6 +543,10 @@ async function main(): Promise<void> {
     const buf = await readFile(join(publicDir, "brand", logoName));
     check(`kajian: brand/${logoName} exists`, buf.byteLength > 1_000);
   }
+  for (let i = 1; i <= 5; i++) {
+    const buf = await readFile(join(publicDir, "kajian-bg", `bg-${i}.jpg`));
+    check(`kajian: kajian-bg/bg-${i}.jpg exists`, buf.byteLength > 10_000);
+  }
   for (const kStyle of KAJIAN_STYLE_IDS) {
     const kPage = buildKajianPage({
       poster: sampleKajian,

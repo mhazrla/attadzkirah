@@ -13,7 +13,7 @@ import { generateBackground, renderSlides } from "./render";
 import { BRAND, buildPage } from "./slides";
 import { pickStyle, STYLE_IDS, STYLE_LABELS, STYLE_PROMPTS } from "./styles";
 import { sendAlbum, sendDocumentBytes, sendMessage, editMessageText, downloadFile } from "./telegram";
-import type { CustomStyle, Draft, JobState, KajianPoster, Ratio, Slide, StyleId } from "./types";
+import type { CustomStyle, Draft, JobState, KajianPoster, KajianStyleId, Ratio, Slide, StyleId } from "./types";
 
 export interface JobPatch {
   status?: JobState["status"];
@@ -413,6 +413,27 @@ export function buildKajianMarkdown(poster: KajianPoster): string {
     .join("\n");
 }
 
+const KAJIAN_STOCK_BG: Record<KajianStyleId, string> = {
+  "warm-mosque": "/a/kajian-bg/bg-5.jpg",
+  "midnight-lantern": "/a/kajian-bg/bg-2.jpg",
+  "kitab-collage": "/a/kajian-bg/bg-4.jpg",
+  "tarbiyah-serif": "/a/kajian-bg/bg-1.jpg",
+  "tabligh-script": "/a/kajian-bg/bg-5.jpg",
+  "sabar-sky": "/a/kajian-bg/bg-4.jpg",
+  "nuzul-minimal": "/a/kajian-bg/bg-3.jpg",
+  "sticker-bold": "/a/kajian-bg/bg-3.jpg",
+  "grunge-book": "/a/kajian-bg/bg-2.jpg",
+};
+
+async function stockKajianBg(env: Env, style: KajianStyleId): Promise<string | null> {
+  try {
+    const asset = await assetBase64(env, KAJIAN_STOCK_BG[style]);
+    return dataUrl(asset.base64, "image/jpeg");
+  } catch {
+    return null;
+  }
+}
+
 async function runKajianJob(
   env: Env,
   job: JobState,
@@ -439,11 +460,17 @@ async function runKajianJob(
   if (!bg.dataUrl) {
     bg = await generateBackground(env, `${KAJIAN_FALLBACK_BG[resolvedKajianStyle]}, no text`);
   }
+  let usedStockBg = false;
+  let resolvedBgUrl = bg.dataUrl;
+  if (!resolvedBgUrl) {
+    resolvedBgUrl = await stockKajianBg(env, resolvedKajianStyle);
+    usedStockBg = Boolean(resolvedBgUrl);
+  }
   const kjAssets = await kajianLogos(env);
   const page = buildKajianPage({
     poster,
     style: resolvedKajianStyle,
-    bgDataUrl: bg.dataUrl,
+    bgDataUrl: resolvedBgUrl,
     fonts: await fonts(env),
     logoIcon: kjAssets.partners[0]!,
     partnerLogos: kjAssets.partners,
@@ -483,7 +510,11 @@ async function runKajianJob(
     `Title: ${poster.title}`,
     `Speaker: ${poster.speaker}`,
     `Style: ${styleLabel}`,
-    !bg.dataUrl && bg.error ? `Note: Background unavailable (${bg.error})` : "",
+    usedStockBg
+      ? "Background: bundled mosque photo (Flux quota reached)"
+      : !resolvedBgUrl && bg.error
+        ? `Note: Background unavailable (${bg.error})`
+        : "",
   ].filter(Boolean).join("\n");
 
   await status(summary);
