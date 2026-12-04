@@ -1,10 +1,11 @@
 import { assetBase64, dataUrl, type Env } from "./env";
-import { draftCarousel, draftKajian } from "./gemini";
+import { draftCarousel, draftKajian, designKajianBody } from "./gemini";
 import { verifyDraft } from "./dalil";
 import {
   buildKajianPage,
   KAJIAN_COMPOSITION_CUE,
   KAJIAN_FALLBACK_BG,
+  KAJIAN_STYLE_DESCRIPTIONS,
   KAJIAN_STYLE_LABELS,
   pickKajianStyle,
 } from "./kajian";
@@ -430,6 +431,19 @@ async function runKajianJob(
   await patch({ kajian: poster, status: "rendering" });
 
   const styleLabel = KAJIAN_STYLE_LABELS[resolvedKajianStyle];
+  await status(`Designing bespoke kajian poster in ${styleLabel}...`);
+  let customDesign: { html: string; css: string; footerVariant: "light" | "navy" | "dark" } | undefined;
+  try {
+    customDesign = await designKajianBody(
+      env,
+      poster,
+      styleLabel,
+      KAJIAN_STYLE_DESCRIPTIONS[resolvedKajianStyle],
+    );
+  } catch (error) {
+    console.warn("AI bespoke kajian designer fallback:", error instanceof Error ? error.message : String(error));
+  }
+
   await status(`Rendering kajian poster in ${styleLabel} (two sizes)...`);
 
   const bgPrompt = poster.bgPrompt
@@ -445,6 +459,7 @@ async function runKajianJob(
     logoIcon: kjAssets.partners[0]!,
     partnerLogos: kjAssets.partners,
     bismillahIcon: kjAssets.bismillah,
+    customDesign,
   });
 
   let shots;

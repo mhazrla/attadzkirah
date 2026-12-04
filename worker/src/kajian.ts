@@ -309,7 +309,7 @@ function renderKitabCollage(poster: KajianPoster, bgUrl: string | null, partnerL
             <p class="cl-quote-body">${esc(poster.dalil?.text ? `"${poster.dalil.text}"` : poster.subtitle ?? "")}</p>
             ${poster.dalil?.ref ? `<div class="cl-quote-ref">— ${esc(poster.dalil.ref)}</div>` : ""}
           </div>`
-        : `<div class="kj-spacer"></div>`
+        : ""
     }
     <div class="cl-speaker-banner">
       <div class="cl-bersama">BERSAMA</div>
@@ -977,37 +977,37 @@ body{background:#0b0f17;display:flex;flex-direction:column;gap:24px;align-items:
 .wm-strip-soc .soc-ic{background:#fff;color:#141417;border-radius:50%}
 .wm-handle{font-size:22px;font-weight:700;margin-left:6px}
 
-/* 3. Kitab Collage */
+/* 3. Kitab Collage — organic editorial paper & ink, zero SaaS cards */
 .kj-s-kitab-collage{color:#122543;background:#eceae4}
-.cl-corner-tape{position:absolute;top:0;left:0;width:150px;height:150px;background:linear-gradient(135deg,#8da4be 50%,transparent 51%);z-index:2;opacity:.9}
-.kj-body-collage{padding:48px 56px 28px;color:#122543}
-.cl-top-row{display:flex;align-items:center;justify-content:center;gap:18px}
-.cl-brush-pill{background:#122543;color:#fff;padding:14px 24px;border-radius:14px;transform:rotate(-2deg);display:inline-flex}
+.cl-corner-tape{position:absolute;top:0;left:0;width:130px;height:130px;background:linear-gradient(135deg,#8da4be 50%,transparent 51%);z-index:2;opacity:.85}
+.kj-body-collage{padding:54px 62px 34px;color:#122543;justify-content:flex-start;gap:22px}
+.cl-top-row{display:flex;align-items:center;gap:14px}
+.cl-brush-pill{color:#122543;display:inline-flex;align-items:center}
 .cl-brush-pill svg{width:34px;height:34px}
-.cl-tag{font-family:'Caveat',cursive;font-size:36px;font-weight:700;color:#1e3a5f;line-height:1}
-.cl-kitab-head{font-family:'Caveat',cursive;font-size:48px;font-weight:700;color:#122543;line-height:1}
-.cl-bab-pill{align-self:flex-start;margin-top:18px;background:#122543;color:#fff;padding:8px 28px;border-radius:12px;font-family:'Caveat',cursive;font-size:34px;font-weight:700;transform:rotate(-1deg)}
-.cl-title-wrap{margin-top:14px;max-width:680px}
-.cl-title{font-family:'Caveat',cursive;font-size:74px;font-weight:700;line-height:1.02;color:#0f2444;background:linear-gradient(180deg,transparent 48%,rgba(147,197,253,.45) 48%);display:inline;padding:0 6px}
-.kj-tk .cl-title{font-size:84px}
-.cl-underline{width:280px;height:6px;background:#122543;border-radius:999px;margin-top:12px}
-.cl-quote-card{position:relative;margin-top:22px;max-width:570px;background:#f7f5f0;border-radius:14px;padding:24px 28px 20px 36px;box-shadow:0 12px 28px rgba(15,23,42,.12);border:1px solid rgba(15,23,42,.08)}
-.cl-quote-mark{position:absolute;left:-14px;top:14px;width:44px;height:44px;border-radius:50%;background:#c2d4e8;color:#122543;font-family:'Fraunces',serif;font-size:36px;font-weight:900;display:flex;align-items:center;justify-content:center}
-.cl-quote-body{font-size:22px;line-height:1.45;color:#1e293b;font-weight:500}
-.cl-quote-ref{font-size:20px;font-weight:700;color:#0f2444;margin-top:8px}
-.cl-speaker-banner{background:#122543;color:#fff;border-radius:18px;padding:16px 28px;text-align:center;margin-top:18px;box-shadow:0 10px 24px rgba(18,37,67,.25)}
-.cl-bersama{font-size:19px;letter-spacing:.22em;color:#cbd5e1;font-weight:700}
-.cl-speaker-line{display:flex;align-items:center;justify-content:center;gap:14px;font-size:34px;font-weight:800;margin-top:2px;flex-wrap:wrap}
-.cl-honorific{font-family:'AmiriQuran',serif;font-size:30px;color:#fde68a;font-weight:400}
-.cl-info-card{background:#f5f3ee;border-radius:18px;padding:22px 28px;display:grid;grid-template-columns:1fr 2px 1fr;gap:24px;align-items:center;box-shadow:0 10px 24px rgba(15,23,42,.1);margin-top:14px}
-.cl-info-sep{height:96px;background:rgba(18,37,67,.18)}
-.cl-info-col{display:flex;align-items:flex-start;gap:16px}
-.cl-ic-circle{width:54px;height:54px;border-radius:50%;background:#122543;color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0}
-.cl-ic-circle svg{width:26px;height:26px}
-.cl-info-label{font-size:17px;font-weight:800;letter-spacing:.12em;color:#475569}
+.cl-tag{font-family:'Caveat',cursive;font-size:34px;font-weight:700;color:#1e3a5f;line-height:1}
+.cl-kitab-head{font-family:'Fraunces',serif;font-size:22px;font-weight:700;color:#334155;line-height:1.1}
+.cl-bab-pill{align-self:flex-start;background:#122543;color:#fff;padding:6px 22px;clip-path:polygon(2% 8%,99% 0%,97% 92%,0% 100%);font-family:'Caveat',cursive;font-size:32px;font-weight:700;transform:rotate(-1.2deg)}
+.cl-title-wrap{margin:auto 0;max-width:780px;padding:12px 0}
+.cl-title{font-family:'Fraunces',serif;font-size:calc(80px * var(--tscale,1));font-weight:900;line-height:1.02;letter-spacing:-.025em;color:#0f2444;background:linear-gradient(180deg,transparent 56%,rgba(147,197,253,.45) 56%);display:inline;padding:0 6px}
+.kj-tk .cl-title{font-size:calc(92px * var(--tscale,1))}
+.cl-underline{width:220px;height:5px;background:#122543;margin-top:16px}
+.cl-quote-card{position:relative;margin-top:14px;max-width:600px;background:rgba(255,255,255,.72);border-left:5px solid #122543;padding:18px 24px}
+.cl-quote-mark{display:none}
+.cl-quote-body{font-family:'Fraunces',serif;font-style:italic;font-size:22px;line-height:1.45;color:#1e293b}
+.cl-quote-ref{font-size:19px;font-weight:700;color:#0f2444;margin-top:6px}
+.cl-speaker-banner{border-top:2px solid #122543;border-bottom:2px solid rgba(18,37,67,.25);padding:14px 0;text-align:left;margin-top:8px}
+.cl-bersama{font-size:15px;letter-spacing:.22em;color:#475569;font-weight:800}
+.cl-speaker-line{display:flex;align-items:baseline;gap:14px;font-size:36px;font-weight:800;color:#0f2444;margin-top:2px;flex-wrap:wrap}
+.cl-honorific{font-family:'AmiriQuran',serif;font-size:30px;color:#1e3a5f;font-weight:400}
+.cl-info-card{padding:8px 0 4px;display:grid;grid-template-columns:1fr 2px 1fr;gap:28px;align-items:start}
+.cl-info-sep{height:82px;background:rgba(18,37,67,.2)}
+.cl-info-col{display:flex;align-items:flex-start;gap:14px}
+.cl-ic-circle{width:38px;height:38px;color:#122543;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:2px}
+.cl-ic-circle svg{width:28px;height:28px}
+.cl-info-label{font-size:15px;font-weight:800;letter-spacing:.16em;color:#475569}
 .cl-info-val{font-size:25px;font-weight:800;color:#0f2444;line-height:1.2;margin-top:2px}
 .cl-info-sub{font-size:19px;color:#334155;margin-top:2px}
-.cl-time-pill{display:inline-block;background:#122543;color:#fff;padding:5px 18px;border-radius:999px;font-size:20px;font-weight:700;margin-top:8px}
+.cl-time-pill{display:inline-block;background:#122543;color:#fff;padding:4px 16px;border-radius:4px;font-size:19px;font-weight:700;margin-top:8px}
 
 /* 4. Emerald Arch */
 .ea-arch-frame{position:absolute;inset:28px 34px 128px;border:2px solid rgba(251,191,36,.35);border-radius:480px 480px 24px 24px;z-index:2;pointer-events:none}
@@ -1179,7 +1179,7 @@ body{background:#0b0f17;display:flex;flex-direction:column;gap:24px;align-items:
 .anb-corner-tab{position:absolute;top:0;right:48px;z-index:4;background:#fff;padding:14px 16px 12px;border-radius:0 0 22px 22px;box-shadow:0 8px 20px rgba(0,0,0,.28)}
 .anb-corner-tab img{width:64px;height:64px;object-fit:contain;display:block}
 .kj-body-sticker{padding:70px 64px 40px}
-.sb-hero{display:flex;flex-direction:column;align-items:flex-start;max-width:780px}
+.sb-hero{display:flex;flex-direction:column;align-items:flex-start;max-width:780px;margin:auto 0}
 .sb-line-1,.sb-line-2{font-family:'Anton',sans-serif;font-size:112px;line-height:.94;text-transform:uppercase;color:#fff;-webkit-text-stroke:12px #1d4ed8;paint-order:stroke fill;filter:drop-shadow(0 8px 14px rgba(0,0,0,.45))}
 .kj-tk .sb-line-1,.kj-tk .sb-line-2{font-size:126px}
 .sb-yellow-pill{background:#facc15;color:#1e3a8a;font-size:28px;font-weight:900;padding:4px 22px;border-radius:12px;transform:rotate(-3deg);margin:6px 0 8px 4px;z-index:2;box-shadow:0 6px 14px rgba(0,0,0,.28)}
@@ -1209,6 +1209,27 @@ body{background:#0b0f17;display:flex;flex-direction:column;gap:24px;align-items:
 .gb-info-ic{width:34px;height:34px;border-radius:50%;background:#0284c7;color:#fff;font-family:'Fraunces',serif;font-style:italic;font-weight:900;display:inline-flex;align-items:center;justify-content:center;font-size:22px}
 `;
 
+function sanitizeAiHtml(raw: string, bgUrl: string | null, bismillahUrl: string): string {
+  return raw
+    .replace(/<script[\s\S]*?<\/script>/gi, "")
+    .replace(/<\/?(?:script|iframe|object|embed|link|meta|style)[^>]*>/gi, "")
+    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/javascript:/gi, "")
+    .replace(/\{\{BG_URL\}\}/g, bgUrl ?? "")
+    .replace(/\{\{BISMILLAH_URL\}\}/g, bismillahUrl);
+}
+
+function sanitizeAiCss(raw: string, bgUrl: string | null, bismillahUrl: string): string {
+  return raw
+    .replace(/<\/style/gi, "")
+    .replace(/@import[^;]*;?/gi, "")
+    .replace(/expression\s*\(/gi, "")
+    .replace(/javascript:/gi, "")
+    .replace(/url\(\s*['"]?\s*https?:[^)]+\)/gi, "none")
+    .replace(/\{\{BG_URL\}\}/g, bgUrl ?? "")
+    .replace(/\{\{BISMILLAH_URL\}\}/g, bismillahUrl);
+}
+
 export function buildKajianPage(input: {
   poster: KajianPoster;
   style: KajianStyleId;
@@ -1217,6 +1238,7 @@ export function buildKajianPage(input: {
   logoIcon: string;
   partnerLogos?: string[];
   bismillahIcon?: string;
+  customDesign?: { html: string; css: string; footerVariant: "light" | "navy" | "dark" };
 }): { html: string; selectors: Array<{ id: string; name: string }> } {
   const fontCss = `
 @font-face{font-family:'AmiriQuran';src:url('${input.fonts.arabic}') format('woff2');font-weight:400;font-display:block}
@@ -1231,14 +1253,19 @@ export function buildKajianPage(input: {
 
   const logosList = input.partnerLogos?.length ? input.partnerLogos : [input.logoIcon];
   const bismillah = input.bismillahIcon || input.logoIcon;
-  const inner = renderInner(input.poster, input.style, input.bgDataUrl, logosList, bismillah);
+  const inner = input.customDesign
+    ? `<div class="ai-stage">${sanitizeAiHtml(input.customDesign.html, input.bgDataUrl, bismillah)}</div>${footerBarHtml(input.poster, logosList, input.customDesign.footerVariant)}`
+    : renderInner(input.poster, input.style, input.bgDataUrl, logosList, bismillah);
+  const extraCss = input.customDesign
+    ? `\n.ai-stage{position:relative;flex:1;display:flex;flex-direction:column;overflow:hidden}\n${sanitizeAiCss(input.customDesign.css, input.bgDataUrl, bismillah)}`
+    : "";
   const cls = `kj-canvas kj-s-${input.style}`;
   const tscale = titleScale(input.poster.title);
   const html = `<!doctype html>
 <html lang="id">
 <head>
 <meta charset="utf-8" />
-<style>${fontCss}\n${KAJIAN_CSS}</style>
+<style>${fontCss}\n${KAJIAN_CSS}${extraCss}</style>
 </head>
 <body style="--tscale:${tscale}">
   <section id="kajian-ig" class="${cls} kj-ig">${inner}</section>

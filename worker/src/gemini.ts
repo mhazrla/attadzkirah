@@ -1068,3 +1068,131 @@ export async function draftKajian(
   }
   throw new DraftError(lastError);
 }
+
+const KAJIAN_DESIGN_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    html: { type: "STRING" },
+    css: { type: "STRING" },
+    footerVariant: { type: "STRING", enum: ["light", "navy", "dark"] },
+  },
+  required: ["html", "css", "footerVariant"],
+} as const;
+
+const KAJIAN_DESIGN_SYSTEM = `You are a senior Islamic graphic designer (Photoshop/Illustrator craft) designing a bespoke 1080px-wide poster body in HTML+CSS+inline SVG.
+You are NOT building a SaaS web page or a card dashboard. Design like a real print/social da'wah poster artist.
+
+AVAILABLE BUNDLED FONTS (already loaded via @font-face):
+- 'Fraunces' (editorial high-contrast serif, 300-900)
+- 'Anton' (tall condensed impact display)
+- 'Bebas' (clean condensed uppercase display)
+- 'Jakarta' (clean modern geometric sans, 200-800)
+- 'Pinyon' (sweeping calligraphic script)
+- 'Sacramento' (elegant thin script)
+- 'Caveat' (organic hand-lettered brush)
+- 'Kaushan' (bold brush script)
+- 'AmiriQuran' (Arabic calligraphy / honorifics, use dir="rtl")
+
+AVAILABLE PLACEHOLDERS (use verbatim in src or url()):
+- {{BG_URL}} — the AI-generated atmospheric background photo (put in background-image:url('{{BG_URL}}') on a .ai-bg layer).
+- {{BISMILLAH_URL}} — square Kufi Bismillah transparent PNG (render once in a tasteful corner or top seal, tint with CSS filter: brightness(0) invert(1) on dark or none on light).
+
+STRICT CONTAINER & ANTI-SLOP RULES:
+1. Your html is placed inside <div class="ai-stage"> which fills flex:1 above the precision 4-column footer bar (do NOT render a <footer>, logos, WA number, BSI account, or social handles — the precision footer handles those automatically).
+2. .ai-stage is 1080px wide and sits inside both 1080x1350 (.kj-ig) and 1080x1920 (.kj-tk). Use flex-direction: column; justify-content: space-between or margin: auto 0 on the hero block so there is NEVER a dead empty gap in the middle!
+3. NO SaaS cards, NO uniform rounded-rectangle boxes (border-radius: 16px/18px) wrapping speaker/date/venue! Place typography directly on the atmospheric canvas with directional scrims, hairline dividers, clip-path torn/slanted ribbons, or inline SVG brush strokes.
+4. Use Taste Skill + UI/UX Pro Max:
+   - Ban pure #000000 black; use rich off-black (#12151c, #18181b) or deep editorial tones.
+   - Strong scale contrast: huge display title (76-118px, line-height 0.94-1.04, letter-spacing -0.025em) with 1-2 words highlighted in a restrained accent color, paired with tracked uppercase micro-labels (0.18em).
+   - Never truncate or omit the provided title, speaker, date, time, or venue.
+5. Security: NO <script>, NO event handlers (onclick=), NO external http/https URLs.`;
+
+/**
+ * Ask gemini-3.5-flash-lite to compose a bespoke, non-template poster body
+ * (HTML + CSS + inline SVG) tailored to the kajian data and chosen style mood.
+ */
+export async function designKajianBody(
+  env: Env,
+  poster: KajianPoster,
+  styleLabel: string,
+  styleDesc: string,
+): Promise<{ html: string; css: string; footerVariant: "light" | "navy" | "dark" }> {
+  const models = modelChain(env);
+  let lastError = "Could not design bespoke kajian poster";
+
+  const dataSummary = JSON.stringify({
+    tag: poster.tag,
+    scheduleTag: poster.scheduleTag,
+    kicker: poster.kicker,
+    title: poster.title,
+    subtitle: poster.subtitle,
+    speaker: poster.speaker,
+    speakerHonorific: poster.speakerHonorific,
+    kitab: poster.kitab,
+    dalil: poster.dalil,
+    date: poster.date,
+    hijriDate: poster.hijriDate,
+    time: poster.time,
+    venue: poster.venue,
+    address: poster.address,
+  });
+
+  const prompt = `Design a unique, non-slop poster body for this Kajian event.
+Style mood direction: ${styleLabel} — ${styleDesc}
+
+Kajian data (render ALL non-empty fields accurately in Indonesian/Arabic):
+${dataSummary}`;
+
+  for (const model of models) {
+    try {
+      const body: Record<string, unknown> = {
+        systemInstruction: { parts: [{ text: KAJIAN_DESIGN_SYSTEM }] },
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: 0.7,
+          maxOutputTokens: 8192,
+          responseMimeType: "application/json",
+          responseSchema: KAJIAN_DESIGN_SCHEMA,
+          thinkingConfig: { thinkingLevel: "minimal" },
+        },
+      };
+      let { res, data } = await sendWithRotation(model, env, body);
+      if (res.status === 400 && /thinking/i.test(data.error?.message ?? "")) {
+        delete (body.generationConfig as Record<string, unknown>).thinkingConfig;
+        ({ res, data } = await sendWithRotation(model, env, body));
+      }
+      if (!res.ok) throw new Error(`${model}: HTTP ${res.status} ${data.error?.message ?? ""}`.trim());
+
+      const text = (data.candidates?.[0]?.content?.parts ?? [])
+        .filter((part) => !(part as { thought?: boolean }).thought)
+        .map((part) => part.text ?? "")
+        .join("");
+      const parsed = JSON.parse(text) as {
+        html?: string;
+        css?: string;
+        footerVariant?: string;
+      };
+      const html = (parsed.html ?? "").trim();
+      const css = (parsed.css ?? "").trim();
+      if (!html || !css) throw new Error("Empty HTML/CSS returned");
+
+      const firstTitleWord = poster.title.trim().split(/\s+/)[0] ?? "";
+      if (
+        (firstTitleWord && !html.toLowerCase().includes(firstTitleWord.toLowerCase())) ||
+        !html.toLowerCase().includes(poster.venue.trim().split(/\s+/)[0]?.toLowerCase() ?? "")
+      ) {
+        throw new Error("Bespoke HTML omitted required kajian fields");
+      }
+
+      const footerVariant: "light" | "navy" | "dark" =
+        parsed.footerVariant === "light" || parsed.footerVariant === "navy"
+          ? parsed.footerVariant
+          : "dark";
+
+      return { html, css, footerVariant };
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : String(error);
+    }
+  }
+  throw new DraftError(lastError);
+}
