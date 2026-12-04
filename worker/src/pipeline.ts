@@ -38,7 +38,7 @@ let fontCache: {
   signature: string;
 } | null = null;
 let logoCache: { icon: string } | null = null;
-let kajianLogoCache: string[] | null = null;
+let kajianLogoCache: { partners: string[]; bismillah: string } | null = null;
 
 async function fonts(env: Env) {
   if (!fontCache) {
@@ -79,20 +79,24 @@ async function logos(env: Env) {
   return logoCache;
 }
 
-async function kajianLogos(env: Env): Promise<string[]> {
+async function kajianLogos(env: Env): Promise<{ partners: string[]; bismillah: string }> {
   if (!kajianLogoCache) {
-    const [base, p1, p2, p3] = await Promise.all([
+    const [base, p1, p2, p3, bis] = await Promise.all([
       logos(env),
       assetBase64(env, "/a/brand/kajian-logo-1.png"),
       assetBase64(env, "/a/brand/kajian-logo-2.png"),
       assetBase64(env, "/a/brand/kajian-logo-3.png"),
+      assetBase64(env, "/a/brand/bismillah-kufi.png"),
     ]);
-    kajianLogoCache = [
-      base.icon,
-      dataUrl(p1.base64, "image/png"),
-      dataUrl(p2.base64, "image/png"),
-      dataUrl(p3.base64, "image/png"),
-    ];
+    kajianLogoCache = {
+      partners: [
+        base.icon,
+        dataUrl(p1.base64, "image/png"),
+        dataUrl(p2.base64, "image/png"),
+        dataUrl(p3.base64, "image/png"),
+      ],
+      bismillah: dataUrl(bis.base64, "image/png"),
+    };
   }
   return kajianLogoCache;
 }
@@ -432,14 +436,15 @@ async function runKajianJob(
     ? `${poster.bgPrompt}, ${KAJIAN_COMPOSITION_CUE[resolvedKajianStyle]}`
     : KAJIAN_FALLBACK_BG[resolvedKajianStyle];
   const bg = await generateBackground(env, `${bgPrompt}, no text, no letters, no watermark`);
-  const partnerLogos = await kajianLogos(env);
+  const kjAssets = await kajianLogos(env);
   const page = buildKajianPage({
     poster,
     style: resolvedKajianStyle,
     bgDataUrl: bg.dataUrl,
     fonts: await fonts(env),
-    logoIcon: partnerLogos[0]!,
-    partnerLogos,
+    logoIcon: kjAssets.partners[0]!,
+    partnerLogos: kjAssets.partners,
+    bismillahIcon: kjAssets.bismillah,
   });
 
   let shots;

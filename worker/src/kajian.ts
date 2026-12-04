@@ -167,12 +167,12 @@ function footerBarHtml(
   </footer>`;
 }
 
-function renderMidnightLantern(poster: KajianPoster, bgUrl: string | null, partnerLogos: string[]): string {
+function renderMidnightLantern(poster: KajianPoster, bgUrl: string | null, partnerLogos: string[], bismillahIcon: string): string {
   const bgStyle = bgUrl ? `background-image:url('${bgUrl}')` : "";
   return `
   <div class="kj-bg" style="${bgStyle}"></div>
   <div class="kj-scrim kj-scrim-midnight"></div>
-  <div class="bismillah-ribbon"><span>﷽</span></div>
+  <div class="bismillah-ribbon"><img src="${bismillahIcon}" alt="Bismillah" /></div>
   <div class="kj-body kj-body-midnight">
     <div class="kj-top-center">
       <div class="kj-tag">${esc(poster.tag)}</div>
@@ -809,32 +809,37 @@ function renderInner(
   style: KajianStyleId,
   bgUrl: string | null,
   partnerLogos: string[],
+  bismillahIcon: string,
 ): string {
+  const seal =
+    style === "midnight-lantern"
+      ? ""
+      : `<div class="kj-bismillah-seal"><img src="${bismillahIcon}" alt="Bismillah" /></div>`;
   switch (style) {
     case "midnight-lantern":
-      return renderMidnightLantern(poster, bgUrl, partnerLogos);
+      return renderMidnightLantern(poster, bgUrl, partnerLogos, bismillahIcon);
     case "warm-mosque":
-      return renderWarmMosque(poster, bgUrl, partnerLogos);
+      return seal + renderWarmMosque(poster, bgUrl, partnerLogos);
     case "kitab-collage":
-      return renderKitabCollage(poster, bgUrl, partnerLogos);
+      return seal + renderKitabCollage(poster, bgUrl, partnerLogos);
     case "emerald-arch":
-      return renderEmeraldArch(poster, bgUrl, partnerLogos);
+      return seal + renderEmeraldArch(poster, bgUrl, partnerLogos);
     case "swiss-dakwah":
-      return renderSwissDakwah(poster, bgUrl, partnerLogos);
+      return seal + renderSwissDakwah(poster, bgUrl, partnerLogos);
     case "obsidian-gold":
-      return renderObsidianGold(poster, bgUrl, partnerLogos);
+      return seal + renderObsidianGold(poster, bgUrl, partnerLogos);
     case "tarbiyah-serif":
-      return renderTarbiyahSerif(poster, bgUrl, partnerLogos);
+      return seal + renderTarbiyahSerif(poster, bgUrl, partnerLogos);
     case "tabligh-script":
-      return renderTablighScript(poster, bgUrl, partnerLogos);
+      return seal + renderTablighScript(poster, bgUrl, partnerLogos);
     case "nuzul-minimal":
-      return renderNuzulMinimal(poster, bgUrl, partnerLogos);
+      return seal + renderNuzulMinimal(poster, bgUrl, partnerLogos);
     case "chalk-board":
-      return renderChalkBoard(poster, bgUrl, partnerLogos);
+      return seal + renderChalkBoard(poster, bgUrl, partnerLogos);
     case "sticker-bold":
-      return renderStickerBold(poster, bgUrl, partnerLogos);
+      return seal + renderStickerBold(poster, bgUrl, partnerLogos);
     case "grunge-book":
-      return renderGrungeBook(poster, bgUrl, partnerLogos);
+      return seal + renderGrungeBook(poster, bgUrl, partnerLogos);
   }
 }
 
@@ -873,8 +878,18 @@ body{background:#0b0f17;display:flex;flex-direction:column;gap:24px;align-items:
 .kj-fcol{display:flex;flex-direction:column;gap:7px}
 .kj-flabel{font-size:16px;font-weight:600;opacity:.75}
 .partner-logos{display:flex;align-items:center;gap:10px}
-.p-logo{width:40px;height:40px;object-fit:contain;filter:brightness(0) invert(1) drop-shadow(0 2px 6px rgba(0,0,0,.35))}
+.p-logo{width:40px;height:40px;object-fit:contain;filter:drop-shadow(0 0 2px rgba(255,255,255,.32)) drop-shadow(0 2px 6px rgba(0,0,0,.45))}
 .kj-footer-light .p-logo,.anb-corner-tab img,.ts-logo-circle{filter:drop-shadow(0 1px 3px rgba(0,0,0,.14))}
+.kj-bismillah-seal{position:absolute;top:46px;right:52px;z-index:4;width:58px;height:58px;opacity:.88;pointer-events:none}
+.kj-bismillah-seal img{width:100%;height:100%;object-fit:contain;filter:brightness(0) invert(1)}
+.kj-s-warm-mosque .kj-bismillah-seal img,.kj-s-emerald-arch .kj-bismillah-seal img,.kj-s-obsidian-gold .kj-bismillah-seal img{filter:brightness(0) invert(1) sepia(1) saturate(2.5) hue-rotate(6deg)}
+.kj-s-kitab-collage .kj-bismillah-seal img,.kj-s-swiss-dakwah .kj-bismillah-seal img{filter:none;opacity:.85}
+.kj-s-tarbiyah-serif .kj-bismillah-seal,.kj-s-tabligh-script .kj-bismillah-seal{top:120px;right:56px}
+.kj-s-sticker-bold .kj-bismillah-seal,.kj-s-grunge-book .kj-bismillah-seal{top:128px;right:58px}
+.kj-s-swiss-dakwah .kj-bismillah-seal{top:96px;right:62px}
+.kj-s-obsidian-gold .kj-bismillah-seal{top:108px;right:64px}
+.kj-s-emerald-arch .kj-bismillah-seal{top:48px;left:50%;transform:translateX(-50%);right:auto;width:48px;height:48px}
+.kj-s-emerald-arch .kj-body-emerald{padding-top:110px}
 .kj-hl{color:#fde68a}
 .kj-s-swiss-dakwah .kj-hl{color:#c2410c}
 .kj-s-nuzul-minimal .kj-hl{color:#e2c7a4}
@@ -892,13 +907,14 @@ body{background:#0b0f17;display:flex;flex-direction:column;gap:24px;align-items:
 .kj-acc strong{font-size:19px;font-weight:800;white-space:nowrap}
 .kj-acc small{font-size:13px;opacity:.78}
 .kj-soc{display:flex;align-items:center;gap:7px}
-.soc-ic{width:24px;height:24px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0}
+.soc-ic{width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0}
 .soc-ic svg{width:15px;height:15px}
 .soc-fb{background:#1877f2}.soc-yt{background:#dc2626}.soc-tt{background:#18181b}.soc-ig{background:linear-gradient(135deg,#f59e0b,#ec4899,#8b5cf6)}
 .kj-handle{font-size:16px;font-weight:700;margin-left:4px;white-space:nowrap}
 
 /* 1. Midnight Lantern */
-.bismillah-ribbon{position:absolute;top:0;left:36px;z-index:4;background:#efe6d5;color:#18181b;padding:12px 12px 10px;border-radius:0 0 8px 8px;font-family:'AmiriQuran',serif;font-size:21px;line-height:1.1;box-shadow:0 6px 16px rgba(0,0,0,.32)}
+.bismillah-ribbon{position:absolute;top:0;left:36px;z-index:4;background:#efe6d5;padding:12px 12px 10px;border-radius:0 0 8px 8px;box-shadow:0 6px 16px rgba(0,0,0,.32)}
+.bismillah-ribbon img{width:44px;height:44px;object-fit:contain;display:block}
 .kj-body-midnight{align-items:center;text-align:center;justify-content:flex-start;gap:24px}
 .kj-top-center{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;padding:0 110px}
 .kj-tag{font-size:20px;font-weight:600;letter-spacing:.26em;text-transform:uppercase;color:#e2e8f0}
@@ -958,7 +974,7 @@ body{background:#0b0f17;display:flex;flex-direction:column;gap:24px;align-items:
 .wm-strip{position:relative;z-index:3;background:#141417;padding:18px 48px;display:flex;align-items:center;justify-content:space-between}
 .kj-tk .wm-strip{padding:24px 48px 40px}
 .wm-strip-soc{display:flex;align-items:center;gap:10px;color:#fff}
-.wm-strip-soc .soc-ic{background:#fff;color:#09090b;border-radius:6px}
+.wm-strip-soc .soc-ic{background:#fff;color:#141417;border-radius:50%}
 .wm-handle{font-size:22px;font-weight:700;margin-left:6px}
 
 /* 3. Kitab Collage */
@@ -1200,6 +1216,7 @@ export function buildKajianPage(input: {
   fonts: BuildInput["fonts"];
   logoIcon: string;
   partnerLogos?: string[];
+  bismillahIcon?: string;
 }): { html: string; selectors: Array<{ id: string; name: string }> } {
   const fontCss = `
 @font-face{font-family:'AmiriQuran';src:url('${input.fonts.arabic}') format('woff2');font-weight:400;font-display:block}
@@ -1213,7 +1230,8 @@ export function buildKajianPage(input: {
 @font-face{font-family:'Sacramento';src:url('${input.fonts.signature}') format('woff2');font-weight:400;font-display:block}`;
 
   const logosList = input.partnerLogos?.length ? input.partnerLogos : [input.logoIcon];
-  const inner = renderInner(input.poster, input.style, input.bgDataUrl, logosList);
+  const bismillah = input.bismillahIcon || input.logoIcon;
+  const inner = renderInner(input.poster, input.style, input.bgDataUrl, logosList, bismillah);
   const cls = `kj-canvas kj-s-${input.style}`;
   const tscale = titleScale(input.poster.title);
   const html = `<!doctype html>

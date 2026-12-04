@@ -121,6 +121,7 @@ async function main(): Promise<void> {
     `data:image/png;base64,${await b64("worker/public/brand/kajian-logo-2.png")}`,
     `data:image/png;base64,${await b64("worker/public/brand/kajian-logo-3.png")}`,
   ];
+  const bismillahIcon = `data:image/png;base64,${await b64("worker/public/brand/bismillah-kufi.png")}`;
 
   for (const style of KAJIAN_STYLE_IDS) {
     const page = buildKajianPage({
@@ -130,6 +131,7 @@ async function main(): Promise<void> {
       fonts,
       logoIcon: partnerLogos[0]!,
       partnerLogos,
+      bismillahIcon,
     });
     await writeFile(join(out, `kajian-${style}.html`), page.html, "utf8");
   }

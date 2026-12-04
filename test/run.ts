@@ -539,7 +539,7 @@ async function main(): Promise<void> {
     caption: "Hadirilah Kajian Rutin Ilmiah bersama Ustadz Sultan Hasanuddin, Lc.",
     hashtags: ["#kajian", "#attadzkirahtv"],
   };
-  for (const logoName of ["kajian-logo-1.png", "kajian-logo-2.png", "kajian-logo-3.png"]) {
+  for (const logoName of ["kajian-logo-1.png", "kajian-logo-2.png", "kajian-logo-3.png", "bismillah-kufi.png"]) {
     const buf = await readFile(join(publicDir, "brand", logoName));
     check(`kajian: brand/${logoName} exists`, buf.byteLength > 1_000);
   }
@@ -551,8 +551,10 @@ async function main(): Promise<void> {
       fonts,
       logoIcon: logos.icon,
       partnerLogos: [logos.icon, "data:image/png;base64,L1", "data:image/png;base64,L2", "data:image/png;base64,L3"],
+      bismillahIcon: "data:image/png;base64,BISMILLAH",
     });
     check(`kajian: ${kStyle} renders class`, kPage.html.includes(`kj-s-${kStyle}`));
+    check(`kajian: ${kStyle} includes bismillah kufi`, kPage.html.includes("data:image/png;base64,BISMILLAH"));
     check(`kajian: ${kStyle} includes partner logos`, kPage.html.includes("data:image/png;base64,L3"));
     check(`kajian: ${kStyle} includes speaker`, kPage.html.includes("Sultan Hasanuddin, Lc."));
     check(`kajian: ${kStyle} includes infaq`, kPage.html.includes("721-936-8687"));

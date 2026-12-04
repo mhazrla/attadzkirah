@@ -85,8 +85,9 @@ body{font-family:'Jakarta',system-ui,-apple-system,sans-serif;-webkit-font-smoot
 
 /* Footer variants */
 .foot{display:flex;justify-content:center;align-items:center;gap:14px;font-size:17px;font-weight:500;letter-spacing:.04em;color:var(--foot-color,rgba(255,255,255,.76));margin-top:12px;flex-shrink:0}
-.foot-soc{display:inline-flex;align-items:center;gap:7px}
-.foot-soc svg{width:15px;height:15px;opacity:.92;flex-shrink:0}
+.foot-soc{display:inline-flex;align-items:center;gap:6px}
+.foot-soc-ic{width:20px;height:20px;border-radius:50%;border:1.5px solid currentColor;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.foot-soc-ic svg{width:11px;height:11px}
 .foot-sep{opacity:.45}
 .foot-page{font-weight:700;color:var(--accent,#FFE169)}
 .ftr-kraft-pill .foot{background:linear-gradient(165deg,#E7DAC5 0%,#D3BFA0 100%);color:#1E1710;padding:9px 24px;border-radius:14px;width:max-content;align-self:center;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.5)}
