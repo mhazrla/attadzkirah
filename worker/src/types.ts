@@ -178,6 +178,8 @@ export interface KajianPoster {
   kicker?: string;
   /** Main kajian title / theme. */
   title: string;
+  /** Key words from title selected by AI for accent highlighting. */
+  highlightWords?: string;
   /** Optional subtitle, e.g. "Bab: Al-Quran & Tafsir". */
   subtitle?: string;
   /** Speaker name without honorific, e.g. "Ustadz Sultan Hasanuddin, Lc.". */

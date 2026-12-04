@@ -874,6 +874,7 @@ const KAJIAN_SCHEMA = {
     scheduleTag: { type: "STRING" },
     kicker: { type: "STRING" },
     title: { type: "STRING" },
+    highlightWords: { type: "STRING" },
     subtitle: { type: "STRING" },
     speaker: { type: "STRING" },
     speakerHonorific: { type: "STRING" },
@@ -931,6 +932,7 @@ RULES
 - If the user explicitly provides different venue, contact, bank/infaq, or social details, ALWAYS use the user's values instead.
 - If a date is given without a Hijri date, you may leave hijriDate empty unless clearly stated.
 - Keep title punchy and scannable for a poster (no emoji, no excessive punctuation).
+- highlightWords: pick 1-3 exact contiguous words from title to highlight in accent color (e.g. "Ahli Tauhid" from "Surat Terbuka untuk Ahli Tauhid").
 - Anti-Slop Title & Subtitle: Keep title to 3-7 impactful words so display typography scales heroically. NEVER invent generic AI filler subtitles (like "Menjaga dan Memurnikan Aqidah di Akhir Zaman") — only populate subtitle if the user's input actually includes a subtitle, bab, or topic clarifier.
 - speakerHonorific should be Arabic like "حفظه الله تعالى" or "حفظه الله" (unless the user specifies otherwise).
 - If the kajian studies a specific book/kitab, populate kitab.title (and kitab.author if known/mentioned).
@@ -1036,6 +1038,7 @@ export async function draftKajian(
         scheduleTag: clean(parsed.scheduleTag) || undefined,
         kicker: clean(parsed.kicker) || undefined,
         title,
+        highlightWords: clean(parsed.highlightWords) || undefined,
         subtitle: clean(parsed.subtitle) || undefined,
         speaker: clean(parsed.speaker) || "Ustadz Pemateri",
         speakerHonorific: clean(parsed.speakerHonorific) || "حفظه الله تعالى",

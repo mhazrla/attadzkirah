@@ -184,7 +184,7 @@ function renderMidnightLantern(poster: KajianPoster, bgUrl: string | null, partn
     </div>
     <div class="kj-hero-center">
       ${poster.kicker ? `<div class="kj-kicker">${esc(poster.kicker)}</div>` : ""}
-      <h1 class="kj-title-serif">${accentTitleHtml(poster.title)}</h1>
+      <h1 class="kj-title-serif">${accentTitleHtml(poster.title, poster.highlightWords)}</h1>
       ${poster.subtitle ? `<div class="kj-subtitle-italic">${esc(poster.subtitle)}</div>` : ""}
       <div class="kj-rule-short"></div>
       <div class="kj-bersama-label">BERSAMA</div>
@@ -355,7 +355,7 @@ function renderEmeraldArch(poster: KajianPoster, bgUrl: string | null, partnerLo
     </div>
     <div class="ea-center">
       ${poster.kicker ? `<div class="ea-kicker">${esc(poster.kicker)}</div>` : ""}
-      <h1 class="ea-title">${accentTitleHtml(poster.title)}</h1>
+      <h1 class="ea-title">${accentTitleHtml(poster.title, poster.highlightWords)}</h1>
       ${poster.subtitle ? `<div class="ea-sub">${esc(poster.subtitle)}</div>` : ""}
       ${
         poster.kitab
@@ -405,7 +405,7 @@ function renderSwissDakwah(poster: KajianPoster, bgUrl: string | null, partnerLo
     <div class="sw-rule-bold"></div>
     <div class="sw-main">
       ${poster.kicker ? `<div class="sw-kicker">${esc(poster.kicker)}</div>` : ""}
-      <h1 class="sw-title">${accentTitleHtml(poster.title)}</h1>
+      <h1 class="sw-title">${accentTitleHtml(poster.title, poster.highlightWords)}</h1>
       ${poster.subtitle ? `<div class="sw-sub">${esc(poster.subtitle)}</div>` : ""}
       ${
         poster.dalil?.text
@@ -463,7 +463,7 @@ function renderObsidianGold(poster: KajianPoster, bgUrl: string | null, partnerL
     </div>
     <div class="ob-hero">
       ${poster.kicker ? `<div class="ob-kicker">${esc(poster.kicker)}</div>` : ""}
-      <h1 class="ob-title">${accentTitleHtml(poster.title)}</h1>
+      <h1 class="ob-title">${accentTitleHtml(poster.title, poster.highlightWords)}</h1>
       <div class="ob-gold-line"></div>
       ${poster.subtitle ? `<div class="ob-sub">${esc(poster.subtitle)}</div>` : ""}
       ${
@@ -521,7 +521,17 @@ function titleScale(title: string): number {
   return 0.74;
 }
 
-function accentTitleHtml(title: string): string {
+function accentTitleHtml(title: string, highlightWords?: string): string {
+  const hw = highlightWords?.trim();
+  if (hw) {
+    const idx = title.toLowerCase().indexOf(hw.toLowerCase());
+    if (idx !== -1) {
+      const before = title.slice(0, idx);
+      const match = title.slice(idx, idx + hw.length);
+      const after = title.slice(idx + hw.length);
+      return `${esc(before)}<span class="kj-hl">${esc(match)}</span>${esc(after)}`;
+    }
+  }
   const words = title.trim().split(/\s+/);
   if (words.length <= 2) return esc(title);
   const splitAt = words.length >= 5 ? words.length - 2 : words.length - 1;
@@ -638,7 +648,7 @@ function renderNuzulMinimal(poster: KajianPoster, bgUrl: string | null, partnerL
         <div>${esc(poster.time)}</div>
       </div>
       <div class="nz-bar-short"></div>
-      <h1 class="nz-title">${accentTitleHtml(poster.title)}</h1>
+      <h1 class="nz-title">${accentTitleHtml(poster.title, poster.highlightWords)}</h1>
       <div class="nz-bersama">INSYAA ALLAH BERSAMA:</div>
       <div class="nz-speaker">${esc(poster.speaker)}</div>
       <div class="nz-bar-short"></div>
@@ -846,24 +856,25 @@ function renderInner(
 const KAJIAN_CSS = `
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:#0b0f17;display:flex;flex-direction:column;gap:24px;align-items:flex-start}
-.kj-canvas{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;font-family:'Jakarta',system-ui,sans-serif;color:#f8fafc;background:#0b172a}
+.kj-canvas{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;font-family:'Jakarta',system-ui,sans-serif;color:#f8fafc;background:#111622}
+.kj-canvas::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;opacity:.045;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 .kj-ig{width:1080px;height:1350px}
 .kj-tk{width:1080px;height:1920px}
 .kj-bg{position:absolute;inset:0;background-size:cover;background-position:center;z-index:0}
-.kj-bg-subtle{opacity:.14}
+.kj-bg-subtle{opacity:.28}
 .kj-scrim{position:absolute;inset:0;z-index:1}
-.kj-scrim-midnight{background:radial-gradient(circle at 50% 35%,rgba(12,30,58,.62),rgba(6,16,32,.92) 78%),linear-gradient(180deg,rgba(7,19,38,.85) 0%,rgba(8,22,44,.42) 45%,rgba(5,14,29,.94) 100%)}
-.kj-scrim-warm{background:linear-gradient(95deg,rgba(18,11,5,.84) 0%,rgba(24,15,7,.52) 48%,rgba(18,11,5,.06) 85%),linear-gradient(180deg,rgba(14,9,4,.58) 0%,transparent 35%,rgba(10,7,3,.9) 86%)}
-.kj-scrim-collage{background:linear-gradient(95deg,rgba(241,239,233,.94) 0%,rgba(241,239,233,.78) 46%,rgba(241,239,233,.12) 86%),linear-gradient(180deg,rgba(241,239,233,.4) 0%,rgba(241,239,233,.84) 84%)}
-.kj-scrim-emerald{background:radial-gradient(circle at 50% 34%,rgba(6,78,59,.42),rgba(2,36,28,.92) 80%),linear-gradient(180deg,rgba(2,36,28,.75) 0%,rgba(6,78,59,.28) 48%,rgba(2,26,20,.95) 90%)}
-.kj-scrim-swiss{background:rgba(245,241,232,.9)}
-.kj-scrim-obsidian{background:radial-gradient(circle at 74% 36%,rgba(245,158,11,.14),transparent 52%),linear-gradient(95deg,rgba(9,9,11,.88) 0%,rgba(9,9,11,.62) 52%,rgba(9,9,11,.24) 100%)}
-.kj-scrim-tarbiyah{background:linear-gradient(95deg,rgba(10,22,16,.84) 0%,rgba(10,22,16,.46) 48%,rgba(10,22,16,.06) 84%),linear-gradient(180deg,rgba(8,16,12,.38) 0%,transparent 42%,rgba(6,10,8,.92) 88%)}
-.kj-scrim-tabligh{background:linear-gradient(95deg,rgba(16,13,9,.82) 0%,rgba(16,13,9,.46) 46%,rgba(16,13,9,.06) 84%),linear-gradient(180deg,rgba(12,10,8,.42) 0%,transparent 42%,rgba(10,8,6,.88) 86%)}
-.kj-scrim-nuzul{background:linear-gradient(95deg,rgba(20,24,28,.82) 0%,rgba(20,24,28,.48) 52%,rgba(20,24,28,.08) 88%)}
-.kj-scrim-chalk{background:radial-gradient(circle at 50% 48%,rgba(20,52,54,.35),rgba(12,28,30,.92) 78%),linear-gradient(180deg,rgba(12,28,30,.9) 0%,rgba(12,28,30,.22) 34%,rgba(12,28,30,.22) 64%,rgba(10,22,24,.95) 86%)}
-.kj-scrim-sticker{background:radial-gradient(circle at 72% 42%,rgba(14,116,194,.45),rgba(8,47,96,.94) 76%),linear-gradient(180deg,rgba(7,42,88,.72) 0%,rgba(7,42,88,.45) 45%,rgba(5,28,64,.95) 88%)}
-.kj-scrim-grunge{background:radial-gradient(circle at 50% 40%,rgba(92,54,32,.42),rgba(36,20,12,.92) 80%),linear-gradient(180deg,rgba(36,20,12,.72) 0%,rgba(36,20,12,.38) 45%,rgba(26,14,8,.94) 88%)}
+.kj-scrim-midnight{background:radial-gradient(circle at 50% 38%,rgba(12,30,58,.32),rgba(6,16,32,.78) 78%),linear-gradient(180deg,rgba(7,19,38,.72) 0%,rgba(8,22,44,.22) 45%,rgba(5,14,29,.84) 100%)}
+.kj-scrim-warm{background:linear-gradient(95deg,rgba(18,11,5,.74) 0%,rgba(24,15,7,.36) 48%,transparent 82%),linear-gradient(180deg,rgba(14,9,4,.48) 0%,transparent 35%,rgba(10,7,3,.82) 86%)}
+.kj-scrim-collage{background:linear-gradient(95deg,rgba(241,239,233,.84) 0%,rgba(241,239,233,.62) 44%,rgba(241,239,233,.06) 84%),linear-gradient(180deg,rgba(241,239,233,.28) 0%,rgba(241,239,233,.72) 86%)}
+.kj-scrim-emerald{background:radial-gradient(circle at 50% 34%,rgba(6,78,59,.24),rgba(2,36,28,.82) 80%),linear-gradient(180deg,rgba(2,36,28,.62) 0%,rgba(6,78,59,.18) 48%,rgba(2,26,20,.88) 90%)}
+.kj-scrim-swiss{background:rgba(245,241,232,.76)}
+.kj-scrim-obsidian{background:radial-gradient(circle at 74% 36%,rgba(245,158,11,.18),transparent 52%),linear-gradient(95deg,rgba(14,16,22,.82) 0%,rgba(14,16,22,.46) 50%,rgba(14,16,22,.12) 100%)}
+.kj-scrim-tarbiyah{background:linear-gradient(95deg,rgba(10,22,16,.74) 0%,rgba(10,22,16,.34) 46%,transparent 82%),linear-gradient(180deg,rgba(8,16,12,.3) 0%,transparent 42%,rgba(6,10,8,.84) 88%)}
+.kj-scrim-tabligh{background:linear-gradient(95deg,rgba(16,13,9,.72) 0%,rgba(16,13,9,.34) 45%,transparent 82%),linear-gradient(180deg,rgba(12,10,8,.34) 0%,transparent 42%,rgba(10,8,6,.82) 86%)}
+.kj-scrim-nuzul{background:linear-gradient(95deg,rgba(20,24,28,.74) 0%,rgba(20,24,28,.38) 50%,transparent 86%)}
+.kj-scrim-chalk{background:radial-gradient(circle at 50% 48%,rgba(20,52,54,.18),rgba(12,28,30,.78) 78%),linear-gradient(180deg,rgba(12,28,30,.78) 0%,rgba(12,28,30,.12) 34%,rgba(12,28,30,.12) 64%,rgba(10,22,24,.86) 86%)}
+.kj-scrim-sticker{background:radial-gradient(circle at 72% 42%,rgba(14,116,194,.28),rgba(8,47,96,.84) 78%),linear-gradient(180deg,rgba(7,42,88,.58) 0%,rgba(7,42,88,.3) 45%,rgba(5,28,64,.86) 88%)}
+.kj-scrim-grunge{background:radial-gradient(circle at 50% 40%,rgba(92,54,32,.25),rgba(36,20,12,.82) 80%),linear-gradient(180deg,rgba(36,20,12,.58) 0%,rgba(36,20,12,.22) 45%,rgba(26,14,8,.86) 88%)}
 
 .kj-body{position:relative;z-index:2;flex:1;display:flex;flex-direction:column;justify-content:space-between;padding:56px 64px 36px}
 .kj-tk .kj-body{padding:110px 68px 56px}
