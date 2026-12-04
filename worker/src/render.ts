@@ -27,19 +27,15 @@ export async function generateBackground(
   size?: { width: number; height: number },
 ): Promise<BackgroundResult> {
   const model = "@cf/black-forest-labs/flux-1-schnell" as never;
-  const width = size?.width ?? 1024;
-  const height = size?.height ?? 1280;
+  const width = size?.width ?? 768;
+  const height = size?.height ?? 960;
   try {
     let result: unknown;
     try {
-      // Higher step count yields sharper editorial photography; fall back on older runtimes.
-      result = await env.AI.run(model, { prompt, steps: 8, width, height } as never);
+      // Flux-1-Schnell is 4-step distilled; 4 steps at 768x960 preserves quality while halving daily neuron burn.
+      result = await env.AI.run(model, { prompt, steps: 4, width, height } as never);
     } catch {
-      try {
-        result = await env.AI.run(model, { prompt, steps: 4, width, height } as never);
-      } catch {
-        result = await env.AI.run(model, { prompt, steps: 4 } as never);
-      }
+      result = await env.AI.run(model, { prompt, steps: 4 } as never);
     }
 
     let base64 = "";
