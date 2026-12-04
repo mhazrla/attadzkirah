@@ -44,21 +44,21 @@ export const KAJIAN_STYLE_DESCRIPTIONS: Record<KajianStyleId, string> = {
  */
 export const KAJIAN_STYLE_BG_DIRECTION: Record<KajianStyleId, string> = {
   "warm-mosque":
-    "Warm golden backlit mosque interior at sunset, soft glowing mosque sunbeams and bokeh on the right side, rich warm amber and dark espresso tones, clean negative space on left, photorealistic editorial photography",
+    "Warm golden backlit mosque interior at sunset, soft glowing mosque sunbeams and bokeh, silhouette of a Muslim worshipper in a white kufi cap sitting peacefully in the lower right foreground, clean warm negative space on left, photorealistic editorial photography",
   "midnight-lantern":
-    "Deep midnight navy blue study desk, warm glowing brass Islamic lantern and dark leather-bound books on lower sides, soft cool window light rays, deep clean navy negative space in upper-center, photorealistic",
+    "Deep midnight navy blue study desk, warm glowing brass Islamic lantern and stacked leather-bound books on lower right and left foreground, soft cool window light rays, deep clean navy negative space in upper-center, photorealistic",
   "kitab-collage":
-    "Bright airy off-white sunlit plastered wall and warm wooden table corner with classic hardcover Islamic book and dried botanicals on the right, clean bright daylight negative space on left, photorealistic",
+    "Bright airy off-white sunlit plastered wall and warm wooden table corner with an ornate hardcover classical Islamic kitab standing upright and dried botanicals on the right, clean bright daylight negative space on left, photorealistic",
   "tarbiyah-serif":
-    "Lush misty emerald green forest suspension bridge or serene mosque pathway in soft morning fog on the right side, rich moody teal-green atmospheric negative space on left, photorealistic",
+    "Lush misty emerald green forest suspension bridge or serene mosque archway pathway leading into morning fog on the right side, rich moody teal-green atmospheric negative space on left, photorealistic",
   "tabligh-script":
-    "Dramatic golden-hour sunset sky over natural rock ledge with an antique scroll and warm feather quill on the right, soft bokeh foreground foliage, clean moody dark amber space on left, photorealistic",
+    "Dramatic golden-hour sunset sky over a natural rock ledge with an antique open parchment scroll and feather quill on the right side, soft bokeh foreground foliage, clean moody dark amber space on left, photorealistic",
   "sabar-sky":
-    "Bright clear sunny blue sky with soft white clouds and warm sunlight glow on the right side, airy light pastel blue-white negative space on left, uplifting daytime photography",
+    "Bright clear sunny blue sky with soft white clouds and warm sunlight glow, Muslim hands raised gently in dua on the right side, airy light pastel blue-white negative space on left, uplifting daytime photography",
   "nuzul-minimal":
-    "Cinematic golden-hour warm sunset clouds and quiet open horizon road/sky on the right third, soft warm atmospheric haze and generous clean negative space on the left two-thirds, photorealistic",
+    "Cinematic golden-hour warm sunset clouds and quiet open horizon road on the right third, soft warm atmospheric haze and generous clean negative space on the left two-thirds, photorealistic",
   "sticker-bold":
-    "Deep vibrant royal sapphire blue studio backdrop with dramatic rim lighting and a symbolic object held on the right side, rich blue depth and clean space on left and bottom, photorealistic",
+    "Deep vibrant royal sapphire blue studio backdrop with dramatic rim lighting and a symbolic globe or lantern held in hand on the right side, rich blue depth and clean space on left and bottom, photorealistic",
   "grunge-book":
     "Macro textured warm dark brown earth and scattered dry autumn leaves illuminated by subtle warm directional spotlight, earthy sepia tones, clean uncluttered backdrop for bold center typography, photorealistic",
 };
@@ -734,24 +734,24 @@ body{background:#111622;display:flex;flex-direction:column;gap:24px;align-items:
 .kj-handle{font-size:16px;font-weight:700;margin-left:4px;white-space:nowrap}
 
 /* 1. Warm Mosque */
-.kj-body-warm{padding:52px 60px 28px}
+.kj-body-warm{padding:52px 60px 32px;justify-content:flex-start;gap:26px}
 .wm-top{display:flex;align-items:center;gap:20px;color:#fef3c7}
 .wm-tag{font-size:25px;font-weight:800;line-height:1.15;max-width:240px;letter-spacing:.03em;text-transform:uppercase}
 .wm-top-sep{width:3px;height:78px;background:#fef3c7;opacity:.8}
 .wm-datetime{font-size:23px;font-weight:700;line-height:1.3;text-transform:uppercase}
-.wm-hero{margin:auto 0;max-width:680px;transform:skewY(-3deg)}
-.wm-kicker{font-family:'Anton',sans-serif;font-size:32px;letter-spacing:.06em;color:#fde68a;margin-bottom:4px}
-.wm-title{font-family:'Anton',sans-serif;font-size:calc(90px * var(--tscale,1));line-height:.96;text-transform:uppercase;background:linear-gradient(180deg,#ffffff 20%,#f3d7a3 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 6px 14px rgba(0,0,0,.65))}
-.kj-tk .wm-title{font-size:calc(104px * var(--tscale,1))}
+.wm-hero{margin:auto 0;max-width:760px;transform:skewY(-3deg)}
+.wm-kicker{font-family:'Anton',sans-serif;font-size:38px;letter-spacing:.06em;color:#fde68a;margin-bottom:6px}
+.wm-title{font-family:'Anton',sans-serif;font-size:calc(112px * var(--tscale,1));line-height:.94;text-transform:uppercase;background:linear-gradient(180deg,#ffffff 20%,#f3d7a3 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 8px 18px rgba(0,0,0,.68))}
+.kj-tk .wm-title{font-size:calc(126px * var(--tscale,1))}
 .wm-dalil-ref{font-size:26px;font-weight:700;color:#fef3c7;margin-top:12px;text-align:right;transform:skewY(3deg)}
-.wm-mid{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin-top:12px}
-.wm-script{font-family:'Sacramento',cursive;font-size:52px;color:#fde68a;line-height:.8}
+.wm-mid{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin-top:6px}
+.wm-script{font-family:'Sacramento',cursive;font-size:56px;color:#fde68a;line-height:.8}
 .wm-speaker-row{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
-.wm-speaker-name{font-size:30px;font-weight:800;text-transform:uppercase;color:#fff;letter-spacing:.02em}
-.wm-honorific{font-family:'AmiriQuran',serif;font-size:30px;color:#fde68a}
-.wm-venue-col{text-align:right;max-width:410px}
-.wm-venue-name{font-size:24px;font-weight:800;text-transform:uppercase;color:#fff}
-.wm-venue-addr{font-size:17px;color:#e7e5e4;line-height:1.35;margin-top:4px}
+.wm-speaker-name{font-size:33px;font-weight:800;text-transform:uppercase;color:#fff;letter-spacing:.02em}
+.wm-honorific{font-family:'AmiriQuran',serif;font-size:32px;color:#fde68a}
+.wm-venue-col{text-align:right;max-width:420px}
+.wm-venue-name{font-size:26px;font-weight:800;text-transform:uppercase;color:#fff}
+.wm-venue-addr{font-size:18px;color:#e7e5e4;line-height:1.35;margin-top:4px}
 .wm-bottom-cards{display:grid;grid-template-columns:1.1fr 1fr;gap:28px;align-items:center;margin-top:16px}
 .wm-pill{display:inline-flex;align-items:center;gap:10px;background:#f5e6c8;color:#1c1917;padding:7px 18px;border-radius:999px;font-size:20px;font-weight:700;margin-bottom:8px}
 .wm-pill svg{width:18px;height:18px}
