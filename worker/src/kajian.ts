@@ -499,6 +499,10 @@ function renderObsidianGold(poster: KajianPoster, bgUrl: string | null, partnerL
   ${footerBarHtml(poster, partnerLogos, "dark")}`;
 }
 
+function stripUstadz(name: string): string {
+  return name.trim().replace(/^ustadz\s+/i, "");
+}
+
 function splitFirstWord(text: string): [string, string] {
   const parts = text.trim().split(/\s+/);
   if (parts.length <= 1) return [text.trim(), ""];
@@ -551,7 +555,7 @@ function renderTarbiyahSerif(poster: KajianPoster, bgUrl: string | null, partner
       <div class="ts-3col">
         <div class="ts-col">
           <div class="ts-ustadz-lbl">Ustadz</div>
-          <div class="ts-speaker">${esc(poster.speaker)}</div>
+          <div class="ts-speaker">${esc(stripUstadz(poster.speaker))}</div>
           ${poster.speakerHonorific ? `<div class="ts-honorific" dir="rtl">${esc(poster.speakerHonorific)}</div>` : ""}
         </div>
         <div class="ts-col">
@@ -597,7 +601,7 @@ function renderTablighScript(poster: KajianPoster, bgUrl: string | null, partner
     </div>
     <div class="tb-speaker-block">
       <div class="tb-ustadz">Ustadz</div>
-      <div class="tb-speaker">${esc(poster.speaker)}</div>
+      <div class="tb-speaker">${esc(stripUstadz(poster.speaker))}</div>
       ${poster.speakerHonorific ? `<div class="tb-honorific" dir="rtl">${esc(poster.speakerHonorific)}</div>` : ""}
     </div>
     <div class="tb-meta-block">
@@ -873,20 +877,20 @@ body{background:#0b0f17;display:flex;flex-direction:column;gap:24px;align-items:
 .p-emblem{width:36px;height:36px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff}
 .p-emblem svg{width:20px;height:20px}
 .p-em-1{background:#15803d}.p-em-2{background:#0369a1}.p-em-3{background:#b45309}
-.kj-wa{display:flex;align-items:center;gap:8px;font-size:21px;font-weight:700}
+.kj-wa{display:flex;align-items:center;gap:8px;font-size:20px;font-weight:700;white-space:nowrap}
 .kj-wa-ic{width:30px;height:30px;border-radius:50%;background:#16a34a;color:#fff;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
 .kj-wa-ic svg{width:17px;height:17px}
 .kj-infaq{display:flex;align-items:center;gap:10px}
 .kj-bank{font-size:24px;font-weight:900;color:#0d9488;letter-spacing:-.02em}
 .kj-footer-navy .kj-bank,.kj-footer-dark .kj-bank{color:#2dd4bf}
 .kj-acc{display:flex;flex-direction:column;line-height:1.15}
-.kj-acc strong{font-size:20px;font-weight:800}
+.kj-acc strong{font-size:19px;font-weight:800;white-space:nowrap}
 .kj-acc small{font-size:13px;opacity:.78}
 .kj-soc{display:flex;align-items:center;gap:7px}
-.soc-ic{width:24px;height:24px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;color:#fff}
+.soc-ic{width:24px;height:24px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0}
 .soc-ic svg{width:15px;height:15px}
 .soc-fb{background:#1877f2}.soc-yt{background:#dc2626}.soc-tt{background:#111827}
-.kj-handle{font-size:17px;font-weight:700;margin-left:4px}
+.kj-handle{font-size:16px;font-weight:700;margin-left:4px;white-space:nowrap}
 
 /* 1. Midnight Lantern */
 .bismillah-ribbon{position:absolute;top:0;left:42px;z-index:4;background:#efe6d5;color:#111827;padding:18px 16px 14px;border-radius:0 0 8px 8px;font-family:'AmiriQuran',serif;font-size:28px;box-shadow:0 8px 20px rgba(0,0,0,.35)}
@@ -1157,7 +1161,7 @@ body{background:#0b0f17;display:flex;flex-direction:column;gap:24px;align-items:
 .sb-hero{display:flex;flex-direction:column;align-items:flex-start;max-width:780px}
 .sb-line-1,.sb-line-2{font-family:'Anton',sans-serif;font-size:112px;line-height:.94;text-transform:uppercase;color:#fff;-webkit-text-stroke:12px #1d4ed8;paint-order:stroke fill;filter:drop-shadow(0 8px 14px rgba(0,0,0,.45))}
 .kj-tk .sb-line-1,.kj-tk .sb-line-2{font-size:126px}
-.sb-yellow-pill{background:#facc15;color:#1e3a8a;font-size:32px;font-weight:900;padding:4px 24px;border-radius:14px;transform:rotate(-4deg);margin:-10px 0 -6px 90px;z-index:2;box-shadow:0 6px 14px rgba(0,0,0,.28)}
+.sb-yellow-pill{background:#facc15;color:#1e3a8a;font-size:28px;font-weight:900;padding:4px 22px;border-radius:12px;transform:rotate(-3deg);margin:6px 0 8px 4px;z-index:2;box-shadow:0 6px 14px rgba(0,0,0,.28)}
 .sb-rows{display:flex;flex-direction:column;gap:18px;margin-top:auto;margin-bottom:24px}
 .sb-row{display:flex;align-items:flex-start;gap:16px}
 .sb-ic{width:34px;height:34px;color:#e0f2fe;flex-shrink:0;margin-top:4px}

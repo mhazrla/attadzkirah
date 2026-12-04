@@ -553,7 +553,7 @@ async function main(): Promise<void> {
     });
     check(`kajian: ${kStyle} renders class`, kPage.html.includes(`kj-s-${kStyle}`));
     check(`kajian: ${kStyle} includes partner logos`, kPage.html.includes("data:image/png;base64,L3"));
-    check(`kajian: ${kStyle} includes speaker`, kPage.html.includes("Ustadz Sultan Hasanuddin, Lc."));
+    check(`kajian: ${kStyle} includes speaker`, kPage.html.includes("Sultan Hasanuddin, Lc."));
     check(`kajian: ${kStyle} includes infaq`, kPage.html.includes("721-936-8687"));
     equal(`kajian: ${kStyle} has 2 selectors`, kPage.selectors.length, 2);
     const kThumb = await readFile(join(publicDir, "kajian-styles", `${kStyle}.jpg`));

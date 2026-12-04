@@ -17,34 +17,62 @@ const svgUrl = (svg: string) =>
   `data:image/svg+xml;base64,${Buffer.from(svg, "utf8").toString("base64")}`;
 
 function kajianPreviewBg(style: KajianStyleId): string {
-  const palettes: Record<KajianStyleId, [string, string, string]> = {
-    "midnight-lantern": ["#0f294a", "#071426", "#f59e0b"],
-    "warm-mosque": ["#5c3a14", "#1c1208", "#fbbf24"],
-    "kitab-collage": ["#ebe6dc", "#d6cfc2", "#93c5fd"],
-    "emerald-arch": ["#065f46", "#022c22", "#fbbf24"],
-    "swiss-dakwah": ["#f5f1e8", "#e7e0d2", "#c2410c"],
-    "obsidian-gold": ["#1c1917", "#09090b", "#f59e0b"],
-    "tarbiyah-serif": ["#1b3a2b", "#09140e", "#fde047"],
-    "tabligh-script": ["#452c16", "#16100a", "#facc15"],
-    "nuzul-minimal": ["#334155", "#0f172a", "#d6b893"],
-    "chalk-board": ["#134e4a", "#0b2426", "#f87171"],
-    "sticker-bold": ["#1e40af", "#082f60", "#facc15"],
-    "grunge-book": ["#7c2d12", "#29140b", "#dc2626"],
+  const palettes: Record<KajianStyleId, [string, string, string, string]> = {
+    "midnight-lantern": ["#0f294a", "#071426", "#f59e0b", "right"],
+    "warm-mosque": ["#6b3e14", "#1c1208", "#fbbf24", "right"],
+    "kitab-collage": ["#ebe6dc", "#d6cfc2", "#93c5fd", "right"],
+    "emerald-arch": ["#065f46", "#022c22", "#fbbf24", "center"],
+    "swiss-dakwah": ["#f5f1e8", "#e7e0d2", "#c2410c", "right"],
+    "obsidian-gold": ["#1c1917", "#09090b", "#f59e0b", "right"],
+    "tarbiyah-serif": ["#1b3a2b", "#09140e", "#fde047", "right"],
+    "tabligh-script": ["#452c16", "#16100a", "#facc15", "right"],
+    "nuzul-minimal": ["#334155", "#0f172a", "#d6b893", "right"],
+    "chalk-board": ["#134e4a", "#0b2426", "#f87171", "center"],
+    "sticker-bold": ["#1e40af", "#082f60", "#facc15", "right"],
+    "grunge-book": ["#7c2d12", "#29140b", "#dc2626", "right"],
   };
-  const [c1, c2, glow] = palettes[style];
+  const [c1, c2, glow, pos] = palettes[style];
+  const cx = pos === "center" ? 540 : 810;
+  const cy = pos === "center" ? 640 : 560;
   return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
     <defs>
-      <radialGradient id="g" cx="72%" cy="38%" r="65%">
+      <radialGradient id="g" cx="${pos === "center" ? "50%" : "74%"}" cy="40%" r="72%">
         <stop offset="0%" stop-color="${c1}"/>
         <stop offset="100%" stop-color="${c2}"/>
       </radialGradient>
-      <radialGradient id="gl" cx="78%" cy="42%" r="36%">
-        <stop offset="0%" stop-color="${glow}" stop-opacity=".35"/>
+      <radialGradient id="gl" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="${glow}" stop-opacity=".46"/>
+        <stop offset="55%" stop-color="${glow}" stop-opacity=".14"/>
         <stop offset="100%" stop-color="${c2}" stop-opacity="0"/>
       </radialGradient>
+      <filter id="blur"><feGaussianBlur stdDeviation="18"/></filter>
     </defs>
     <rect width="1080" height="1350" fill="url(#g)"/>
-    <circle cx="820" cy="540" r="380" fill="url(#gl)"/>
+    <!-- Atmospheric light rays -->
+    <polygon points="${cx - 120},0 ${cx + 220},0 ${cx + 420},1350 ${cx - 320},1350" fill="${glow}" opacity=".07"/>
+    <!-- Warm bokeh orbs -->
+    <circle cx="${cx}" cy="${cy}" r="360" fill="url(#gl)"/>
+    <circle cx="${cx - 110}" cy="${cy - 210}" r="65" fill="${glow}" opacity=".16" filter="url(#blur)"/>
+    <circle cx="${cx + 120}" cy="${cy - 140}" r="42" fill="#fff" opacity=".14" filter="url(#blur)"/>
+    <circle cx="${cx - 40}" cy="${cy + 190}" r="88" fill="${glow}" opacity=".12" filter="url(#blur)"/>
+    <!-- Mosque dome & minaret silhouette on atmospheric side -->
+    <g transform="translate(${cx - 210}, ${cy - 60})" fill="${c2}" opacity=".42">
+      <path d="M60 420 L60 280 Q210 110 360 280 L360 420 Z"/>
+      <rect x="20" y="190" width="28" height="230" rx="4"/>
+      <path d="M16 190 L34 135 L52 190 Z"/>
+      <circle cx="210" cy="145" r="14" fill="${glow}" opacity=".7"/>
+    </g>
+    <!-- Hanging lantern -->
+    <g transform="translate(${cx + 95}, 120)" stroke="${glow}" stroke-opacity=".55" fill="none">
+      <line x1="0" y1="-120" x2="0" y2="120" stroke-width="3"/>
+      <polygon points="-24,120 24,120 34,195 0,225 -34,195" fill="${glow}" fill-opacity=".22" stroke-width="2.5"/>
+      <circle cx="0" cy="165" r="18" fill="${glow}" fill-opacity=".65"/>
+    </g>
+    <!-- Subtle open book silhouette -->
+    <g transform="translate(${cx - 140}, 860)" fill="${glow}" opacity=".16">
+      <path d="M0 40 Q95 5 180 40 L180 155 Q95 120 0 155 Z"/>
+      <path d="M184 40 Q270 5 364 40 L364 155 Q270 120 184 155 Z"/>
+    </g>
   </svg>`);
 }
 
