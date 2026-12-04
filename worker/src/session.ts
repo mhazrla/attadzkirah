@@ -1,6 +1,14 @@
 import type { Env } from "./env";
 import { runJob, type JobPatch } from "./pipeline";
-import type { ContentFocus, CustomStyle, JobState, PostFormat, StyleId } from "./types";
+import type {
+  ContentFocus,
+  CustomStyle,
+  JobState,
+  KajianCategory,
+  KajianStyleChoice,
+  PostFormat,
+  StyleId,
+} from "./types";
 
 const KEY = "job";
 const STYLE_KEY = "style";
@@ -10,8 +18,10 @@ const WIZARD_KEY = "wizard";
 const DB_STYLES_KEY = "customStyles";
 
 export interface WizardState {
-  step: "format" | "topic_mode" | "await_topic" | "content_focus" | "await_style";
+  step: "format" | "topic_mode" | "await_topic" | "content_focus" | "await_style" | "await_kajian";
   format?: PostFormat | "auto";
+  kajianStyle?: KajianStyleChoice;
+  kajianCategory?: KajianCategory;
   text?: string;
   updatedAt: number;
 }
@@ -61,12 +71,21 @@ export class JobDO {
             : "auto";
         const countRaw = Number(body.count ?? 0);
         const count = Number.isFinite(countRaw) ? Math.max(0, Math.min(8, Math.floor(countRaw))) : 0;
+        const kind: JobState["kind"] =
+          body.kind === "link" ? "link" : body.kind === "kajian" ? "kajian" : "topic";
+        const maxLen = kind === "kajian" ? 1500 : 600;
         const job: JobState = {
           id: crypto.randomUUID(),
           chatId: Number(body.chatId),
-          kind: body.kind === "link" ? "link" : "topic",
-          text: String(body.text ?? "").slice(0, 600),
+          kind,
+          text: String(body.text ?? "").slice(0, maxLen),
           style,
+          kajianStyle: typeof body.kajianStyle === "string"
+            ? (body.kajianStyle as KajianStyleChoice)
+            : undefined,
+          kajianCategory: typeof body.kajianCategory === "string"
+            ? (body.kajianCategory as KajianCategory)
+            : undefined,
           customStyleId: typeof body.customStyleId === "string" ? body.customStyleId : undefined,
           referenceFileId: typeof body.referenceFileId === "string" ? body.referenceFileId : undefined,
           format,

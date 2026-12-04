@@ -1,20 +1,28 @@
 import { assetBase64, dataUrl, type Env } from "./env";
-import { draftCarousel } from "./gemini";
+import { draftCarousel, draftKajian } from "./gemini";
 import { verifyDraft } from "./dalil";
+import {
+  buildKajianPage,
+  KAJIAN_FALLBACK_BG,
+  KAJIAN_STYLE_LABELS,
+  pickKajianStyle,
+} from "./kajian";
 import { generateBackground, renderSlides } from "./render";
 import { BRAND, buildPage } from "./slides";
 import { pickStyle, STYLE_IDS, STYLE_LABELS, STYLE_PROMPTS } from "./styles";
 import { sendAlbum, sendDocumentBytes, sendMessage, editMessageText, downloadFile } from "./telegram";
-import type { CustomStyle, Draft, JobState, Ratio, Slide, StyleId } from "./types";
+import type { CustomStyle, Draft, JobState, KajianPoster, Ratio, Slide, StyleId } from "./types";
 
 export interface JobPatch {
   status?: JobState["status"];
   draft?: Draft;
+  kajian?: KajianPoster;
   notes?: string[];
   error?: string;
   messageId?: number;
   updatedAt?: number;
   resolvedStyle?: JobState["resolvedStyle"];
+  resolvedKajianStyle?: JobState["resolvedKajianStyle"];
 }
 
 let fontCache: {
@@ -29,6 +37,7 @@ let fontCache: {
   signature: string;
 } | null = null;
 let logoCache: { icon: string } | null = null;
+let kajianLogoCache: string[] | null = null;
 
 async function fonts(env: Env) {
   if (!fontCache) {
@@ -67,6 +76,24 @@ async function logos(env: Env) {
     };
   }
   return logoCache;
+}
+
+async function kajianLogos(env: Env): Promise<string[]> {
+  if (!kajianLogoCache) {
+    const [base, p1, p2, p3] = await Promise.all([
+      logos(env),
+      assetBase64(env, "/a/brand/kajian-logo-1.png"),
+      assetBase64(env, "/a/brand/kajian-logo-2.png"),
+      assetBase64(env, "/a/brand/kajian-logo-3.png"),
+    ]);
+    kajianLogoCache = [
+      base.icon,
+      dataUrl(p1.base64, "image/png"),
+      dataUrl(p2.base64, "image/png"),
+      dataUrl(p3.base64, "image/png"),
+    ];
+  }
+  return kajianLogoCache;
 }
 
 const FALLBACK_BG_PROMPT: Record<StyleId, string> = {
@@ -354,6 +381,112 @@ export async function selfTest(env: Env): Promise<SelfTestResult> {
   return result;
 }
 
+export function buildKajianMarkdown(poster: KajianPoster): string {
+  const tags = poster.hashtags.join(" ");
+  return [
+    `# ${poster.title}`,
+    "",
+    `- **Kategori:** ${poster.tag}${poster.scheduleTag ? ` (${poster.scheduleTag})` : ""}`,
+    `- **Pemateri:** ${poster.speaker}${poster.speakerHonorific ? ` ${poster.speakerHonorific}` : ""}`,
+    poster.kitab
+      ? `- **Kitab:** ${poster.kitab.title}${poster.kitab.author ? ` (${poster.kitab.author})` : ""}`
+      : "",
+    `- **Tanggal:** ${poster.date}${poster.hijriDate ? ` / ${poster.hijriDate}` : ""}`,
+    `- **Waktu:** ${poster.time}`,
+    `- **Tempat:** ${poster.venue}${poster.address ? `, ${poster.address}` : ""}`,
+    poster.contact ? `- **Informasi:** ${poster.contact}` : "",
+    poster.infaq?.account
+      ? `- **Infaq:** ${poster.infaq.bank ?? ""} ${poster.infaq.account} ${poster.infaq.holder ?? ""}`.trim()
+      : "",
+    "",
+    "## Caption",
+    "",
+    `${poster.caption}${tags ? `\n\n${tags}` : ""}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+async function runKajianJob(
+  env: Env,
+  job: JobState,
+  patch: (next: JobPatch) => Promise<JobState>,
+  status: (text: string) => Promise<void>,
+  started: number,
+): Promise<void> {
+  const resolvedKajianStyle =
+    job.kajianStyle && job.kajianStyle !== "random"
+      ? job.kajianStyle
+      : pickKajianStyle(job.resolvedKajianStyle);
+  await patch({ status: "drafting", error: undefined, resolvedKajianStyle });
+
+  await status("Extracting kajian details...");
+  const poster = await draftKajian(env, job.text, job.kajianCategory ?? "auto");
+  await patch({ kajian: poster, status: "rendering" });
+
+  const styleLabel = KAJIAN_STYLE_LABELS[resolvedKajianStyle];
+  await status(`Rendering kajian poster in ${styleLabel} (two sizes)...`);
+
+  const bgPrompt = poster.bgPrompt || KAJIAN_FALLBACK_BG[resolvedKajianStyle];
+  const bg = await generateBackground(env, `${bgPrompt}, no text, no letters, no watermark`);
+  const partnerLogos = await kajianLogos(env);
+  const page = buildKajianPage({
+    poster,
+    style: resolvedKajianStyle,
+    bgDataUrl: bg.dataUrl,
+    fonts: await fonts(env),
+    logoIcon: partnerLogos[0]!,
+    partnerLogos,
+  });
+
+  let shots;
+  try {
+    shots = (await renderSlides(env, page.html, page.selectors)).shots;
+  } catch (error) {
+    console.error("kajian render failed, retrying once", error);
+    shots = (await renderSlides(env, page.html, page.selectors)).shots;
+  }
+
+  await sendAlbum(env, job.chatId, shots);
+
+  const tags = poster.hashtags.join(" ");
+  await sendMessage(
+    env,
+    job.chatId,
+    `Caption (${BRAND.handles.instagram}):\n\n${poster.caption}${tags ? `\n\n${tags}` : ""}`,
+  );
+
+  const md = buildKajianMarkdown(poster);
+  await sendDocumentBytes(
+    env,
+    job.chatId,
+    new TextEncoder().encode(md),
+    `kajian-${job.id.slice(0, 8)}.md`,
+    "text/markdown",
+    "Kajian details and caption",
+  );
+
+  const summary = [
+    `Done. Kajian poster (2 sizes), ${Math.round((Date.now() - started) / 1000)}s.`,
+    "",
+    `Title: ${poster.title}`,
+    `Speaker: ${poster.speaker}`,
+    `Style: ${styleLabel}`,
+  ].join("\n");
+
+  await status(summary);
+  if (job.messageId) {
+    await editMessageText(env, job.chatId, job.messageId, summary, [
+      [
+        { text: "Re-render", callback_data: `render:${resolvedKajianStyle}` },
+        { text: "New Style", callback_data: "newstyle:kajian" },
+        { text: "Text", callback_data: "text" },
+      ],
+    ]);
+  }
+  await patch({ status: "done", updatedAt: Date.now() });
+}
+
 export async function runJob(
   env: Env,
   job: JobState,
@@ -370,6 +503,11 @@ export async function runJob(
   };
 
   try {
+    if (job.kind === "kajian") {
+      await runKajianJob(env, job, patch, status, started);
+      return;
+    }
+
     const resolvedStyle = job.style === "random" ? pickStyle(job.resolvedStyle) : job.style;
     await patch({ status: "drafting", error: undefined, resolvedStyle });
 

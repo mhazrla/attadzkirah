@@ -10,6 +10,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { citationLine, parseQuranRef, verifyDraft } from "../worker/src/dalil";
 import { hasCorruptArabic, normalizeDesign, parseApiKeys, splitPlaceholder, validateDalilPresence } from "../worker/src/gemini";
+import { buildKajianPage, KAJIAN_STYLE_IDS } from "../worker/src/kajian";
 import { buildPage } from "../worker/src/slides";
 import { STYLE_IDS } from "../worker/src/styles";
 import { clean, esc } from "../worker/src/text";
@@ -513,6 +514,51 @@ async function main(): Promise<void> {
   );
   equal("verify: cover quran citation verified", coverCite.draft.slides[0]?.citation?.verified, true);
   equal("verify: cover arabic populated", coverCite.draft.slides[0]?.arabic, canonical.ar);
+
+  // --- kajian poster styles & builder --------------------------------------
+  equal("kajian: 12 styles registered", KAJIAN_STYLE_IDS.length, 12);
+  const sampleKajian = {
+    tag: "KAJIAN RUTIN ILMIAH",
+    scheduleTag: "SELASA PEKAN PERTAMA",
+    kicker: "FASAL",
+    title: "Beberapa Perenungan Dalam Surah Qaf",
+    subtitle: "Bab: Al-Quran & Tafsir",
+    speaker: "Ustadz Sultan Hasanuddin, Lc.",
+    speakerHonorific: "حفظه الله تعالى",
+    kitab: { title: "Fawaidul Fawaid", author: "Ibnu Qayyim Al-Jauziyyah" },
+    dalil: { text: "Dan ingatlah ketika Tuhanmu berfirman...", ref: "(QS. Qaf: 16)" },
+    date: "Selasa, 1 Desember 2026",
+    hijriDate: "22 Jumadil Akhir 1448 H",
+    time: "Ba'da Maghrib",
+    venue: "Masjid Jami At-Tadzkirah",
+    address: "Perum Bumi Sindang Asri, Sindangmulya, Cibarusah",
+    contact: "0812-1010-0616",
+    infaq: { bank: "BSI", account: "721-936-8687", holder: "a.n. Masjid Jami At-Tadzkirah" },
+    social: "@at-tadzkirahtv",
+    caption: "Hadirilah Kajian Rutin Ilmiah bersama Ustadz Sultan Hasanuddin, Lc.",
+    hashtags: ["#kajian", "#attadzkirahtv"],
+  };
+  for (const logoName of ["kajian-logo-1.png", "kajian-logo-2.png", "kajian-logo-3.png"]) {
+    const buf = await readFile(join(publicDir, "brand", logoName));
+    check(`kajian: brand/${logoName} exists`, buf.byteLength > 1_000);
+  }
+  for (const kStyle of KAJIAN_STYLE_IDS) {
+    const kPage = buildKajianPage({
+      poster: sampleKajian,
+      style: kStyle,
+      bgDataUrl: "data:image/png;base64,KAJIANBG",
+      fonts,
+      logoIcon: logos.icon,
+      partnerLogos: [logos.icon, "data:image/png;base64,L1", "data:image/png;base64,L2", "data:image/png;base64,L3"],
+    });
+    check(`kajian: ${kStyle} renders class`, kPage.html.includes(`kj-s-${kStyle}`));
+    check(`kajian: ${kStyle} includes partner logos`, kPage.html.includes("data:image/png;base64,L3"));
+    check(`kajian: ${kStyle} includes speaker`, kPage.html.includes("Ustadz Sultan Hasanuddin, Lc."));
+    check(`kajian: ${kStyle} includes infaq`, kPage.html.includes("721-936-8687"));
+    equal(`kajian: ${kStyle} has 2 selectors`, kPage.selectors.length, 2);
+    const kThumb = await readFile(join(publicDir, "kajian-styles", `${kStyle}.jpg`));
+    check(`kajian: ${kStyle} thumbnail exists`, kThumb.byteLength > 5_000);
+  }
 
   // --- report --------------------------------------------------------------
   if (failures.length) {

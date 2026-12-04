@@ -151,12 +151,91 @@ export interface Draft {
   hashtags: string[];
 }
 
+export type KajianStyleId =
+  | "midnight-lantern"
+  | "warm-mosque"
+  | "kitab-collage"
+  | "emerald-arch"
+  | "swiss-dakwah"
+  | "obsidian-gold"
+  | "tarbiyah-serif"
+  | "tabligh-script"
+  | "nuzul-minimal"
+  | "chalk-board"
+  | "sticker-bold"
+  | "grunge-book";
+
+export type KajianStyleChoice = KajianStyleId | "random";
+
+export type KajianCategory = "tematik" | "kitab" | "tabligh" | "safari" | "auto";
+
+export interface KajianPoster {
+  /** Event category badge, e.g. "KAJIAN RUTIN ILMIAH" or "HADIRILAH KAJIAN TEMATIK". */
+  tag: string;
+  /** Optional schedule recurrence / audience badge, e.g. "SELASA PEKAN PERTAMA" or "TERBUKA UNTUK UMUM". */
+  scheduleTag?: string;
+  /** Short kicker above the main title, e.g. "FASAL", "DENGAN TEMA", or "Bab 63". */
+  kicker?: string;
+  /** Main kajian title / theme. */
+  title: string;
+  /** Optional subtitle, e.g. "Bab: Al-Quran & Tafsir". */
+  subtitle?: string;
+  /** Speaker name without honorific, e.g. "Ustadz Sultan Hasanuddin, Lc.". */
+  speaker: string;
+  /** Arabic honorific after speaker name, e.g. "حفظه الله تعالى". */
+  speakerHonorific?: string;
+  /** Optional kitab studied in the session. */
+  kitab?: {
+    title: string;
+    author?: string;
+  };
+  /** Optional supporting dalil / quote displayed on the poster. */
+  dalil?: {
+    text?: string;
+    ref: string;
+  };
+  /** Gregorian date, e.g. "Selasa, 1 Desember 2026". */
+  date: string;
+  /** Optional Hijri date, e.g. "22 Jumadil Akhir 1448 H". */
+  hijriDate?: string;
+  /** Time of the kajian, e.g. "Ba'da Maghrib - Selesai". */
+  time: string;
+  /** Mosque or venue name, e.g. "Masjid Jami At-Tadzkirah". */
+  venue: string;
+  /** Venue address. */
+  address?: string;
+  /** Contact / WhatsApp number. */
+  contact?: string;
+  /** Donation / infaq details. */
+  infaq?: {
+    bank?: string;
+    account?: string;
+    holder?: string;
+    note?: string;
+  };
+  /** Organizer label or note. */
+  organizer?: string;
+  /** Social media handle, e.g. "@at-tadzkirahtv". */
+  social?: string;
+  /** Optional bottom callout line, e.g. "Mari Dapatkan Pahala Jariyah...". */
+  footerNote?: string;
+  /** Prompt for generating the atmospheric background image (no text). */
+  bgPrompt?: string;
+  /** Social media caption for IG & TikTok. */
+  caption: string;
+  hashtags: string[];
+}
+
 export interface JobInput {
   chatId: number;
-  kind: "topic" | "link";
+  kind: "topic" | "link" | "kajian";
   text: string;
   /** Pinned style, or "random" to pick one at render time. */
   style: StyleId | "random";
+  /** Optional pinned kajian style, or "random" to pick one at render time. */
+  kajianStyle?: KajianStyleChoice;
+  /** Optional kajian event type (tematik, kitab, tabligh, safari, or auto). */
+  kajianCategory?: KajianCategory;
   /** Optional saved custom style ID from the bot's database. */
   customStyleId?: string;
   /** Optional Telegram file_id of a user-sent reference image. */
@@ -172,11 +251,14 @@ export interface JobInput {
 export interface JobState {
   id: string;
   chatId: number;
-  kind: "topic" | "link";
+  kind: "topic" | "link" | "kajian";
   text: string;
   style: StyleId | "random";
   /** Resolved style used for the render. */
   resolvedStyle?: StyleId;
+  kajianStyle?: KajianStyleChoice;
+  resolvedKajianStyle?: KajianStyleId;
+  kajianCategory?: KajianCategory;
   /** Optional saved custom style ID from the bot's database. */
   customStyleId?: string;
   /** Optional Telegram file_id of a user-sent reference image. */
@@ -186,6 +268,7 @@ export interface JobState {
   count: number;
   status: "queued" | "drafting" | "rendering" | "done" | "error";
   draft?: Draft;
+  kajian?: KajianPoster;
   notes?: string[];
   error?: string;
   messageId?: number;

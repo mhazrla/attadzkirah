@@ -7,6 +7,8 @@ import type {
   DesignSpec,
   Draft,
   FontChoice,
+  KajianCategory,
+  KajianPoster,
   LockupMode,
   Slide,
   SlidePlacement,
@@ -853,6 +855,207 @@ export async function analyzeReferenceStyle(
       if (!design) throw new Error("Invalid DesignSpec returned");
       const name = clean(preferredName || parsed.name) || "Custom Style";
       return { name: name.slice(0, 40), design };
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : String(error);
+    }
+  }
+  throw new DraftError(lastError);
+}
+
+const KAJIAN_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    tag: { type: "STRING" },
+    scheduleTag: { type: "STRING" },
+    kicker: { type: "STRING" },
+    title: { type: "STRING" },
+    subtitle: { type: "STRING" },
+    speaker: { type: "STRING" },
+    speakerHonorific: { type: "STRING" },
+    kitab: {
+      type: "OBJECT",
+      properties: {
+        title: { type: "STRING" },
+        author: { type: "STRING" },
+      },
+    },
+    dalil: {
+      type: "OBJECT",
+      properties: {
+        text: { type: "STRING" },
+        ref: { type: "STRING" },
+      },
+    },
+    date: { type: "STRING" },
+    hijriDate: { type: "STRING" },
+    time: { type: "STRING" },
+    venue: { type: "STRING" },
+    address: { type: "STRING" },
+    contact: { type: "STRING" },
+    infaq: {
+      type: "OBJECT",
+      properties: {
+        bank: { type: "STRING" },
+        account: { type: "STRING" },
+        holder: { type: "STRING" },
+        note: { type: "STRING" },
+      },
+    },
+    organizer: { type: "STRING" },
+    social: { type: "STRING" },
+    footerNote: { type: "STRING" },
+    bgPrompt: { type: "STRING" },
+    caption: { type: "STRING" },
+    hashtags: { type: "ARRAY", items: { type: "STRING" } },
+  },
+  required: ["tag", "title", "speaker", "date", "time", "venue", "bgPrompt", "caption", "hashtags"],
+} as const;
+
+const KAJIAN_SYSTEM = `You are the senior art director and event copywriter for At-Tadzkirah TV, an Indonesian da'wah media channel.
+Extract and structure the user's kajian (Islamic lecture) announcement into clean poster data in Indonesian.
+
+RULES
+- Never invent a speaker, date, time, or venue that contradicts the user's input.
+- If the user omits venue, address, contact, infaq bank details, or social handle, use these At-Tadzkirah defaults:
+  - venue: "Masjid Jami At-Tadzkirah"
+  - address: "Perum Bumi Sindang Asri, Sindangmulya, Cibarusah"
+  - contact: "0812-1010-0616"
+  - infaq: { bank: "BSI", account: "721-936-8687", holder: "a.n. Masjid Jami At-Tadzkirah" }
+  - social: "@at-tadzkirahtv"
+  - organizer: "Masjid Jami At-Tadzkirah"
+- If the user explicitly provides different venue, contact, bank/infaq, or social details, ALWAYS use the user's values instead.
+- If a date is given without a Hijri date, you may leave hijriDate empty unless clearly stated.
+- Keep title punchy and scannable for a poster (no emoji, no excessive punctuation).
+- speakerHonorific should be Arabic like "حفظه الله تعالى" or "حفظه الله" (unless the user specifies otherwise).
+- If the kajian studies a specific book/kitab, populate kitab.title (and kitab.author if known/mentioned).
+- If a supporting Qur'an verse or short quote/reference is mentioned or directly fits the theme, populate dalil (with ref like "(QS. Al-Mujadilah: 7)" and short Indonesian translation).
+- bgPrompt MUST be in English, describing a clean atmospheric Islamic study/mosque/book scene with generous negative space for poster typography, and NEVER containing any text, letters, or calligraphy.`;
+
+const KAJIAN_CATEGORY_HINTS: Record<Exclude<KajianCategory, "auto">, { tag: string; hint: string }> = {
+  tematik: {
+    tag: "KAJIAN TEMATIK",
+    hint: "Event type: Kajian Tematik (single-theme lecture). Focus on a punchy theme title and optional supporting Qur'an/Hadith dalil.",
+  },
+  kitab: {
+    tag: "KAJIAN RUTIN ILMIAH",
+    hint: "Event type: Kajian Kitab (book study). Emphasize the kitab title, author, and bab/fasal in kitab/kicker/subtitle.",
+  },
+  tabligh: {
+    tag: "TABLIGH AKBAR",
+    hint: "Event type: Tabligh Akbar (grand public lecture). Use a bold, welcoming event tone (e.g. scheduleTag 'TERBUKA UNTUK UMUM').",
+  },
+  safari: {
+    tag: "SAFARI DAKWAH",
+    hint: "Event type: Safari Dakwah (visiting scholar tour). Highlight the visiting Ustadz, date, time, and host mosque clearly.",
+  },
+};
+
+/**
+ * Parse a freeform kajian announcement or prompt into structured KajianPoster data.
+ */
+export async function draftKajian(
+  env: Env,
+  rawInput: string,
+  category: KajianCategory = "auto",
+): Promise<KajianPoster> {
+  const models = modelChain(env);
+  let lastError = "Could not draft kajian poster";
+  const catHint = category !== "auto" ? KAJIAN_CATEGORY_HINTS[category] : undefined;
+  const userPrompt = catHint ? `${catHint.hint}\n\nAnnouncement:\n${rawInput}` : rawInput;
+
+  for (const model of models) {
+    try {
+      const body: Record<string, unknown> = {
+        systemInstruction: { parts: [{ text: KAJIAN_SYSTEM }] },
+        contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+        generationConfig: {
+          temperature: 0.35,
+          maxOutputTokens: 4096,
+          responseMimeType: "application/json",
+          responseSchema: KAJIAN_SCHEMA,
+          thinkingConfig: { thinkingLevel: "minimal" },
+        },
+      };
+      let { res, data } = await sendWithRotation(model, env, body);
+      if (res.status === 400 && /thinking/i.test(data.error?.message ?? "")) {
+        delete (body.generationConfig as Record<string, unknown>).thinkingConfig;
+        ({ res, data } = await sendWithRotation(model, env, body));
+      }
+      if (!res.ok) throw new Error(`${model}: HTTP ${res.status} ${data.error?.message ?? ""}`.trim());
+
+      const text = (data.candidates?.[0]?.content?.parts ?? [])
+        .filter((part) => !(part as { thought?: boolean }).thought)
+        .map((part) => part.text ?? "")
+        .join("");
+      const parsed = JSON.parse(text) as Partial<KajianPoster>;
+
+      const title = clean(parsed.title);
+      if (!title) throw new Error("Kajian title is missing");
+
+      const infaqRaw = parsed.infaq;
+      const infaq =
+        infaqRaw && (clean(infaqRaw.bank) || clean(infaqRaw.account) || clean(infaqRaw.note))
+          ? {
+              bank: clean(infaqRaw.bank) || undefined,
+              account: clean(infaqRaw.account) || undefined,
+              holder: clean(infaqRaw.holder) || undefined,
+              note: clean(infaqRaw.note) || undefined,
+            }
+          : {
+              bank: "BSI",
+              account: "721-936-8687",
+              holder: "a.n. Masjid Jami At-Tadzkirah",
+            };
+
+      const kitabRaw = parsed.kitab;
+      const kitab =
+        kitabRaw && clean(kitabRaw.title)
+          ? {
+              title: clean(kitabRaw.title),
+              author: clean(kitabRaw.author) || undefined,
+            }
+          : undefined;
+
+      const dalilRaw = parsed.dalil;
+      const dalil =
+        dalilRaw && clean(dalilRaw.ref)
+          ? {
+              text: clean(dalilRaw.text) || undefined,
+              ref: clean(dalilRaw.ref),
+            }
+          : undefined;
+
+      return {
+        tag: catHint?.tag || clean(parsed.tag) || "KAJIAN RUTIN ILMIAH",
+        scheduleTag: clean(parsed.scheduleTag) || undefined,
+        kicker: clean(parsed.kicker) || undefined,
+        title,
+        subtitle: clean(parsed.subtitle) || undefined,
+        speaker: clean(parsed.speaker) || "Ustadz Pemateri",
+        speakerHonorific: clean(parsed.speakerHonorific) || "حفظه الله تعالى",
+        kitab,
+        dalil,
+        date: clean(parsed.date) || "Segera Hadir",
+        hijriDate: clean(parsed.hijriDate) || undefined,
+        time: clean(parsed.time) || "Ba'da Maghrib - Selesai",
+        venue: clean(parsed.venue) || "Masjid Jami At-Tadzkirah",
+        address: clean(parsed.address) || "Perum Bumi Sindang Asri, Sindangmulya, Cibarusah",
+        contact: clean(parsed.contact) || "0812-1010-0616",
+        infaq,
+        organizer: clean(parsed.organizer) || "Masjid Jami At-Tadzkirah",
+        social: clean(parsed.social) || "@at-tadzkirahtv",
+        footerNote:
+          clean(parsed.footerNote) ||
+          "Mari Dapatkan Pahala Jariyah Dengan Ikut Menyebarkan Poster Ini",
+        bgPrompt:
+          clean(parsed.bgPrompt) ||
+          "Warm atmospheric Islamic mosque interior at dusk with soft golden lantern glow, shallow depth of field, generous clean negative space for poster typography, no text",
+        caption: clean(parsed.caption) || `${title}\nBersama ${clean(parsed.speaker) || "Ustadz Pemateri"}`,
+        hashtags: (parsed.hashtags ?? [])
+          .map((h) => clean(h))
+          .filter((h) => h.startsWith("#"))
+          .slice(0, 8),
+      };
     } catch (error) {
       lastError = error instanceof Error ? error.message : String(error);
     }
