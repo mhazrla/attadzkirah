@@ -893,17 +893,17 @@ body{background:#0b0f17;display:flex;flex-direction:column;gap:24px;align-items:
 .kj-handle{font-size:16px;font-weight:700;margin-left:4px;white-space:nowrap}
 
 /* 1. Midnight Lantern */
-.bismillah-ribbon{position:absolute;top:0;left:42px;z-index:4;background:#efe6d5;color:#111827;padding:18px 16px 14px;border-radius:0 0 8px 8px;font-family:'AmiriQuran',serif;font-size:28px;box-shadow:0 8px 20px rgba(0,0,0,.35)}
-.kj-body-midnight{align-items:center;text-align:center}
-.kj-top-center{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%}
-.kj-tag{font-size:22px;font-weight:500;letter-spacing:.28em;text-transform:uppercase;color:#e2e8f0}
-.kj-sched-line{display:flex;align-items:center;gap:18px;width:72%;font-size:22px;letter-spacing:.2em;color:#f8fafc}
-.kj-sched-line span{flex:1;height:1px;background:rgba(255,255,255,.35)}
+.bismillah-ribbon{position:absolute;top:0;left:36px;z-index:4;background:#efe6d5;color:#18181b;padding:12px 12px 10px;border-radius:0 0 8px 8px;font-family:'AmiriQuran',serif;font-size:21px;line-height:1.1;box-shadow:0 6px 16px rgba(0,0,0,.32)}
+.kj-body-midnight{align-items:center;text-align:center;justify-content:flex-start;gap:24px}
+.kj-top-center{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;padding:0 110px}
+.kj-tag{font-size:20px;font-weight:600;letter-spacing:.26em;text-transform:uppercase;color:#e2e8f0}
+.kj-sched-line{display:flex;align-items:center;gap:16px;width:78%;font-size:20px;letter-spacing:.18em;color:#f8fafc}
+.kj-sched-line span{flex:1;height:1px;background:rgba(255,255,255,.32)}
 .kj-sched-line b{font-weight:600;white-space:nowrap}
-.kj-hero-center{display:flex;flex-direction:column;align-items:center;gap:12px;max-width:860px;margin-top:12px}
-.kj-kicker{font-size:24px;letter-spacing:.26em;color:#cbd5e1;font-weight:500;text-transform:uppercase}
-.kj-title-serif{font-family:'Fraunces',serif;font-size:calc(74px * var(--tscale,1));font-weight:700;line-height:1.04;color:#f8fafc;text-shadow:0 6px 24px rgba(0,0,0,.45)}
-.kj-tk .kj-title-serif{font-size:calc(84px * var(--tscale,1))}
+.kj-hero-center{display:flex;flex-direction:column;align-items:center;gap:14px;max-width:880px;margin:auto 0;padding:16px 0}
+.kj-kicker{font-size:22px;letter-spacing:.26em;color:#cbd5e1;font-weight:600;text-transform:uppercase}
+.kj-title-serif{font-family:'Fraunces',serif;font-size:calc(84px * var(--tscale,1));font-weight:800;line-height:1.0;letter-spacing:-.025em;color:#f8fafc;text-shadow:0 6px 28px rgba(0,0,0,.5)}
+.kj-tk .kj-title-serif{font-size:calc(96px * var(--tscale,1))}
 .kj-subtitle-italic{font-family:'Fraunces',serif;font-style:italic;font-size:32px;color:#e2e8f0}
 .kj-rule-short{width:140px;height:1px;background:rgba(255,255,255,.4);margin:10px 0}
 .kj-bersama-label{font-size:21px;letter-spacing:.26em;color:#cbd5e1;font-weight:500}
@@ -914,7 +914,7 @@ body{background:#0b0f17;display:flex;flex-direction:column;gap:24px;align-items:
 .kj-kitab-name{font-family:'Fraunces',serif;font-size:50px;font-weight:700;color:#fff;line-height:1.08}
 .kj-kitab-author{font-family:'Fraunces',serif;font-style:italic;font-size:26px;color:#cbd5e1}
 .kj-dalil-text{font-family:'Fraunces',serif;font-style:italic;font-size:25px;color:#f1f5f9;line-height:1.4}
-.kj-meta-2col{display:grid;grid-template-columns:1fr 2px 1fr;gap:34px;width:100%;align-items:center;text-align:left;padding:8px 18px}
+.kj-meta-2col{display:grid;grid-template-columns:1fr 2px 1fr;gap:34px;width:100%;align-items:center;text-align:left;padding:18px 18px 6px;border-top:1px solid rgba(255,255,255,.16)}
 .kj-meta-left{text-align:right}
 .kj-meta-sep{height:92px;background:rgba(255,255,255,.35)}
 .kj-meta-strong{font-size:28px;font-weight:700;color:#fff;line-height:1.25}
@@ -950,7 +950,7 @@ body{background:#0b0f17;display:flex;flex-direction:column;gap:24px;align-items:
 .wm-infaq-bank{font-size:28px;font-weight:900;color:#fff}
 .wm-infaq-bank span{color:#fde68a}
 .wm-infaq-holder{font-size:15px;color:#e7e5e4}
-.wm-strip{position:relative;z-index:3;background:#09090b;padding:18px 48px;display:flex;align-items:center;justify-content:space-between}
+.wm-strip{position:relative;z-index:3;background:#141417;padding:18px 48px;display:flex;align-items:center;justify-content:space-between}
 .kj-tk .wm-strip{padding:24px 48px 40px}
 .wm-strip-soc{display:flex;align-items:center;gap:10px;color:#fff}
 .wm-strip-soc .soc-ic{background:#fff;color:#09090b;border-radius:6px}
@@ -995,10 +995,10 @@ body{background:#0b0f17;display:flex;flex-direction:column;gap:24px;align-items:
 .ea-header{display:flex;flex-direction:column;align-items:center;gap:8px}
 .ea-badge{background:rgba(251,191,36,.16);border:1px solid rgba(251,191,36,.5);color:#fde68a;padding:8px 24px;border-radius:999px;font-size:20px;font-weight:700;letter-spacing:.2em;text-transform:uppercase}
 .ea-sched{font-size:20px;color:#a7f3d0;letter-spacing:.14em;text-transform:uppercase}
-.ea-center{display:flex;flex-direction:column;align-items:center;gap:12px;max-width:840px}
+.ea-center{display:flex;flex-direction:column;align-items:center;gap:14px;max-width:840px;margin:auto 0}
 .ea-kicker{font-size:22px;letter-spacing:.22em;color:#fcd34d;text-transform:uppercase;font-weight:700}
-.ea-title{font-family:'Fraunces',serif;font-size:70px;font-weight:800;line-height:1.06;color:#fff}
-.kj-tk .ea-title{font-size:80px}
+.ea-title{font-family:'Fraunces',serif;font-size:calc(78px * var(--tscale,1));font-weight:800;line-height:1.02;letter-spacing:-.025em;color:#fff}
+.kj-tk .ea-title{font-size:calc(88px * var(--tscale,1))}
 .ea-sub{font-size:28px;color:#d1fae5;font-weight:500}
 .ea-kitab{font-size:24px;color:#fde68a;background:rgba(2,44,34,.65);padding:8px 22px;border-radius:10px;border:1px solid rgba(251,191,36,.25)}
 .ea-dalil{font-family:'Fraunces',serif;font-style:italic;font-size:24px;color:#ecfdf5;line-height:1.4;max-width:740px}
@@ -1047,10 +1047,10 @@ body{background:#0b0f17;display:flex;flex-direction:column;gap:24px;align-items:
 .ob-top{display:flex;justify-content:space-between;align-items:center}
 .ob-pill{border:1px solid #f59e0b;color:#fbbf24;padding:7px 20px;border-radius:999px;font-size:19px;font-weight:700;letter-spacing:.18em;text-transform:uppercase}
 .ob-sched{font-size:19px;color:#a1a1aa;letter-spacing:.14em;text-transform:uppercase}
-.ob-hero{display:flex;flex-direction:column;gap:12px}
+.ob-hero{display:flex;flex-direction:column;gap:14px;margin:auto 0}
 .ob-kicker{font-size:22px;font-weight:700;letter-spacing:.22em;color:#f59e0b;text-transform:uppercase}
-.ob-title{font-family:'Fraunces',serif;font-size:74px;font-weight:800;line-height:1.06;color:#fafafa}
-.kj-tk .ob-title{font-size:84px}
+.ob-title{font-family:'Fraunces',serif;font-size:calc(80px * var(--tscale,1));font-weight:800;line-height:1.02;letter-spacing:-.025em;color:#fafafa}
+.kj-tk .ob-title{font-size:calc(90px * var(--tscale,1))}
 .ob-gold-line{width:110px;height:4px;background:linear-gradient(90deg,#f59e0b,#fde68a);border-radius:999px}
 .ob-sub{font-size:28px;color:#d4d4d8}
 .ob-kitab{font-size:23px;color:#fbbf24}

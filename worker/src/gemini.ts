@@ -42,6 +42,11 @@ ANTI-SLOP COPY
 - No em dash and no semicolon. Use a period, comma or colon.
 - The CTA names the exact next action, not a generic "share postingan ini".
 
+TASTE-SKILL & UI/UX PRO MAX VISUAL DIRECTION
+- Composition & Negative Space: Place typography in intentional asymmetric negative space (top-left, left-mid, bottom-left, or bottom-center) and write bg_prompt so the focal scene/subject sits in the opposite zone. Never trap every text block inside generic boxes or cards.
+- Color Discipline (60-30-10): Ban pure #000000 black and oversaturated neon gradients. Use rich off-blacks (#111318, #18181b), deep atmospheric navy/emerald, or warm editorial paper (#f6f2e9) with one restrained focal accent.
+- Typographic Contrast: Pair an oversized tight-tracked display headline (line-height 0.94-1.04) with crisp tracked uppercase micro-labels and airy readable body text (never exceed 260 chars).
+
 STRUCTURE
 - Choose the format and content angle that best fits the topic. Posts do NOT have to be only cold dalil: you may create:
   1. Storytelling / Reflective Narrative post/slide: open with a relatable human question or everyday reflection (e.g. "Sebenarnya mau ngapain lagi di sisa usiamu ini..."), build warm conversational context, then bridge smoothly into a Qur'an ayah, Hadith (dorar.net), or Mutiara Salaf.
@@ -926,15 +931,16 @@ RULES
 - If the user explicitly provides different venue, contact, bank/infaq, or social details, ALWAYS use the user's values instead.
 - If a date is given without a Hijri date, you may leave hijriDate empty unless clearly stated.
 - Keep title punchy and scannable for a poster (no emoji, no excessive punctuation).
+- Anti-Slop Title & Subtitle: Keep title to 3-7 impactful words so display typography scales heroically. NEVER invent generic AI filler subtitles (like "Menjaga dan Memurnikan Aqidah di Akhir Zaman") — only populate subtitle if the user's input actually includes a subtitle, bab, or topic clarifier.
 - speakerHonorific should be Arabic like "حفظه الله تعالى" or "حفظه الله" (unless the user specifies otherwise).
 - If the kajian studies a specific book/kitab, populate kitab.title (and kitab.author if known/mentioned).
-- If a supporting Qur'an verse or short quote/reference is mentioned or directly fits the theme, populate dalil (with ref like "(QS. Al-Mujadilah: 7)" and short Indonesian translation).
-- bgPrompt MUST be in English, describing a clean atmospheric Islamic study/mosque/book scene with generous negative space for poster typography, and NEVER containing any text, letters, or calligraphy.`;
+- ONLY populate dalil if the user explicitly mentions a Qur'an verse, hadith, or quote in their input; NEVER invent or guess a dalil on your own. If explicitly provided, spell the Surah name accurately (e.g. "QS. Al-Bayyinah: 5", not "Al-Biyyinah").
+- bgPrompt (Taste Skill / Anti-Slop): MUST be in English, describing a cinematic, high-craft photographic or architectural scene with natural depth of field, warm directional light, rich off-black shadows (never flat #000000 void), and generous clean negative space for poster typography. NEVER include text, letters, or watermarks.`;
 
 const KAJIAN_CATEGORY_HINTS: Record<Exclude<KajianCategory, "auto">, { tag: string; hint: string }> = {
   tematik: {
     tag: "KAJIAN TEMATIK",
-    hint: "Event type: Kajian Tematik (single-theme lecture). Focus on a punchy theme title and optional supporting Qur'an/Hadith dalil.",
+    hint: "Event type: Kajian Tematik (single-theme lecture). Focus on a punchy theme title; only include dalil if explicitly provided in the input.",
   },
   kitab: {
     tag: "KAJIAN RUTIN ILMIAH",
