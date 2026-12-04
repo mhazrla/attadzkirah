@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { citationLine, parseQuranRef, verifyDraft } from "../worker/src/dalil";
 import { hasCorruptArabic, normalizeDesign, parseApiKeys, splitPlaceholder, validateDalilPresence } from "../worker/src/gemini";
 import { buildKajianPage, KAJIAN_STYLE_IDS } from "../worker/src/kajian";
+import { parseHfTokens } from "../worker/src/render";
 import { buildPage } from "../worker/src/slides";
 import { STYLE_IDS } from "../worker/src/styles";
 import { clean, esc } from "../worker/src/text";
@@ -547,6 +548,8 @@ async function main(): Promise<void> {
     const buf = await readFile(join(publicDir, "kajian-bg", `bg-${i}.jpg`));
     check(`kajian: kajian-bg/bg-${i}.jpg exists`, buf.byteLength > 10_000);
   }
+  equal("render: parseHfTokens single", parseHfTokens("hf_abc").join(","), "hf_abc");
+  equal("render: parseHfTokens json array", parseHfTokens('["hf_1", "hf_2"]').join(","), "hf_1,hf_2");
   for (const kStyle of KAJIAN_STYLE_IDS) {
     const kPage = buildKajianPage({
       poster: sampleKajian,

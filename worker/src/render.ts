@@ -21,6 +21,70 @@ export interface BackgroundResult {
   error?: string;
 }
 
+const HF_FLUX_URL =
+  "https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell";
+
+export function parseHfTokens(raw?: string): string[] {
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed) return [];
+  if (trimmed.startsWith("[")) {
+    try {
+      const arr = JSON.parse(trimmed) as unknown;
+      if (Array.isArray(arr)) {
+        return arr.map((v) => String(v).trim()).filter(Boolean);
+      }
+    } catch {
+      // Fall through to single token
+    }
+  }
+  return [trimmed];
+}
+
+async function generateWithHuggingFace(
+  rawToken: string | undefined,
+  prompt: string,
+  width: number,
+  height: number,
+): Promise<BackgroundResult> {
+  const tokens = parseHfTokens(rawToken);
+  if (!tokens.length) return { dataUrl: null, error: "HF_TOKEN not configured" };
+
+  let lastError = "Hugging Face inference failed";
+  for (const token of tokens) {
+    try {
+      const res = await fetch(HF_FLUX_URL, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          inputs: prompt,
+          parameters: { width, height, num_inference_steps: 4 },
+        }),
+        signal: AbortSignal.timeout(35_000),
+      });
+      if (!res.ok) {
+        const msg = (await res.text().catch(() => "")).slice(0, 200);
+        lastError = `HF HTTP ${res.status}${msg ? `: ${msg}` : ""}`;
+        continue;
+      }
+      const mime = res.headers.get("content-type")?.startsWith("image/")
+        ? res.headers.get("content-type")!.split(";")[0]!
+        : "image/jpeg";
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      if (!bytes.byteLength) {
+        lastError = "HF returned empty image";
+        continue;
+      }
+      return { dataUrl: dataUrl(toBase64(bytes), mime) };
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : String(error);
+    }
+  }
+  return { dataUrl: null, error: lastError };
+}
+
 export async function generateBackground(
   env: Env,
   prompt: string,
@@ -29,6 +93,7 @@ export async function generateBackground(
   const model = "@cf/black-forest-labs/flux-1-schnell" as never;
   const width = size?.width ?? 768;
   const height = size?.height ?? 960;
+  let cfError: string | undefined;
   try {
     let result: unknown;
     try {
@@ -48,11 +113,19 @@ export async function generateBackground(
       if (typeof candidate === "string") base64 = candidate;
       else if (candidate instanceof Uint8Array) base64 = toBase64(candidate);
     }
-    if (!base64) return { dataUrl: null, error: "Empty image response" };
-    return { dataUrl: dataUrl(base64, imageMime(base64)) };
+    if (base64) return { dataUrl: dataUrl(base64, imageMime(base64)) };
+    cfError = "Empty image response";
   } catch (error) {
-    return { dataUrl: null, error: error instanceof Error ? error.message : String(error) };
+    cfError = error instanceof Error ? error.message : String(error);
   }
+
+  if (env.HF_TOKEN?.trim()) {
+    const hf = await generateWithHuggingFace(env.HF_TOKEN, prompt, width, height);
+    if (hf.dataUrl) return hf;
+    return { dataUrl: null, error: `${cfError}; ${hf.error ?? "HF failed"}` };
+  }
+
+  return { dataUrl: null, error: cfError };
 }
 
 export interface RenderResult {

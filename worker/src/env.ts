@@ -5,6 +5,7 @@ export interface Env {
   OWNER_CHAT_ID?: string;
   AI_MODEL?: string;
   AI_FALLBACK_MODEL?: string;
+  HF_TOKEN?: string;
   ASSETS: Fetcher;
   AI: Ai;
   BROWSER: Fetcher;
