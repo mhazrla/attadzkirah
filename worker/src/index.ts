@@ -30,10 +30,14 @@ import {
   type InlineButton,
 } from "./telegram";
 import type {
+  AutopostConfig,
   ContentFocus,
   CustomStyle,
+  Draft,
   JobState,
   KajianCategory,
+  KajianPoster,
+  KajianPreset,
   KajianStyleChoice,
   PostFormat,
 } from "./types";
@@ -44,6 +48,8 @@ const COMMANDS = [
   { command: "create", description: "Create a post (guided or /create <topic>)" },
   { command: "kajian", description: "Create a kajian event poster" },
   { command: "kajianstyle", description: "Preview all kajian poster styles" },
+  { command: "preset", description: "Manage saved routine kajian presets" },
+  { command: "autopost", description: "Toggle daily 05:30 WIB auto-draft" },
   { command: "link", description: "Create a post from a link" },
   { command: "style", description: "List, add, or pick visual styles" },
   { command: "status", description: "Show the last job" },
@@ -79,8 +85,10 @@ const HELP = `At-Tadzkirah TV bot
 
 Commands
 /create          guided flow: Single/Carousel -> Custom/Random topic -> Hadith/Ulama/Ayat
-/kajian          create an event poster for a kajian (or /kajian <details>)
-/kajianstyle     preview all 10 kajian poster styles (with images)
+/kajian          create an event poster for a kajian (or /kajian <details>, optional photo)
+/kajianstyle     preview all kajian poster styles (with images)
+/preset          manage & reuse saved routine kajian presets
+/autopost        toggle daily 05:30 WIB auto-draft (on/off)
 /link <url>      create directly from a web article
 /style           list all styles (with images), add a new style from a photo, or pick Random
 /status          show the last job
@@ -143,6 +151,62 @@ async function addCustomStyle(env: Env, item: CustomStyle): Promise<CustomStyle[
   return (await res.json()) as CustomStyle[];
 }
 
+async function deleteCustomStyle(env: Env, id: string): Promise<CustomStyle[]> {
+  const res = await globalStylesStub(env).fetch("https://do/custom_styles_delete", {
+    method: "POST",
+    body: JSON.stringify({ op: "custom_styles_delete", id }),
+  });
+  return (await res.json()) as CustomStyle[];
+}
+
+async function listKajianPresets(env: Env, chatId: number): Promise<KajianPreset[]> {
+  const res = await jobStub(env, chatId).fetch("https://do/kajian_presets_list", {
+    method: "POST",
+    body: JSON.stringify({ op: "kajian_presets_list" }),
+  });
+  return (await res.json()) as KajianPreset[];
+}
+
+async function addKajianPreset(
+  env: Env,
+  chatId: number,
+  item: KajianPreset,
+): Promise<KajianPreset[]> {
+  const res = await jobStub(env, chatId).fetch("https://do/kajian_presets_add", {
+    method: "POST",
+    body: JSON.stringify({ op: "kajian_presets_add", item }),
+  });
+  return (await res.json()) as KajianPreset[];
+}
+
+async function deleteKajianPreset(
+  env: Env,
+  chatId: number,
+  id: string,
+): Promise<KajianPreset[]> {
+  const res = await jobStub(env, chatId).fetch("https://do/kajian_presets_delete", {
+    method: "POST",
+    body: JSON.stringify({ op: "kajian_presets_delete", id }),
+  });
+  return (await res.json()) as KajianPreset[];
+}
+
+async function getAutopost(env: Env): Promise<AutopostConfig | null> {
+  const res = await globalStylesStub(env).fetch("https://do/autopost_get", {
+    method: "POST",
+    body: JSON.stringify({ op: "autopost_get" }),
+  });
+  return (await res.json()) as AutopostConfig | null;
+}
+
+async function setAutopost(env: Env, enabled: boolean, chatId: number): Promise<AutopostConfig> {
+  const res = await globalStylesStub(env).fetch("https://do/autopost_set", {
+    method: "POST",
+    body: JSON.stringify({ op: "autopost_set", enabled, chatId }),
+  });
+  return (await res.json()) as AutopostConfig;
+}
+
 async function readJob(env: Env, chatId: number): Promise<JobState | null> {
   const res = await jobStub(env, chatId).fetch("https://do/state", {
     method: "POST",
@@ -182,6 +246,10 @@ async function startJob(
     contentFocus?: ContentFocus;
     kajianStyle?: KajianStyleChoice;
     kajianCategory?: KajianCategory;
+    reuseDraft?: boolean;
+    seedDraft?: Draft;
+    seedKajian?: KajianPoster;
+    seedNotes?: string[];
   },
 ): Promise<StartResult> {
   const res = await jobStub(env, chatId).fetch("https://do/start", {
@@ -199,6 +267,10 @@ async function startJob(
       customStyleId: options?.customStyleId,
       referenceFileId: options?.referenceFileId,
       contentFocus: options?.contentFocus ?? "auto",
+      reuseDraft: options?.reuseDraft ?? false,
+      seedDraft: options?.seedDraft,
+      seedKajian: options?.seedKajian,
+      seedNotes: options?.seedNotes,
     }),
   });
   if (res.status === 409) return { ok: false, busy: true };
@@ -296,14 +368,18 @@ function parseCreateArgs(raw: string): {
   return { format, count, text };
 }
 
-function styleMenuButtons(): InlineButton[][] {
-  return [
+function styleMenuButtons(hasCustomStyles = false): InlineButton[][] {
+  const rows: InlineButton[][] = [
     [
       { text: "List All Styles (Images)", callback_data: "styles:gallery" },
       { text: "Add New Style", callback_data: "styles:add" },
     ],
     [{ text: "Random Style", callback_data: "style:random:next" }],
   ];
+  if (hasCustomStyles) {
+    rows.push([{ text: "Delete Custom Style", callback_data: "styles:manage" }]);
+  }
+  return rows;
 }
 
 function stylePickerButtons(customStyles: CustomStyle[]): InlineButton[][] {
@@ -394,8 +470,8 @@ async function sendStyleGallery(env: Env, chatId: number): Promise<void> {
   );
 }
 
-function kajianCategoryButtons(): InlineButton[][] {
-  return [
+function kajianCategoryButtons(hasPresets = false): InlineButton[][] {
+  const rows: InlineButton[][] = [
     [
       { text: "Kajian Tematik", callback_data: "w:kjcat:tematik" },
       { text: "Kajian Kitab", callback_data: "w:kjcat:kitab" },
@@ -406,6 +482,27 @@ function kajianCategoryButtons(): InlineButton[][] {
     ],
     [{ text: "Auto (AI Picks)", callback_data: "w:kjcat:auto" }],
   ];
+  if (hasPresets) {
+    rows.push([{ text: "Use Saved Preset", callback_data: "kjpreset:list" }]);
+  }
+  return rows;
+}
+
+async function sendPresetList(env: Env, chatId: number): Promise<void> {
+  const presets = await listKajianPresets(env, chatId);
+  if (!presets.length) {
+    await sendMessage(
+      env,
+      chatId,
+      "No saved kajian presets yet. Create a kajian poster with /kajian, then tap 'Save Preset' on the result.",
+    );
+    return;
+  }
+  const rows: InlineButton[][] = presets.map((p) => [
+    { text: `Use: ${p.name}`, callback_data: `kjpreset:use:${p.id}` },
+    { text: "Delete", callback_data: `kjpreset:del:${p.id}` },
+  ]);
+  await sendMessage(env, chatId, `Saved kajian presets (${presets.length}):`, rows);
 }
 
 function kajianStyleButtons(prefix: "w:kj" | "kjstyle"): InlineButton[][] {
@@ -508,29 +605,31 @@ async function handleMessage(env: Env, chatId: number, msg: TgMessage): Promise<
     return;
   }
 
+  // Handle plain text (or photo + caption) reply during the /kajian wizard step BEFORE /create photo redirect:
+  if (rawInput && !rawInput.startsWith("/") && wizard?.step === "await_kajian") {
+    if (!owner) return void (await sendMessage(env, chatId, "This bot is read-only for this chat."));
+    const combined = wizard.text ? `${wizard.text}\n\nDetail terbaru:\n${rawInput}` : rawInput;
+    if (combined.length > MAX_KAJIAN_INPUT) {
+      return void (await sendMessage(
+        env,
+        chatId,
+        `Kajian text is too long (${combined.length}/${MAX_KAJIAN_INPUT} characters). Send a shorter one.`,
+      ));
+    }
+    const started = await startJob(env, chatId, "kajian", combined, "random", "single", 1, {
+      kajianStyle: wizard.kajianStyle ?? "random",
+      kajianCategory: wizard.kajianCategory ?? "auto",
+      referenceFileId: imageFileId ?? undefined,
+    });
+    if (!started.ok) await sendMessage(env, chatId, BUSY);
+    return;
+  }
+
   // Photo sent with a plain topic caption acts directly as /create <caption text> using that reference.
   const effectiveText =
     directImage && rawInput && !rawInput.startsWith("/") ? `/create ${rawInput}` : rawInput;
 
   if (!effectiveText) return;
-
-  // Handle plain text reply during the /create custom-topic or /kajian wizard step:
-  if (!effectiveText.startsWith("/") && wizard?.step === "await_kajian") {
-    if (!owner) return void (await sendMessage(env, chatId, "This bot is read-only for this chat."));
-    if (effectiveText.length > MAX_KAJIAN_INPUT) {
-      return void (await sendMessage(
-        env,
-        chatId,
-        `Kajian text is too long (${effectiveText.length}/${MAX_KAJIAN_INPUT} characters). Send a shorter one.`,
-      ));
-    }
-    const started = await startJob(env, chatId, "kajian", effectiveText, "random", "single", 1, {
-      kajianStyle: wizard.kajianStyle ?? "random",
-      kajianCategory: wizard.kajianCategory ?? "auto",
-    });
-    if (!started.ok) await sendMessage(env, chatId, BUSY);
-    return;
-  }
 
   if (!effectiveText.startsWith("/") && wizard?.step === "await_topic") {
     if (!owner) return void (await sendMessage(env, chatId, "This bot is read-only for this chat."));
@@ -594,7 +693,7 @@ async function handleMessage(env: Env, chatId: number, msg: TgMessage): Promise<
         env,
         chatId,
         `Active style: ${activeLabel}\nAvailable: ${STYLE_IDS.length} built-in + ${customStyles.length} custom.\n\nChoose an action:`,
-        styleMenuButtons(),
+        styleMenuButtons(customStyles.length > 0),
       );
       return;
     }
@@ -603,9 +702,43 @@ async function handleMessage(env: Env, chatId: number, msg: TgMessage): Promise<
       await sendKajianStyleGallery(env, chatId);
       return;
     }
+    case "preset":
+    case "presets": {
+      if (!owner) return void (await sendMessage(env, chatId, "This bot is read-only for this chat."));
+      await sendPresetList(env, chatId);
+      return;
+    }
+    case "autopost": {
+      if (!owner) return void (await sendMessage(env, chatId, "This bot is read-only for this chat."));
+      const arg = argument.toLowerCase();
+      if (arg === "on" || arg === "off") {
+        const enabled = arg === "on";
+        await setAutopost(env, enabled, chatId);
+        await sendMessage(
+          env,
+          chatId,
+          enabled
+            ? "Daily auto-draft enabled (05:30 WIB). One dakwah post draft will be sent to this chat each morning."
+            : "Daily auto-draft disabled.",
+        );
+        return;
+      }
+      const cfg = await getAutopost(env);
+      const stateText = cfg?.enabled
+        ? `Enabled (daily 05:30 WIB -> chat ${cfg.chatId})`
+        : "Disabled";
+      await sendMessage(env, chatId, `Daily auto-draft: ${stateText}`, [
+        [
+          { text: "Enable (05:30 WIB)", callback_data: "autopost:on" },
+          { text: "Disable", callback_data: "autopost:off" },
+        ],
+      ]);
+      return;
+    }
     case "kajian": {
       if (!owner) return void (await sendMessage(env, chatId, "This bot is read-only for this chat."));
       if (!argument) {
+        const presets = await listKajianPresets(env, chatId);
         await saveWizard(env, chatId, {
           step: "await_kajian",
           kajianStyle: "random",
@@ -615,8 +748,8 @@ async function handleMessage(env: Env, chatId: number, msg: TgMessage): Promise<
         await sendMessage(
           env,
           chatId,
-          "Choose the Kajian type (or paste your kajian details directly):",
-          kajianCategoryButtons(),
+          "Choose the Kajian type (or paste your kajian details directly, optionally with a background photo):",
+          kajianCategoryButtons(presets.length > 0),
         );
         return;
       }
@@ -629,6 +762,7 @@ async function handleMessage(env: Env, chatId: number, msg: TgMessage): Promise<
       }
       const started = await startJob(env, chatId, "kajian", argument, "random", "single", 1, {
         kajianStyle: "random",
+        referenceFileId: imageFileId ?? undefined,
       });
       if (!started.ok) await sendMessage(env, chatId, BUSY);
       return;
@@ -884,6 +1018,106 @@ async function handleCallback(
     return;
   }
 
+  if (action === "styles" && a === "manage") {
+    if (!isOwner(env, chatId)) return void (await sendMessage(env, chatId, "This bot is read-only for this chat."));
+    const customStyles = await listCustomStyles(env);
+    if (!customStyles.length) {
+      await sendMessage(env, chatId, "No custom styles saved.");
+      return;
+    }
+    const rows: InlineButton[][] = customStyles.map((cs) => [
+      { text: `Delete: ${cs.name}`, callback_data: `cstyle_del:${cs.id}` },
+    ]);
+    await sendMessage(env, chatId, "Select a custom style to delete:", rows);
+    return;
+  }
+
+  if (action === "cstyle_del" && a) {
+    if (!isOwner(env, chatId)) return void (await sendMessage(env, chatId, "This bot is read-only for this chat."));
+    const prefs = await readPrefs(env, chatId);
+    await deleteCustomStyle(env, a);
+    if (prefs.customStyleId === a) {
+      await saveCustomStylePref(env, chatId, null);
+    }
+    await sendMessage(env, chatId, "Custom style deleted.");
+    return;
+  }
+
+  if (action === "autopost" && (a === "on" || a === "off")) {
+    if (!isOwner(env, chatId)) return void (await sendMessage(env, chatId, "This bot is read-only for this chat."));
+    const enabled = a === "on";
+    await setAutopost(env, enabled, chatId);
+    await sendMessage(
+      env,
+      chatId,
+      enabled
+        ? "Daily auto-draft enabled (05:30 WIB)."
+        : "Daily auto-draft disabled.",
+    );
+    return;
+  }
+
+  if (action === "kjpreset" && a) {
+    if (!isOwner(env, chatId)) return void (await sendMessage(env, chatId, "This bot is read-only for this chat."));
+    if (a === "list") {
+      await sendPresetList(env, chatId);
+      return;
+    }
+    if (a === "save") {
+      const job = await readJob(env, chatId);
+      if (!job?.kajian) {
+        await sendMessage(env, chatId, "No finished kajian poster to save as preset.");
+        return;
+      }
+      const p = job.kajian;
+      const name = `${p.speaker}${p.kitab?.title ? ` - ${p.kitab.title}` : ` - ${p.tag}`}`.slice(0, 40);
+      const templateText = [
+        `Kategori: ${p.tag}`,
+        p.scheduleTag ? `Jadwal: ${p.scheduleTag}` : "",
+        `Pemateri: ${p.speaker}`,
+        p.kitab ? `Kitab: ${p.kitab.title}${p.kitab.author ? ` (${p.kitab.author})` : ""}` : "",
+        `Waktu: ${p.time}`,
+        `Tempat: ${p.venue}${p.address ? `, ${p.address}` : ""}`,
+        p.contact ? `Kontak: ${p.contact}` : "",
+        p.infaq?.account ? `Infaq: ${p.infaq.bank ?? ""} ${p.infaq.account} ${p.infaq.holder ?? ""}`.trim() : "",
+        p.social ? `Sosial Media: ${p.social}` : "",
+      ].filter(Boolean).join("\n");
+      await addKajianPreset(env, chatId, {
+        id: crypto.randomUUID().slice(0, 8),
+        name,
+        category: job.kajianCategory ?? "auto",
+        style: job.resolvedKajianStyle ?? job.kajianStyle ?? "random",
+        templateText,
+        createdAt: Date.now(),
+      });
+      await sendMessage(env, chatId, `Preset saved: "${name}". Use /preset anytime to reuse it.`);
+      return;
+    }
+    if (a === "use" && b) {
+      const presets = await listKajianPresets(env, chatId);
+      const chosen = presets.find((p) => p.id === b);
+      if (!chosen) return void (await sendMessage(env, chatId, "Preset not found."));
+      await saveWizard(env, chatId, {
+        step: "await_kajian",
+        kajianCategory: chosen.category,
+        kajianStyle: chosen.style,
+        text: chosen.templateText,
+        updatedAt: Date.now(),
+      });
+      await sendMessage(
+        env,
+        chatId,
+        `Preset loaded: "${chosen.name}".\n\nSend just the new title/bab and date (optionally with a background photo):`,
+      );
+      return;
+    }
+    if (a === "del" && b) {
+      await deleteKajianPreset(env, chatId, b);
+      await sendMessage(env, chatId, "Preset deleted.");
+      return;
+    }
+  }
+
   if (action === "cstyle" && a) {
     const customStyles = await listCustomStyles(env);
     const chosen = customStyles.find((s) => s.id === a);
@@ -931,6 +1165,9 @@ async function handleCallback(
       const restarted = await startJob(env, chatId, "kajian", job.text, "random", "single", 1, {
         kajianStyle,
         kajianCategory: job.kajianCategory ?? "auto",
+        referenceFileId: job.referenceFileId,
+        reuseDraft: Boolean(job.kajian),
+        seedKajian: job.kajian,
       });
       if (!restarted.ok) await sendMessage(env, chatId, BUSY);
       return;
@@ -954,6 +1191,9 @@ async function handleCallback(
     }
     const restarted = await startJob(env, chatId, job.kind, job.text, style, job.format ?? "auto", job.count ?? 0, {
       contentFocus: job.contentFocus,
+      reuseDraft: Boolean(job.draft),
+      seedDraft: job.draft,
+      seedNotes: job.notes,
     });
     if (!restarted.ok) await sendMessage(env, chatId, BUSY);
     return;
@@ -1010,7 +1250,7 @@ export default {
 
     if (url.pathname.startsWith("/a/")) {
       const internal = url.pathname.slice(2);
-      const allowed = ["/quran/", "/fonts/", "/brand/", "/styles/"].some((prefix) =>
+      const allowed = ["/quran/", "/fonts/", "/brand/", "/styles/", "/kajian-styles/", "/kajian-bg/"].some((prefix) =>
         internal.startsWith(prefix),
       );
       if (!allowed || internal.includes("..")) return new Response("not found", { status: 404 });
@@ -1085,5 +1325,23 @@ export default {
 
     if (url.pathname === "/") return new Response("At-Tadzkirah carousel bot", { status: 200 });
     return new Response("not found", { status: 404 });
+  },
+
+  async scheduled(
+    _controller: ScheduledController,
+    env: Env,
+    ctx: ExecutionContext,
+  ): Promise<void> {
+    ctx.waitUntil(
+      (async () => {
+        const cfg = await getAutopost(env);
+        if (!cfg?.enabled || !cfg.chatId) return;
+        const topic =
+          RANDOM_TOPICS[Math.floor(Math.random() * RANDOM_TOPICS.length)] ?? RANDOM_TOPICS[0]!;
+        await startJob(env, cfg.chatId, "topic", topic, "random", "auto", 0, {
+          contentFocus: "auto",
+        });
+      })(),
+    );
   },
 };

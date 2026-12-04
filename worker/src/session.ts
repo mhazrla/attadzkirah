@@ -1,10 +1,14 @@
 import type { Env } from "./env";
 import { runJob, type JobPatch } from "./pipeline";
 import type {
+  AutopostConfig,
   ContentFocus,
   CustomStyle,
+  Draft,
   JobState,
   KajianCategory,
+  KajianPoster,
+  KajianPreset,
   KajianStyleChoice,
   PostFormat,
   StyleId,
@@ -16,6 +20,8 @@ const CUSTOM_STYLE_KEY = "customStyleId";
 const REF_KEY = "referenceFileId";
 const WIZARD_KEY = "wizard";
 const DB_STYLES_KEY = "customStyles";
+const PRESETS_KEY = "kajianPresets";
+const AUTOPOST_KEY = "autopost";
 
 export interface WizardState {
   step: "format" | "topic_mode" | "await_topic" | "content_focus" | "await_style" | "await_kajian";
@@ -74,6 +80,7 @@ export class JobDO {
         const kind: JobState["kind"] =
           body.kind === "link" ? "link" : body.kind === "kajian" ? "kajian" : "topic";
         const maxLen = kind === "kajian" ? 1500 : 600;
+        const reuseDraft = Boolean(body.reuseDraft);
         const job: JobState = {
           id: crypto.randomUUID(),
           chatId: Number(body.chatId),
@@ -91,6 +98,10 @@ export class JobDO {
           format,
           contentFocus,
           count,
+          reuseDraft,
+          draft: reuseDraft && body.seedDraft ? (body.seedDraft as Draft) : undefined,
+          kajian: reuseDraft && body.seedKajian ? (body.seedKajian as KajianPoster) : undefined,
+          notes: reuseDraft && Array.isArray(body.seedNotes) ? (body.seedNotes as string[]) : undefined,
           status: "queued",
           createdAt: now,
           updatedAt: now,
@@ -191,6 +202,56 @@ export class JobDO {
         const next = [item, ...current.filter((s) => s.id !== item.id)].slice(0, 24);
         await this.state.storage.put(DB_STYLES_KEY, next);
         return Response.json(next);
+      }
+
+      case "custom_styles_delete": {
+        const id = typeof body.id === "string" ? body.id.trim() : "";
+        if (!id) return Response.json({ error: "bad id" }, { status: 400 });
+        const current = (await this.state.storage.get<CustomStyle[]>(DB_STYLES_KEY)) ?? [];
+        const next = current.filter((s) => s.id !== id);
+        await this.state.storage.put(DB_STYLES_KEY, next);
+        return Response.json(next);
+      }
+
+      case "kajian_presets_list": {
+        const list = (await this.state.storage.get<KajianPreset[]>(PRESETS_KEY)) ?? [];
+        return Response.json(list);
+      }
+
+      case "kajian_presets_add": {
+        const item = body.item as KajianPreset | undefined;
+        if (!item?.id || !item.name || !item.templateText) {
+          return Response.json({ error: "bad preset" }, { status: 400 });
+        }
+        const current = (await this.state.storage.get<KajianPreset[]>(PRESETS_KEY)) ?? [];
+        const next = [item, ...current.filter((p) => p.id !== item.id && p.name !== item.name)].slice(0, 12);
+        await this.state.storage.put(PRESETS_KEY, next);
+        return Response.json(next);
+      }
+
+      case "kajian_presets_delete": {
+        const id = typeof body.id === "string" ? body.id.trim() : "";
+        if (!id) return Response.json({ error: "bad id" }, { status: 400 });
+        const current = (await this.state.storage.get<KajianPreset[]>(PRESETS_KEY)) ?? [];
+        const next = current.filter((p) => p.id !== id);
+        await this.state.storage.put(PRESETS_KEY, next);
+        return Response.json(next);
+      }
+
+      case "autopost_get": {
+        const cfg = (await this.state.storage.get<AutopostConfig>(AUTOPOST_KEY)) ?? null;
+        return Response.json(cfg);
+      }
+
+      case "autopost_set": {
+        const enabled = Boolean(body.enabled);
+        const chatId = Number(body.chatId);
+        if (!Number.isFinite(chatId) || chatId === 0) {
+          return Response.json({ error: "bad chatId" }, { status: 400 });
+        }
+        const cfg: AutopostConfig = { enabled, chatId };
+        await this.state.storage.put(AUTOPOST_KEY, cfg);
+        return Response.json(cfg);
       }
 
       default:

@@ -10,6 +10,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { citationLine, parseQuranRef, verifyDraft } from "../worker/src/dalil";
 import { hasCorruptArabic, normalizeDesign, parseApiKeys, splitPlaceholder, validateDalilPresence } from "../worker/src/gemini";
+import { inferHijriDate } from "../worker/src/hijri";
 import { buildKajianPage, KAJIAN_STYLE_IDS } from "../worker/src/kajian";
 import { parseHfTokens } from "../worker/src/render";
 import { buildPage } from "../worker/src/slides";
@@ -550,6 +551,12 @@ async function main(): Promise<void> {
   }
   equal("render: parseHfTokens single", parseHfTokens("hf_abc").join(","), "hf_abc");
   equal("render: parseHfTokens json array", parseHfTokens('["hf_1", "hf_2"]').join(","), "hf_1,hf_2");
+
+  const hijriDec1 = inferHijriDate("Selasa, 1 Desember 2026");
+  check("hijri: infers Hijri date from Indonesian date", Boolean(hijriDec1 && hijriDec1.includes("1448") && hijriDec1.endsWith("H")), hijriDec1);
+  const hijriIso = inferHijriDate("2026-12-04");
+  check("hijri: infers Hijri date from ISO date", Boolean(hijriIso && hijriIso.includes("1448") && hijriIso.endsWith("H")), hijriIso);
+  equal("hijri: returns undefined for unparseable text", inferHijriDate("Segera Hadir"), undefined);
   for (const kStyle of KAJIAN_STYLE_IDS) {
     const kPage = buildKajianPage({
       poster: sampleKajian,

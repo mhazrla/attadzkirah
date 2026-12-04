@@ -11,7 +11,7 @@ import {
 } from "./kajian";
 import { generateBackground, renderSlides } from "./render";
 import { BRAND, buildPage } from "./slides";
-import { pickStyle, STYLE_IDS, STYLE_LABELS, STYLE_PROMPTS } from "./styles";
+import { pickStyle, PRESET_DESIGNS, STYLE_IDS, STYLE_LABELS, STYLE_PROMPTS } from "./styles";
 import { sendAlbum, sendDocumentBytes, sendMessage, editMessageText, downloadFile } from "./telegram";
 import type { CustomStyle, Draft, JobState, KajianPoster, KajianStyleId, Ratio, Slide, StyleId } from "./types";
 
@@ -185,6 +185,21 @@ interface GeneratedBackgrounds {
   errors: string[];
 }
 
+async function stockDakwahBg(env: Env, archetype: string): Promise<string | undefined> {
+  const isLight =
+    archetype === "warm-white" ||
+    archetype === "frosted-bottom" ||
+    archetype === "editorial-panel" ||
+    archetype === "mist-top";
+  const path = isLight ? "/a/kajian-bg/bg-4.jpg" : "/a/kajian-bg/bg-5.jpg";
+  try {
+    const res = await assetBase64(env, path);
+    return dataUrl(res.base64, "image/jpeg");
+  } catch {
+    return undefined;
+  }
+}
+
 /** Generate conceptual AI backgrounds (or one seamless panoramic scene for editorial carousels). */
 async function generateSlideBackgrounds(
   env: Env,
@@ -192,8 +207,9 @@ async function generateSlideBackgrounds(
   style: StyleId,
 ): Promise<GeneratedBackgrounds> {
   const customMood = draft.design?.bgDirection;
+  const archetype = draft.design?.archetype ?? PRESET_DESIGNS[style].archetype;
   const isPanoramic =
-    (style === "editorial" || draft.design?.archetype === "editorial-panel") &&
+    (style === "editorial" || archetype === "editorial-panel") &&
     draft.format === "carousel" &&
     draft.slides.length > 1;
 
@@ -201,47 +217,71 @@ async function generateSlideBackgrounds(
     const coverSlide = draft.slides.find((s) => s.role === "cover") ?? draft.slides[0]!;
     const panoPrompt = `${slidePrompt(coverSlide, style, customMood)}, wide panoramic horizontal composition spanning seamlessly from left to right`;
     const pano = await generateBackground(env, panoPrompt, { width: 1536, height: 768 });
-    const panoUrl = pano.dataUrl ?? undefined;
+    const panoUrl = pano.dataUrl ?? (await stockDakwahBg(env, archetype));
     return {
       perSlide: draft.slides.map(() => panoUrl),
       cover: panoUrl,
       dalil: panoUrl,
-      generated: panoUrl ? draft.slides.length : 0,
+      generated: pano.dataUrl ? draft.slides.length : 0,
       total: draft.slides.length,
       errors: pano.error ? [`Panorama: ${pano.error}`] : [],
     };
   }
 
-  const results = await Promise.all(
-    draft.slides.map((slide) =>
-      slide.role === "cta"
-        ? Promise.resolve(null)
-        : generateBackground(env, slidePrompt(slide, style, customMood)),
-    ),
+  const coverIndex = Math.max(0, draft.slides.findIndex((s) => s.role === "cover"));
+  const dalilIndex = draft.slides.findIndex(
+    (s, i) => i !== coverIndex && (s.role === "dalil" || s.role === "quote"),
   );
+  const altIndex =
+    dalilIndex >= 0
+      ? dalilIndex
+      : draft.format === "carousel" && draft.slides.length > 2
+        ? Math.min(2, draft.slides.length - 1)
+        : -1;
 
-  const coverIndex = draft.slides.findIndex((s) => s.role === "cover");
-  const coverUrl =
-    (coverIndex >= 0 ? results[coverIndex]?.dataUrl : undefined) ??
-    results.find((r) => r?.dataUrl)?.dataUrl ??
+  // Cap AI background calls at 2 per carousel (cover + secondary) to conserve daily neurons.
+  const targetIndices =
+    draft.format === "carousel" && draft.slides.length > 2
+      ? Array.from(new Set([coverIndex, ...(altIndex >= 0 && draft.slides[altIndex]?.role !== "cta" ? [altIndex] : [])]))
+      : draft.slides.map((s, i) => (s.role === "cta" ? -1 : i)).filter((i) => i >= 0);
+
+  const generatedByIndex = new Map<number, { dataUrl: string | null; error?: string }>();
+  const fetched = await Promise.all(
+    targetIndices.map(async (idx) => ({
+      idx,
+      res: await generateBackground(env, slidePrompt(draft.slides[idx]!, style, customMood)),
+    })),
+  );
+  for (const { idx, res } of fetched) generatedByIndex.set(idx, res);
+
+  let coverUrl =
+    generatedByIndex.get(coverIndex)?.dataUrl ??
+    fetched.find((f) => f.res.dataUrl)?.res.dataUrl ??
     undefined;
-  const dalilIndex = draft.slides.findIndex((s) => s.role === "dalil" || s.role === "quote");
-  const dalilUrl = (dalilIndex >= 0 ? results[dalilIndex]?.dataUrl : undefined) ?? undefined;
+  let dalilUrl =
+    (altIndex >= 0 ? generatedByIndex.get(altIndex)?.dataUrl : undefined) ?? undefined;
 
-  const perSlide = draft.slides.map((slide, i) =>
-    slide.role === "cta" ? coverUrl : results[i]?.dataUrl ?? undefined,
-  );
-  const errors = results
-    .map((r, i) => (r?.error ? `Slide ${i + 1}: ${r.error}` : null))
+  if (!coverUrl) {
+    coverUrl = await stockDakwahBg(env, archetype);
+  }
+  if (!dalilUrl) dalilUrl = coverUrl;
+
+  const perSlide = draft.slides.map((slide, i) => {
+    const direct = generatedByIndex.get(i)?.dataUrl;
+    if (direct) return direct;
+    if (slide.role === "dalil" || slide.role === "quote") return dalilUrl;
+    return coverUrl;
+  });
+  const errors = fetched
+    .map(({ idx, res }) => (res.error ? `Slide ${idx + 1}: ${res.error}` : null))
     .filter((e): e is string => Boolean(e));
-  const nonCta = results.filter((r) => r !== null);
 
   return {
     perSlide,
     cover: coverUrl,
     dalil: dalilUrl,
-    generated: nonCta.filter((r) => Boolean(r?.dataUrl)).length,
-    total: nonCta.length,
+    generated: fetched.filter((f) => Boolean(f.res.dataUrl)).length,
+    total: fetched.length,
     errors,
   };
 }
@@ -447,21 +487,45 @@ async function runKajianJob(
       : pickKajianStyle(job.resolvedKajianStyle);
   await patch({ status: "drafting", error: undefined, resolvedKajianStyle });
 
-  await status("Extracting kajian details...");
-  const poster = await draftKajian(env, job.text, job.kajianCategory ?? "auto");
-  await patch({ kajian: poster, status: "rendering" });
+  let poster: KajianPoster;
+  if (job.reuseDraft && job.kajian) {
+    poster = job.kajian;
+    await patch({ status: "rendering" });
+  } else {
+    await status("Extracting kajian details...");
+    poster = await draftKajian(env, job.text, job.kajianCategory ?? "auto");
+    await patch({ kajian: poster, status: "rendering" });
+  }
 
   const styleLabel = KAJIAN_STYLE_LABELS[resolvedKajianStyle];
   await status(`Rendering kajian poster in ${styleLabel} (two sizes)...`);
 
-  const styleDir = KAJIAN_STYLE_BG_DIRECTION[resolvedKajianStyle];
-  const bgPrompt = `${styleDir}, ${KAJIAN_COMPOSITION_CUE[resolvedKajianStyle]}, no text, no letters, no watermark`;
-  let bg = await generateBackground(env, bgPrompt);
-  if (!bg.dataUrl) {
-    bg = await generateBackground(env, `${KAJIAN_FALLBACK_BG[resolvedKajianStyle]}, no text`);
-  }
+  let usedUploadedBg = false;
   let usedStockBg = false;
-  let resolvedBgUrl = bg.dataUrl;
+  let bgError: string | undefined;
+  let resolvedBgUrl: string | null = null;
+
+  if (job.referenceFileId) {
+    try {
+      const uploaded = await downloadFile(env, job.referenceFileId);
+      resolvedBgUrl = dataUrl(uploaded.base64, uploaded.mime);
+      usedUploadedBg = true;
+    } catch (error) {
+      bgError = error instanceof Error ? error.message : String(error);
+    }
+  }
+
+  if (!resolvedBgUrl) {
+    const styleDir = KAJIAN_STYLE_BG_DIRECTION[resolvedKajianStyle];
+    const bgPrompt = `${styleDir}, ${KAJIAN_COMPOSITION_CUE[resolvedKajianStyle]}, no text, no letters, no watermark`;
+    let bg = await generateBackground(env, bgPrompt);
+    if (!bg.dataUrl) {
+      bg = await generateBackground(env, `${KAJIAN_FALLBACK_BG[resolvedKajianStyle]}, no text`);
+    }
+    resolvedBgUrl = bg.dataUrl;
+    bgError = bg.error;
+  }
+
   if (!resolvedBgUrl) {
     resolvedBgUrl = await stockKajianBg(env, resolvedKajianStyle);
     usedStockBg = Boolean(resolvedBgUrl);
@@ -510,11 +574,13 @@ async function runKajianJob(
     `Title: ${poster.title}`,
     `Speaker: ${poster.speaker}`,
     `Style: ${styleLabel}`,
-    usedStockBg
-      ? "Background: bundled mosque photo (Flux quota reached)"
-      : !resolvedBgUrl && bg.error
-        ? `Note: Background unavailable (${bg.error})`
-        : "",
+    usedUploadedBg
+      ? "Background: uploaded photo"
+      : usedStockBg
+        ? "Background: bundled mosque photo (Flux quota reached)"
+        : !resolvedBgUrl && bgError
+          ? `Note: Background unavailable (${bgError})`
+          : "",
   ].filter(Boolean).join("\n");
 
   await status(summary);
@@ -525,6 +591,7 @@ async function runKajianJob(
         { text: "New Style", callback_data: "newstyle:kajian" },
         { text: "Text", callback_data: "text" },
       ],
+      [{ text: "Save Preset", callback_data: "kjpreset:save" }],
     ]);
   }
   await patch({ status: "done", updatedAt: Date.now() });
@@ -571,28 +638,42 @@ export async function runJob(
       customStyle = list.find((s) => s.id === job.customStyleId);
     }
 
-    await status(
-      referenceImage
-        ? "Adapting layout, fonts, and copy from your reference..."
-        : "Drafting the script...",
-    );
+    let verified: Draft;
+    let notes: string[];
 
-    const draft = await draftCarousel(env, {
-      kind: job.kind,
-      text: job.text,
-      style: `${STYLE_LABELS[resolvedStyle]}: ${STYLE_PROMPTS[resolvedStyle]}`,
-      customDesign: customStyle?.design,
-      referenceImage,
-      format: job.format ?? "auto",
-      contentFocus: job.contentFocus ?? "auto",
-      count: job.count ?? 0,
-    });
-    // Release the reference image bytes immediately after drafting.
-    referenceImage = undefined;
+    if (job.reuseDraft && job.draft) {
+      verified =
+        !job.customStyleId && !job.referenceFileId
+          ? { ...job.draft, design: undefined }
+          : { ...job.draft, design: customStyle?.design ?? job.draft.design };
+      notes = job.notes ?? [];
+      await patch({ draft: verified, notes, status: "rendering" });
+    } else {
+      await status(
+        referenceImage
+          ? "Adapting layout, fonts, and copy from your reference..."
+          : "Drafting the script...",
+      );
 
-    await status("Checking citations against the Qur'an corpus...");
-    const { draft: verified, notes } = await verifyDraft(env, draft);
-    await patch({ draft: verified, notes, status: "rendering" });
+      const draft = await draftCarousel(env, {
+        kind: job.kind,
+        text: job.text,
+        style: `${STYLE_LABELS[resolvedStyle]}: ${STYLE_PROMPTS[resolvedStyle]}`,
+        customDesign: customStyle?.design,
+        referenceImage,
+        format: job.format ?? "auto",
+        contentFocus: job.contentFocus ?? "auto",
+        count: job.count ?? 0,
+      });
+      // Release the reference image bytes immediately after drafting.
+      referenceImage = undefined;
+
+      await status("Checking citations against the Qur'an corpus...");
+      const checked = await verifyDraft(env, draft);
+      verified = checked.draft;
+      notes = checked.notes;
+      await patch({ draft: verified, notes, status: "rendering" });
+    }
 
     const countLabel = verified.format === "single" ? "1 image" : `${verified.slides.length} slides`;
     const styleLabel = customStyle

@@ -227,6 +227,20 @@ export interface KajianPoster {
   hashtags: string[];
 }
 
+export interface KajianPreset {
+  id: string;
+  name: string;
+  category: KajianCategory;
+  style: KajianStyleChoice;
+  templateText: string;
+  createdAt: number;
+}
+
+export interface AutopostConfig {
+  enabled: boolean;
+  chatId: number;
+}
+
 export interface JobInput {
   chatId: number;
   kind: "topic" | "link" | "kajian";
@@ -247,6 +261,8 @@ export interface JobInput {
   contentFocus?: ContentFocus;
   /** Requested slide count. 0 lets the model decide. */
   count: number;
+  /** When true, reuse the already-drafted content instead of calling Gemini again. */
+  reuseDraft?: boolean;
 }
 
 export interface JobState {
@@ -267,6 +283,7 @@ export interface JobState {
   format: PostFormat | "auto";
   contentFocus?: ContentFocus;
   count: number;
+  reuseDraft?: boolean;
   status: "queued" | "drafting" | "rendering" | "done" | "error";
   draft?: Draft;
   kajian?: KajianPoster;

@@ -1,5 +1,6 @@
 ﻿import { parseQuranRef } from "./dalil";
 import type { Env } from "./env";
+import { inferHijriDate } from "./hijri";
 import { PRESET_DESIGNS } from "./styles";
 import { clean } from "./text";
 import type {
@@ -1033,6 +1034,7 @@ export async function draftKajian(
             }
           : undefined;
 
+      const dateStr = clean(parsed.date) || "Segera Hadir";
       return {
         tag: catHint?.tag || clean(parsed.tag) || "KAJIAN RUTIN ILMIAH",
         scheduleTag: clean(parsed.scheduleTag) || undefined,
@@ -1044,8 +1046,8 @@ export async function draftKajian(
         speakerHonorific: clean(parsed.speakerHonorific) || "حفظه الله تعالى",
         kitab,
         dalil,
-        date: clean(parsed.date) || "Segera Hadir",
-        hijriDate: clean(parsed.hijriDate) || undefined,
+        date: dateStr,
+        hijriDate: clean(parsed.hijriDate) || inferHijriDate(dateStr),
         time: clean(parsed.time) || "Ba'da Maghrib - Selesai",
         venue: clean(parsed.venue) || "Masjid Jami At-Tadzkirah",
         address: clean(parsed.address) || "Perum Bumi Sindang Asri, Sindangmulya, Cibarusah",
