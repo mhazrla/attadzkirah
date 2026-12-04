@@ -428,9 +428,6 @@ function renderTablighScript(poster: KajianPoster, bgUrl: string | null, partner
         <div class="tb-tag">${esc(poster.tag)}</div>
         <div class="tb-pill">${esc(poster.scheduleTag || "Terbuka Untuk Umum")}</div>
       </div>
-      <div class="ts-logos">
-        ${partnerLogos.map((src, idx) => `<img src="${src}" alt="Partner ${idx + 1}" class="ts-logo-circle" />`).join("")}
-      </div>
     </div>
     <div class="tb-hero">
       <div class="tb-script">${esc(first)}</div>
@@ -463,9 +460,6 @@ function renderSabarSky(poster: KajianPoster, bgUrl: string | null, partnerLogos
       <div>
         <div class="sbk-tag">${esc(poster.tag)}</div>
         <div class="sbk-sched">(${esc(poster.scheduleTag || "Terbuka untuk Umum")})</div>
-      </div>
-      <div class="ts-logos">
-        ${partnerLogos.map((src, idx) => `<img src="${src}" alt="Partner ${idx + 1}" class="ts-logo-circle" />`).join("")}
       </div>
     </div>
     <div class="sbk-hero">
@@ -501,7 +495,6 @@ function renderNuzulMinimal(poster: KajianPoster, bgUrl: string | null, partnerL
   <div class="kj-scrim kj-scrim-nuzul"></div>
   <div class="kj-body kj-body-nuzul">
     <div class="nz-top">
-      <div class="nz-brand-sq">${partnerLogos[0] ? `<img src="${partnerLogos[0]}" alt="Logo" />` : ""}</div>
       <div class="nz-tag-box">
         <div class="nz-tag">${esc(poster.tag)}</div>
         <div class="nz-bar-short"></div>
@@ -538,7 +531,6 @@ function renderStickerBold(poster: KajianPoster, bgUrl: string | null, partnerLo
   return `
   <div class="kj-bg" style="${bgStyle}"></div>
   <div class="kj-scrim kj-scrim-sticker"></div>
-  <div class="anb-corner-tab">${partnerLogos[0] ? `<img src="${partnerLogos[0]}" alt="Logo" />` : ""}</div>
   <div class="kj-body kj-body-sticker">
     <div class="sb-hero">
       <div class="sb-line-1">${esc(first)}</div>
@@ -589,7 +581,6 @@ function renderGrungeBook(poster: KajianPoster, bgUrl: string | null, partnerLog
   return `
   <div class="kj-bg" style="${bgStyle}"></div>
   <div class="kj-scrim kj-scrim-grunge"></div>
-  <div class="anb-corner-tab">${partnerLogos[0] ? `<img src="${partnerLogos[0]}" alt="Logo" />` : ""}</div>
   <div class="kj-body kj-body-grunge">
     <div class="gb-tag">${esc(poster.tag)}</div>
     <div class="gb-hero">
