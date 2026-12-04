@@ -17,7 +17,7 @@ import type {
 
 const API = "https://generativelanguage.googleapis.com/v1beta/models";
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
-const FALLBACK_MODEL = "gemini-3.5-flash-lite";
+const FALLBACK_MODEL = "gemini-3.6-flash";
 const PER_REQUEST_TIMEOUT_MS = 30_000;
 const MAX_KEY_ATTEMPTS = 6;
 const MAX_TIMEOUT_ATTEMPTS = 2;
