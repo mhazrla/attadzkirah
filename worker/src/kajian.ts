@@ -74,6 +74,21 @@ export const KAJIAN_FALLBACK_BG: Record<KajianStyleId, string> = {
     "Warm earthy textured soil or dark sepia atmospheric backdrop with subtle autumn leaves and clean moody negative space for bold two-tone cream and crimson typography, no text",
 };
 
+export const KAJIAN_COMPOSITION_CUE: Record<KajianStyleId, string> = {
+  "midnight-lantern": "main visual subject on lower edges, deep clean dark negative space in upper-center",
+  "warm-mosque": "main visual subject on right side, generous clean warm negative space on left",
+  "kitab-collage": "main visual subject on right side, bright airy clean negative space on left",
+  "emerald-arch": "soft centered depth-of-field archway, clean dark emerald space in center",
+  "swiss-dakwah": "subtle minimalist architectural texture, clean bright negative space throughout",
+  "obsidian-gold": "warm amber rim light on right edge, deep clean dark negative space on left",
+  "tarbiyah-serif": "main visual subject on right side, clean dark atmospheric space on left",
+  "tabligh-script": "symbolic subject on right side, clean dark atmospheric space on left",
+  "nuzul-minimal": "quiet minimalist subject on right third, wide clean negative space on left two-thirds",
+  "chalk-board": "symbolic illustration centered in middle, clean dark slate space at top and bottom",
+  "sticker-bold": "symbolic object on right side, clean royal blue space on left and lower half",
+  "grunge-book": "warm earthy textured backdrop, clean uncluttered space for large center typography",
+};
+
 export function isKajianStyleId(value: string): value is KajianStyleId {
   return (KAJIAN_STYLE_IDS as readonly string[]).includes(value);
 }
@@ -162,7 +177,7 @@ function renderMidnightLantern(poster: KajianPoster, bgUrl: string | null, partn
     </div>
     <div class="kj-hero-center">
       ${poster.kicker ? `<div class="kj-kicker">${esc(poster.kicker)}</div>` : ""}
-      <h1 class="kj-title-serif">${esc(poster.title)}</h1>
+      <h1 class="kj-title-serif">${accentTitleHtml(poster.title)}</h1>
       ${poster.subtitle ? `<div class="kj-subtitle-italic">${esc(poster.subtitle)}</div>` : ""}
       <div class="kj-rule-short"></div>
       <div class="kj-bersama-label">BERSAMA</div>
@@ -336,7 +351,7 @@ function renderEmeraldArch(poster: KajianPoster, bgUrl: string | null, partnerLo
     </div>
     <div class="ea-center">
       ${poster.kicker ? `<div class="ea-kicker">${esc(poster.kicker)}</div>` : ""}
-      <h1 class="ea-title">${esc(poster.title)}</h1>
+      <h1 class="ea-title">${accentTitleHtml(poster.title)}</h1>
       ${poster.subtitle ? `<div class="ea-sub">${esc(poster.subtitle)}</div>` : ""}
       ${
         poster.kitab
@@ -386,7 +401,7 @@ function renderSwissDakwah(poster: KajianPoster, bgUrl: string | null, partnerLo
     <div class="sw-rule-bold"></div>
     <div class="sw-main">
       ${poster.kicker ? `<div class="sw-kicker">${esc(poster.kicker)}</div>` : ""}
-      <h1 class="sw-title">${esc(poster.title)}</h1>
+      <h1 class="sw-title">${accentTitleHtml(poster.title)}</h1>
       ${poster.subtitle ? `<div class="sw-sub">${esc(poster.subtitle)}</div>` : ""}
       ${
         poster.dalil?.text
@@ -444,7 +459,7 @@ function renderObsidianGold(poster: KajianPoster, bgUrl: string | null, partnerL
     </div>
     <div class="ob-hero">
       ${poster.kicker ? `<div class="ob-kicker">${esc(poster.kicker)}</div>` : ""}
-      <h1 class="ob-title">${esc(poster.title)}</h1>
+      <h1 class="ob-title">${accentTitleHtml(poster.title)}</h1>
       <div class="ob-gold-line"></div>
       ${poster.subtitle ? `<div class="ob-sub">${esc(poster.subtitle)}</div>` : ""}
       ${
@@ -488,6 +503,23 @@ function splitFirstWord(text: string): [string, string] {
   const parts = text.trim().split(/\s+/);
   if (parts.length <= 1) return [text.trim(), ""];
   return [parts[0]!, parts.slice(1).join(" ")];
+}
+
+function titleScale(title: string): number {
+  const len = title.trim().length;
+  if (len <= 18) return 1.15;
+  if (len <= 32) return 1.0;
+  if (len <= 48) return 0.86;
+  return 0.74;
+}
+
+function accentTitleHtml(title: string): string {
+  const words = title.trim().split(/\s+/);
+  if (words.length <= 2) return esc(title);
+  const splitAt = words.length >= 5 ? words.length - 2 : words.length - 1;
+  const lead = words.slice(0, splitAt).map(esc).join(" ");
+  const tail = words.slice(splitAt).map(esc).join(" ");
+  return `${lead} <span class="kj-hl">${tail}</span>`;
 }
 
 function renderTarbiyahSerif(poster: KajianPoster, bgUrl: string | null, partnerLogos: string[]): string {
@@ -598,7 +630,7 @@ function renderNuzulMinimal(poster: KajianPoster, bgUrl: string | null, partnerL
         <div>${esc(poster.time)}</div>
       </div>
       <div class="nz-bar-short"></div>
-      <h1 class="nz-title">${esc(poster.title)}</h1>
+      <h1 class="nz-title">${accentTitleHtml(poster.title)}</h1>
       <div class="nz-bersama">INSYAA ALLAH BERSAMA:</div>
       <div class="nz-speaker">${esc(poster.speaker)}</div>
       <div class="nz-bar-short"></div>
@@ -808,14 +840,14 @@ body{background:#0b0f17;display:flex;flex-direction:column;gap:24px;align-items:
 .kj-bg-subtle{opacity:.14}
 .kj-scrim{position:absolute;inset:0;z-index:1}
 .kj-scrim-midnight{background:radial-gradient(circle at 50% 35%,rgba(12,30,58,.62),rgba(6,16,32,.92) 78%),linear-gradient(180deg,rgba(7,19,38,.85) 0%,rgba(8,22,44,.42) 45%,rgba(5,14,29,.94) 100%)}
-.kj-scrim-warm{background:linear-gradient(90deg,rgba(18,12,6,.86) 0%,rgba(28,18,8,.52) 55%,rgba(18,12,6,.25) 100%),linear-gradient(180deg,rgba(16,10,5,.65) 0%,rgba(16,10,5,.15) 42%,rgba(12,8,4,.92) 88%)}
-.kj-scrim-collage{background:linear-gradient(90deg,rgba(241,239,233,.95) 0%,rgba(241,239,233,.82) 56%,rgba(241,239,233,.32) 100%),linear-gradient(180deg,rgba(241,239,233,.55) 0%,rgba(241,239,233,.86) 80%)}
-.kj-scrim-emerald{background:radial-gradient(circle at 50% 30%,rgba(6,78,59,.55),rgba(2,44,34,.94) 80%),linear-gradient(180deg,rgba(2,44,34,.85) 0%,rgba(6,78,59,.45) 50%,rgba(2,32,25,.96) 100%)}
-.kj-scrim-swiss{background:rgba(245,241,232,.92)}
-.kj-scrim-obsidian{background:radial-gradient(circle at 50% 25%,rgba(245,158,11,.12),transparent 55%),linear-gradient(180deg,rgba(9,9,11,.86) 0%,rgba(9,9,11,.72) 50%,rgba(9,9,11,.96) 100%)}
-.kj-scrim-tarbiyah{background:linear-gradient(90deg,rgba(12,24,18,.88) 0%,rgba(12,24,18,.56) 56%,rgba(12,24,18,.22) 100%),linear-gradient(180deg,rgba(10,18,14,.45) 0%,rgba(10,18,14,.2) 45%,rgba(8,12,10,.92) 90%)}
-.kj-scrim-tabligh{background:linear-gradient(90deg,rgba(16,14,10,.86) 0%,rgba(16,14,10,.54) 55%,rgba(16,14,10,.2) 100%),linear-gradient(180deg,rgba(12,10,8,.5) 0%,rgba(12,10,8,.25) 45%,rgba(10,8,6,.9) 88%)}
-.kj-scrim-nuzul{background:linear-gradient(90deg,rgba(24,28,32,.86) 0%,rgba(24,28,32,.62) 55%,rgba(24,28,32,.25) 100%)}
+.kj-scrim-warm{background:linear-gradient(95deg,rgba(18,11,5,.84) 0%,rgba(24,15,7,.52) 48%,rgba(18,11,5,.06) 85%),linear-gradient(180deg,rgba(14,9,4,.58) 0%,transparent 35%,rgba(10,7,3,.9) 86%)}
+.kj-scrim-collage{background:linear-gradient(95deg,rgba(241,239,233,.94) 0%,rgba(241,239,233,.78) 46%,rgba(241,239,233,.12) 86%),linear-gradient(180deg,rgba(241,239,233,.4) 0%,rgba(241,239,233,.84) 84%)}
+.kj-scrim-emerald{background:radial-gradient(circle at 50% 34%,rgba(6,78,59,.42),rgba(2,36,28,.92) 80%),linear-gradient(180deg,rgba(2,36,28,.75) 0%,rgba(6,78,59,.28) 48%,rgba(2,26,20,.95) 90%)}
+.kj-scrim-swiss{background:rgba(245,241,232,.9)}
+.kj-scrim-obsidian{background:radial-gradient(circle at 74% 36%,rgba(245,158,11,.14),transparent 52%),linear-gradient(95deg,rgba(9,9,11,.88) 0%,rgba(9,9,11,.62) 52%,rgba(9,9,11,.24) 100%)}
+.kj-scrim-tarbiyah{background:linear-gradient(95deg,rgba(10,22,16,.84) 0%,rgba(10,22,16,.46) 48%,rgba(10,22,16,.06) 84%),linear-gradient(180deg,rgba(8,16,12,.38) 0%,transparent 42%,rgba(6,10,8,.92) 88%)}
+.kj-scrim-tabligh{background:linear-gradient(95deg,rgba(16,13,9,.82) 0%,rgba(16,13,9,.46) 46%,rgba(16,13,9,.06) 84%),linear-gradient(180deg,rgba(12,10,8,.42) 0%,transparent 42%,rgba(10,8,6,.88) 86%)}
+.kj-scrim-nuzul{background:linear-gradient(95deg,rgba(20,24,28,.82) 0%,rgba(20,24,28,.48) 52%,rgba(20,24,28,.08) 88%)}
 .kj-scrim-chalk{background:radial-gradient(circle at 50% 48%,rgba(20,52,54,.35),rgba(12,28,30,.92) 78%),linear-gradient(180deg,rgba(12,28,30,.9) 0%,rgba(12,28,30,.22) 34%,rgba(12,28,30,.22) 64%,rgba(10,22,24,.95) 86%)}
 .kj-scrim-sticker{background:radial-gradient(circle at 72% 42%,rgba(14,116,194,.45),rgba(8,47,96,.94) 76%),linear-gradient(180deg,rgba(7,42,88,.72) 0%,rgba(7,42,88,.45) 45%,rgba(5,28,64,.95) 88%)}
 .kj-scrim-grunge{background:radial-gradient(circle at 50% 40%,rgba(92,54,32,.42),rgba(36,20,12,.92) 80%),linear-gradient(180deg,rgba(36,20,12,.72) 0%,rgba(36,20,12,.38) 45%,rgba(26,14,8,.94) 88%)}
@@ -833,7 +865,11 @@ body{background:#0b0f17;display:flex;flex-direction:column;gap:24px;align-items:
 .kj-fcol{display:flex;flex-direction:column;gap:7px}
 .kj-flabel{font-size:16px;font-weight:600;opacity:.75}
 .partner-logos{display:flex;align-items:center;gap:10px}
-.p-logo{width:40px;height:40px;object-fit:contain;border-radius:8px;background:rgba(255,255,255,.92);padding:3px}
+.p-logo{width:40px;height:40px;object-fit:contain;filter:drop-shadow(0 2px 6px rgba(0,0,0,.35))}
+.kj-hl{color:#fde68a}
+.kj-s-swiss-dakwah .kj-hl{color:#c2410c}
+.kj-s-nuzul-minimal .kj-hl{color:#e2c7a4}
+.kj-s-emerald-arch .kj-hl,.kj-s-obsidian-gold .kj-hl{color:#fbbf24}
 .p-emblem{width:36px;height:36px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff}
 .p-emblem svg{width:20px;height:20px}
 .p-em-1{background:#15803d}.p-em-2{background:#0369a1}.p-em-3{background:#b45309}
@@ -862,8 +898,8 @@ body{background:#0b0f17;display:flex;flex-direction:column;gap:24px;align-items:
 .kj-sched-line b{font-weight:600;white-space:nowrap}
 .kj-hero-center{display:flex;flex-direction:column;align-items:center;gap:12px;max-width:860px;margin-top:12px}
 .kj-kicker{font-size:24px;letter-spacing:.26em;color:#cbd5e1;font-weight:500;text-transform:uppercase}
-.kj-title-serif{font-family:'Fraunces',serif;font-size:74px;font-weight:700;line-height:1.06;color:#f8fafc;text-shadow:0 6px 24px rgba(0,0,0,.45)}
-.kj-tk .kj-title-serif{font-size:84px}
+.kj-title-serif{font-family:'Fraunces',serif;font-size:calc(74px * var(--tscale,1));font-weight:700;line-height:1.04;color:#f8fafc;text-shadow:0 6px 24px rgba(0,0,0,.45)}
+.kj-tk .kj-title-serif{font-size:calc(84px * var(--tscale,1))}
 .kj-subtitle-italic{font-family:'Fraunces',serif;font-style:italic;font-size:32px;color:#e2e8f0}
 .kj-rule-short{width:140px;height:1px;background:rgba(255,255,255,.4);margin:10px 0}
 .kj-bersama-label{font-size:21px;letter-spacing:.26em;color:#cbd5e1;font-weight:500}
@@ -905,7 +941,7 @@ body{background:#0b0f17;display:flex;flex-direction:column;gap:24px;align-items:
 .wm-pill svg{width:18px;height:18px}
 .wm-contact{font-size:24px;font-weight:700;color:#fff}
 .wm-note{font-size:16px;color:#d6d3d1;margin-top:4px;line-height:1.3}
-.wm-infaq-card{background:rgba(28,25,23,.82);border:1px solid rgba(253,230,138,.35);border-radius:16px;padding:16px 22px;text-align:right}
+.wm-infaq-card{padding:8px 0;text-align:right}
 .wm-infaq-label{font-size:15px;color:#fde68a;margin-bottom:4px}
 .wm-infaq-bank{font-size:28px;font-weight:900;color:#fff}
 .wm-infaq-bank span{color:#fde68a}
@@ -967,8 +1003,8 @@ body{background:#0b0f17;display:flex;flex-direction:column;gap:24px;align-items:
 .ea-bersama{font-size:17px;letter-spacing:.24em;text-transform:uppercase;color:#a7f3d0}
 .ea-speaker{font-family:'Fraunces',serif;font-size:40px;font-weight:700;color:#fff;margin-top:2px}
 .ea-honorific{font-family:'AmiriQuran',serif;font-size:32px;color:#fde68a}
-.ea-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;width:100%}
-.ea-cell{background:rgba(2,32,25,.72);border:1px solid rgba(251,191,36,.28);border-radius:16px;padding:18px 22px;text-align:left}
+.ea-grid{display:grid;grid-template-columns:1fr 1fr;gap:34px;width:100%;padding-top:18px;border-top:1px solid rgba(251,191,36,.32)}
+.ea-cell{padding:6px 4px;text-align:left}
 .ea-cell-lbl{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:800;letter-spacing:.14em;color:#fcd34d;margin-bottom:6px}
 .ea-cell-lbl svg{width:18px;height:18px}
 .ea-cell-val{font-size:25px;font-weight:700;color:#fff}
@@ -1016,14 +1052,14 @@ body{background:#0b0f17;display:flex;flex-direction:column;gap:24px;align-items:
 .ob-kitab{font-size:23px;color:#fbbf24}
 .ob-dalil{font-size:23px;color:#e4e4e7;line-height:1.45;border-left:3px solid #f59e0b;padding-left:18px}
 .ob-dalil span,.ob-dalil-ref{color:#fbbf24;font-weight:700}
-.ob-speaker-card{background:rgba(255,255,255,.04);border:1px solid rgba(245,158,11,.28);border-radius:16px;padding:18px 24px}
+.ob-speaker-card{padding:14px 0;border-top:1px solid rgba(245,158,11,.35);border-bottom:1px solid rgba(255,255,255,.12)}
 .ob-lbl{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:800;letter-spacing:.18em;color:#fbbf24;margin-bottom:4px}
 .ob-lbl svg{width:17px;height:17px}
 .ob-speaker-row{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
 .ob-speaker{font-size:34px;font-weight:800;color:#fff}
 .ob-honorific{font-family:'AmiriQuran',serif;font-size:30px;color:#fbbf24}
-.ob-glass-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
-.ob-glass{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:18px 22px}
+.ob-glass-grid{display:grid;grid-template-columns:1fr 1fr;gap:32px}
+.ob-glass{padding:6px 0}
 .ob-val{font-size:24px;font-weight:700;color:#fff}
 .ob-subval{font-size:18px;color:#a1a1aa;margin-top:2px}
 .ob-time{font-size:22px;font-weight:800;color:#fbbf24;margin-top:6px}
@@ -1170,13 +1206,14 @@ export function buildKajianPage(input: {
   const logosList = input.partnerLogos?.length ? input.partnerLogos : [input.logoIcon];
   const inner = renderInner(input.poster, input.style, input.bgDataUrl, logosList);
   const cls = `kj-canvas kj-s-${input.style}`;
+  const tscale = titleScale(input.poster.title);
   const html = `<!doctype html>
 <html lang="id">
 <head>
 <meta charset="utf-8" />
 <style>${fontCss}\n${KAJIAN_CSS}</style>
 </head>
-<body>
+<body style="--tscale:${tscale}">
   <section id="kajian-ig" class="${cls} kj-ig">${inner}</section>
   <section id="kajian-tiktok" class="${cls} kj-tk">${inner}</section>
 </body>

@@ -3,6 +3,7 @@ import { draftCarousel, draftKajian } from "./gemini";
 import { verifyDraft } from "./dalil";
 import {
   buildKajianPage,
+  KAJIAN_COMPOSITION_CUE,
   KAJIAN_FALLBACK_BG,
   KAJIAN_STYLE_LABELS,
   pickKajianStyle,
@@ -427,7 +428,9 @@ async function runKajianJob(
   const styleLabel = KAJIAN_STYLE_LABELS[resolvedKajianStyle];
   await status(`Rendering kajian poster in ${styleLabel} (two sizes)...`);
 
-  const bgPrompt = poster.bgPrompt || KAJIAN_FALLBACK_BG[resolvedKajianStyle];
+  const bgPrompt = poster.bgPrompt
+    ? `${poster.bgPrompt}, ${KAJIAN_COMPOSITION_CUE[resolvedKajianStyle]}`
+    : KAJIAN_FALLBACK_BG[resolvedKajianStyle];
   const bg = await generateBackground(env, `${bgPrompt}, no text, no letters, no watermark`);
   const partnerLogos = await kajianLogos(env);
   const page = buildKajianPage({
