@@ -152,16 +152,13 @@ export interface Draft {
 }
 
 export type KajianStyleId =
-  | "midnight-lantern"
   | "warm-mosque"
+  | "midnight-lantern"
   | "kitab-collage"
-  | "emerald-arch"
-  | "swiss-dakwah"
-  | "obsidian-gold"
   | "tarbiyah-serif"
   | "tabligh-script"
+  | "sabar-sky"
   | "nuzul-minimal"
-  | "chalk-board"
   | "sticker-bold"
   | "grunge-book";
 

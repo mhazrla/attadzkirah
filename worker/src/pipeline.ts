@@ -4,7 +4,7 @@ import { verifyDraft } from "./dalil";
 import {
   buildKajianPage,
   KAJIAN_COMPOSITION_CUE,
-  KAJIAN_FALLBACK_BG,
+  KAJIAN_STYLE_BG_DIRECTION,
   KAJIAN_STYLE_LABELS,
   pickKajianStyle,
 } from "./kajian";
@@ -432,10 +432,9 @@ async function runKajianJob(
   const styleLabel = KAJIAN_STYLE_LABELS[resolvedKajianStyle];
   await status(`Rendering kajian poster in ${styleLabel} (two sizes)...`);
 
-  const bgPrompt = poster.bgPrompt
-    ? `${poster.bgPrompt}, ${KAJIAN_COMPOSITION_CUE[resolvedKajianStyle]}`
-    : KAJIAN_FALLBACK_BG[resolvedKajianStyle];
-  const bg = await generateBackground(env, `${bgPrompt}, no text, no letters, no watermark`);
+  const styleDir = KAJIAN_STYLE_BG_DIRECTION[resolvedKajianStyle];
+  const bgPrompt = `${styleDir}, subtle visual atmosphere fitting the topic "${poster.title}", ${KAJIAN_COMPOSITION_CUE[resolvedKajianStyle]}, no text, no letters, no watermark`;
+  const bg = await generateBackground(env, bgPrompt);
   const kjAssets = await kajianLogos(env);
   const page = buildKajianPage({
     poster,

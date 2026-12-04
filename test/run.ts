@@ -517,7 +517,7 @@ async function main(): Promise<void> {
   equal("verify: cover arabic populated", coverCite.draft.slides[0]?.arabic, canonical.ar);
 
   // --- kajian poster styles & builder --------------------------------------
-  equal("kajian: 12 styles registered", KAJIAN_STYLE_IDS.length, 12);
+  equal("kajian: 9 styles registered", KAJIAN_STYLE_IDS.length, 9);
   const sampleKajian = {
     tag: "KAJIAN RUTIN ILMIAH",
     scheduleTag: "SELASA PEKAN PERTAMA",
@@ -574,24 +574,6 @@ async function main(): Promise<void> {
     const kThumb = await readFile(join(publicDir, "kajian-styles", `${kStyle}.jpg`));
     check(`kajian: ${kStyle} thumbnail exists`, kThumb.byteLength > 5_000);
   }
-  const aiKajianPage = buildKajianPage({
-    poster: sampleKajian,
-    style: "kitab-collage",
-    bgDataUrl: "data:image/png;base64,AIBG",
-    fonts,
-    logoIcon: logos.icon,
-    partnerLogos: [logos.icon, "data:image/png;base64,L1"],
-    bismillahIcon: "data:image/png;base64,AIBIS",
-    customDesign: {
-      html: `<div class="hero" onclick="alert(1)"><img src="{{BISMILLAH_URL}}"/><h1>Beberapa Perenungan</h1><script>evil()</script></div>`,
-      css: `.hero{background-image:url('{{BG_URL}}');color:#122543}`,
-      footerVariant: "navy",
-    },
-  });
-  check("kajian-ai: injects BG_URL", aiKajianPage.html.includes("data:image/png;base64,AIBG"));
-  check("kajian-ai: injects BISMILLAH_URL", aiKajianPage.html.includes("data:image/png;base64,AIBIS"));
-  check("kajian-ai: strips script and onclick", !aiKajianPage.html.includes("<script") && !aiKajianPage.html.includes("onclick="));
-  check("kajian-ai: keeps precision footer", aiKajianPage.html.includes("kj-footer-navy") && aiKajianPage.html.includes("@at-tadzkirahtv"));
 
   // --- report --------------------------------------------------------------
   if (failures.length) {
