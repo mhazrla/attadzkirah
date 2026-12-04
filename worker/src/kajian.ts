@@ -822,9 +822,9 @@ function renderInner(
   bismillahIcon: string,
 ): string {
   const seal =
-    style === "midnight-lantern"
-      ? ""
-      : `<div class="kj-bismillah-seal"><img src="${bismillahIcon}" alt="Bismillah" /></div>`;
+    style !== "midnight-lantern" && poster.showBismillah && bismillahIcon
+      ? `<div class="kj-bismillah-seal"><img src="${bismillahIcon}" alt="Bismillah" /></div>`
+      : "";
   switch (style) {
     case "midnight-lantern":
       return renderMidnightLantern(poster, bgUrl, partnerLogos, bismillahIcon);
@@ -900,7 +900,6 @@ body{background:#0b0f17;display:flex;flex-direction:column;gap:24px;align-items:
 .kj-s-swiss-dakwah .kj-bismillah-seal{top:96px;right:62px}
 .kj-s-obsidian-gold .kj-bismillah-seal{top:108px;right:64px}
 .kj-s-emerald-arch .kj-bismillah-seal{top:48px;left:50%;transform:translateX(-50%);right:auto;width:48px;height:48px}
-.kj-s-emerald-arch .kj-body-emerald{padding-top:110px}
 .kj-hl{color:#fde68a}
 .kj-s-swiss-dakwah .kj-hl{color:#c2410c}
 .kj-s-nuzul-minimal .kj-hl{color:#e2c7a4}

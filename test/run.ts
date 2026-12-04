@@ -554,7 +554,11 @@ async function main(): Promise<void> {
       bismillahIcon: "data:image/png;base64,BISMILLAH",
     });
     check(`kajian: ${kStyle} renders class`, kPage.html.includes(`kj-s-${kStyle}`));
-    check(`kajian: ${kStyle} includes bismillah kufi`, kPage.html.includes("data:image/png;base64,BISMILLAH"));
+    if (kStyle === "midnight-lantern") {
+      check(`kajian: ${kStyle} includes bismillah kufi`, kPage.html.includes("data:image/png;base64,BISMILLAH"));
+    } else {
+      check(`kajian: ${kStyle} omits bismillah by default`, !kPage.html.includes(`<div class="kj-bismillah-seal">`));
+    }
     check(`kajian: ${kStyle} includes partner logos`, kPage.html.includes("data:image/png;base64,L3"));
     check(`kajian: ${kStyle} includes speaker`, kPage.html.includes("Sultan Hasanuddin, Lc."));
     check(`kajian: ${kStyle} includes infaq`, kPage.html.includes("721-936-8687"));

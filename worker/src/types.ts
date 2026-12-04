@@ -223,6 +223,8 @@ export interface KajianPoster {
   footerNote?: string;
   /** Prompt for generating the atmospheric background image (no text). */
   bgPrompt?: string;
+  /** Whether to show the optional Kufi Bismillah corner seal (off by default except classic ribbon). */
+  showBismillah?: boolean;
   /** Social media caption for IG & TikTok. */
   caption: string;
   hashtags: string[];

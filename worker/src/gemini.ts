@@ -1053,6 +1053,7 @@ export async function draftKajian(
         infaq,
         organizer: clean(parsed.organizer) || "Masjid Jami At-Tadzkirah",
         social: clean(parsed.social) || "@at-tadzkirahtv",
+        showBismillah: /\bbismillah\b/i.test(rawInput),
         footerNote:
           clean(parsed.footerNote) ||
           "Mari Dapatkan Pahala Jariyah Dengan Ikut Menyebarkan Poster Ini",
