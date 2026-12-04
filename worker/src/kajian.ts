@@ -44,7 +44,7 @@ export const KAJIAN_STYLE_DESCRIPTIONS: Record<KajianStyleId, string> = {
  */
 export const KAJIAN_STYLE_BG_DIRECTION: Record<KajianStyleId, string> = {
   "warm-mosque":
-    "Warm golden backlit mosque interior at sunset, soft glowing mosque sunbeams and bokeh, silhouette of a Muslim worshipper in a white kufi cap sitting peacefully in the lower right foreground, clean warm negative space on left, photorealistic editorial photography",
+    "Warm golden backlit mosque interior at sunset, dramatic sunbeams streaming through arched windows, glowing brass mosque lanterns on the right, warm amber and deep brown tones, photorealistic editorial photography",
   "midnight-lantern":
     "Deep midnight navy blue study desk, warm glowing brass Islamic lantern and stacked leather-bound books on lower right and left foreground, soft cool window light rays, deep clean navy negative space in upper-center, photorealistic",
   "kitab-collage":
@@ -109,10 +109,10 @@ function splitFirstWord(text: string): [string, string] {
 
 function titleScale(title: string): number {
   const len = title.trim().length;
-  if (len <= 18) return 1.15;
-  if (len <= 32) return 1.0;
-  if (len <= 48) return 0.86;
-  return 0.74;
+  if (len <= 20) return 1.15;
+  if (len <= 38) return 1.0;
+  if (len <= 52) return 0.88;
+  return 0.76;
 }
 
 function accentTitleHtml(title: string, highlightWords?: string): string {
@@ -734,15 +734,15 @@ body{background:#111622;display:flex;flex-direction:column;gap:24px;align-items:
 .kj-handle{font-size:16px;font-weight:700;margin-left:4px;white-space:nowrap}
 
 /* 1. Warm Mosque */
-.kj-body-warm{padding:52px 60px 32px;justify-content:flex-start;gap:26px}
+.kj-body-warm{padding:48px 56px 26px;justify-content:space-between;gap:14px}
 .wm-top{display:flex;align-items:center;gap:20px;color:#fef3c7}
-.wm-tag{font-size:25px;font-weight:800;line-height:1.15;max-width:240px;letter-spacing:.03em;text-transform:uppercase}
+.wm-tag{font-size:26px;font-weight:800;line-height:1.15;max-width:250px;letter-spacing:.03em;text-transform:uppercase}
 .wm-top-sep{width:3px;height:78px;background:#fef3c7;opacity:.8}
-.wm-datetime{font-size:23px;font-weight:700;line-height:1.3;text-transform:uppercase}
-.wm-hero{margin:auto 0;max-width:760px;transform:skewY(-3deg)}
-.wm-kicker{font-family:'Anton',sans-serif;font-size:38px;letter-spacing:.06em;color:#fde68a;margin-bottom:6px}
-.wm-title{font-family:'Anton',sans-serif;font-size:calc(112px * var(--tscale,1));line-height:.94;text-transform:uppercase;background:linear-gradient(180deg,#ffffff 20%,#f3d7a3 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 8px 18px rgba(0,0,0,.68))}
-.kj-tk .wm-title{font-size:calc(126px * var(--tscale,1))}
+.wm-datetime{font-size:24px;font-weight:700;line-height:1.3;text-transform:uppercase}
+.wm-hero{max-width:820px;transform:skewY(-3deg)}
+.wm-kicker{font-family:'Anton',sans-serif;font-size:40px;letter-spacing:.06em;color:#fde68a;margin-bottom:6px}
+.wm-title{font-family:'Anton',sans-serif;font-size:calc(118px * var(--tscale,1));line-height:.94;text-transform:uppercase;background:linear-gradient(180deg,#ffffff 20%,#f3d7a3 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 8px 18px rgba(0,0,0,.68))}
+.kj-tk .wm-title{font-size:calc(132px * var(--tscale,1))}
 .wm-dalil-ref{font-size:26px;font-weight:700;color:#fef3c7;margin-top:12px;text-align:right;transform:skewY(3deg)}
 .wm-mid{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin-top:6px}
 .wm-script{font-family:'Sacramento',cursive;font-size:56px;color:#fde68a;line-height:.8}

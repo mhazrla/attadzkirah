@@ -4,6 +4,7 @@ import { verifyDraft } from "./dalil";
 import {
   buildKajianPage,
   KAJIAN_COMPOSITION_CUE,
+  KAJIAN_FALLBACK_BG,
   KAJIAN_STYLE_BG_DIRECTION,
   KAJIAN_STYLE_LABELS,
   pickKajianStyle,
@@ -433,8 +434,11 @@ async function runKajianJob(
   await status(`Rendering kajian poster in ${styleLabel} (two sizes)...`);
 
   const styleDir = KAJIAN_STYLE_BG_DIRECTION[resolvedKajianStyle];
-  const bgPrompt = `${styleDir}, subtle visual atmosphere fitting the topic "${poster.title}", ${KAJIAN_COMPOSITION_CUE[resolvedKajianStyle]}, no text, no letters, no watermark`;
-  const bg = await generateBackground(env, bgPrompt);
+  const bgPrompt = `${styleDir}, ${KAJIAN_COMPOSITION_CUE[resolvedKajianStyle]}, no text, no letters, no watermark`;
+  let bg = await generateBackground(env, bgPrompt);
+  if (!bg.dataUrl) {
+    bg = await generateBackground(env, `${KAJIAN_FALLBACK_BG[resolvedKajianStyle]}, no text`);
+  }
   const kjAssets = await kajianLogos(env);
   const page = buildKajianPage({
     poster,
@@ -479,7 +483,8 @@ async function runKajianJob(
     `Title: ${poster.title}`,
     `Speaker: ${poster.speaker}`,
     `Style: ${styleLabel}`,
-  ].join("\n");
+    !bg.dataUrl && bg.error ? `Note: Background unavailable (${bg.error})` : "",
+  ].filter(Boolean).join("\n");
 
   await status(summary);
   if (job.messageId) {
