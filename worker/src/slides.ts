@@ -22,6 +22,7 @@ export interface BuildInput {
     cover?: string;
     dalil?: string;
     perSlide?: Array<string | undefined>;
+    panoramic?: string;
   };
   fonts: {
     arabic: string;
@@ -86,6 +87,59 @@ const layoutOf = (slide: Slide): string => {
   }
 };
 
+export type TypoVariant =
+  | ""
+  | "tv-hero"
+  | "tv-split-top"
+  | "tv-editorial-left"
+  | "tv-pullquote-bar"
+  | "tv-dalil-frame"
+  | "tv-ulama-quote"
+  | "tv-cta-clean";
+
+const POIN_VARIANTS = ["tv-split-top", "tv-editorial-left", "tv-pullquote-bar"] as const;
+
+export function typoVariantOf(slide: Slide, total: number, poinOrdinal: number): TypoVariant {
+  if (total <= 1) return "";
+  switch (slide.role) {
+    case "cover":
+      return "tv-hero";
+    case "dalil":
+      return "tv-dalil-frame";
+    case "quote":
+      return "tv-ulama-quote";
+    case "cta":
+      return "tv-cta-clean";
+    default:
+      return POIN_VARIANTS[poinOrdinal % POIN_VARIANTS.length]!;
+  }
+}
+
+function panoRibbonSvg(stripW: number, height: number): string {
+  const seg = 540;
+  const count = Math.max(2, Math.ceil(stripW / seg));
+  const y1 = Math.round(height * 0.44);
+  const y2 = Math.round(height * 0.62);
+  const amp1 = Math.round(height * 0.08);
+  const amp2 = Math.round(height * 0.06);
+
+  let d1 = `M 0 ${y1}`;
+  let d2 = `M 0 ${y2}`;
+  for (let i = 0; i < count; i++) {
+    const x0 = i * seg;
+    const xm = x0 + Math.round(seg / 2);
+    const x1 = x0 + seg;
+    const dir = i % 2 === 0 ? -1 : 1;
+    d1 += ` C ${xm} ${y1 + dir * amp1}, ${xm} ${y1 + dir * amp1}, ${x1} ${y1}`;
+    d2 += ` C ${xm} ${y2 - dir * amp2}, ${xm} ${y2 - dir * amp2}, ${x1} ${y2}`;
+  }
+
+  return `<svg class="pano-ribbon" viewBox="0 0 ${stripW} ${height}" preserveAspectRatio="none" aria-hidden="true">` +
+    `<path d="${d1}" fill="none" stroke="currentColor" stroke-width="2" stroke-opacity="0.16"/>` +
+    `<path d="${d2}" fill="none" stroke="currentColor" stroke-width="56" stroke-linecap="round" stroke-opacity="0.05"/>` +
+    `</svg>`;
+}
+
 const placementOf = (slide: Slide, design: DesignSpec): SlidePlacement => {
   if (slide.role === "cta" || slide.role === "dalil" || design.archetype === "paper-card") {
     return slide.role === "dalil" && slide.placement === "top-center" ? "top-center" : "center";
@@ -146,14 +200,28 @@ function isLightHex(color: string): boolean | null {
   return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.55;
 }
 
-function designVars(design: DesignSpec, slide: Slide, fallback: DesignSpec): string {
+function designVars(
+  design: DesignSpec,
+  slide: Slide,
+  fallback: DesignSpec,
+  variant: TypoVariant = "",
+): string {
   const p = design.palette ?? fallback.palette;
   const baseSize = HL_SIZE[design.mainFont] ?? 94;
-  const size = slide.role === "dalil"
-    ? Math.round(baseSize * 0.78)
-    : slide.role === "poin" || slide.role === "quote" || slide.role === "cta"
-      ? Math.round(baseSize * 0.9)
-      : baseSize;
+  const size =
+    variant === "tv-dalil-frame"
+      ? Math.round(baseSize * 0.68)
+      : variant === "tv-ulama-quote"
+        ? Math.round(baseSize * 0.72)
+        : variant === "tv-split-top" || variant === "tv-editorial-left"
+          ? Math.round(baseSize * 0.84)
+          : variant === "tv-hero"
+            ? Math.round(baseSize * 1.04)
+            : slide.role === "dalil"
+              ? Math.round(baseSize * 0.78)
+              : slide.role === "poin" || slide.role === "quote" || slide.role === "cta"
+                ? Math.round(baseSize * 0.9)
+                : baseSize;
   const tilt = Number.isFinite(design.accentTiltDeg)
     ? Math.max(-8, Math.min(8, design.accentTiltDeg))
     : 0;
@@ -193,21 +261,38 @@ function slideHtml(
   input: BuildInput,
   design: DesignSpec,
   fallback: DesignSpec,
+  sharedPanoBg: string | null,
+  poinOrdinal: number,
 ): string {
   const size = BRAND.sizes[ratio];
   const handle = ratio === "ig" ? BRAND.handles.instagram : BRAND.handles.tiktok;
   const bg = bgFor(slide, index, input);
-  const isPanoramic = design.archetype === "editorial-panel" && total > 1 && Boolean(bg);
-  const bgPosX = total > 1 ? Math.round((index / (total - 1)) * 10000) / 100 : 50;
-  const bgStyle = bg
-    ? isPanoramic
-      ? ` style="background-image:url('${bg}');background-size:${total * 100}% 100%;background-position:${bgPosX}% 50%"`
-      : ` style="background-image:url('${bg}')"`
-    : "";
-  const bgDiv = `<div class="bg${bg ? "" : " plain"}"${bgStyle}></div>`;
+  const isPano = total > 1 && Boolean(sharedPanoBg);
+  let bgDiv: string;
+  if (isPano) {
+    const stripW = total * size.width;
+    const tileW = size.height * 2;
+    const tileCount = Math.max(1, Math.ceil(stripW / tileW));
+    const tiles = Array.from({ length: tileCount }, (_, t) =>
+      `<div class="bg-tile${t % 2 === 1 ? " bg-tile-flip" : ""}" style="width:${tileW}px"></div>`,
+    ).join("");
+    const shiftX = index * size.width;
+    bgDiv =
+      `<div class="bg bg-pano">` +
+      `<div class="bg-strip" style="width:${stripW}px;transform:translateX(-${shiftX}px)">${tiles}</div>` +
+      `<div class="pano-ribbon-wrap" style="width:${stripW}px;transform:translateX(-${shiftX}px)">${panoRibbonSvg(stripW, size.height)}</div>` +
+      `</div>`;
+  } else {
+    const bgStyle = bg ? ` style="background-image:url('${bg}')"` : "";
+    bgDiv = `<div class="bg${bg ? "" : " plain"}"${bgStyle}></div>`;
+  }
+
   const id = `${ratio === "ig" ? "ig" : "tk"}-${index + 1}`;
   const page = total > 1 ? `<span class="foot-sep">·</span><span class="foot-page">${index + 1} / ${total}</span>` : "";
   const placement = placementOf(slide, design);
+  const variant = typoVariantOf(slide, total, poinOrdinal);
+  const slideNum = String(index + 1).padStart(2, "0");
+  const totalNum = String(total).padStart(2, "0");
 
   const normText = (v?: string) =>
     (v ?? "").replace(/\*\*/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().toLowerCase();
@@ -223,7 +308,99 @@ function slideHtml(
   const shownBody = isDupBody ? undefined : slide.body;
 
   let inner = "";
-  if (slide.role === "cover") {
+  if (variant === "tv-hero") {
+    inner = `
+      <div class="box" data-box>
+        <h1 class="headline" data-fit data-min="52">${headlineHtml(slide, design)}</h1>
+        ${slide.sub ? `<p class="sub" data-fit data-min="22">${esc(slide.sub)}</p>` : ""}
+        ${slide.arabic ? `<p class="arabic" dir="rtl" data-fit data-min="32">${esc(slide.arabic)}</p>` : ""}
+        ${shownTranslation ? `<p class="translation" data-fit data-min="24">${richText(shownTranslation)}</p>` : ""}
+        ${shownBody ? `<p class="body" data-fit data-min="24">${richText(shownBody)}</p>` : ""}
+        ${citationHtml(slide.citation)}
+        <div class="tv-swipe"><span>${slideNum} / ${totalNum}</span><span class="tv-swipe-line"></span><span>GESER</span></div>
+      </div>`;
+  } else if (variant === "tv-dalil-frame") {
+    const dalilHeadline =
+      slide.headline && !/^dalil$/i.test(slide.headline.trim())
+        ? slide
+        : { ...slide, headline: input.draft.topic };
+    const kicker =
+      slide.citation?.type === "quran"
+        ? "AYAT AL-QUR'AN"
+        : slide.citation?.type === "hadith"
+          ? "HADITS NABAWI"
+          : "DALIL";
+    inner = `
+      <div class="box${slide.arabic ? "" : " no-arabic"}" data-box>
+        <div class="tv-kicker">${kicker}</div>
+        ${dalilHeadline.headline ? `<h2 class="headline" data-fit data-min="40">${headlineHtml(dalilHeadline, design)}</h2>` : ""}
+        ${slide.sub ? `<p class="sub" data-fit data-min="22">${esc(slide.sub)}</p>` : ""}
+        ${slide.arabic ? `<div class="tv-arabic-wrap"><p class="arabic" dir="rtl" data-fit data-min="32">${esc(slide.arabic)}</p></div>` : ""}
+        ${slide.translation ? `<p class="translation" data-fit data-min="24">${richText(slide.translation)}</p>` : ""}
+        ${citationHtml(slide.citation)}
+      </div>`;
+  } else if (variant === "tv-ulama-quote") {
+    inner = `
+      <div class="box" data-box>
+        <div class="tv-quote-mark" aria-hidden="true">&ldquo;</div>
+        ${slide.headline ? `<h2 class="headline" data-fit data-min="42">${headlineHtml(slide, design)}</h2>` : `<p class="label">Nukilan Ulama</p>`}
+        ${slide.sub ? `<p class="sub" data-fit data-min="22">${esc(slide.sub)}</p>` : ""}
+        ${slide.arabic ? `<div class="tv-arabic-wrap"><p class="arabic" dir="rtl" data-fit data-min="30">${esc(slide.arabic)}</p></div>` : ""}
+        ${shownTranslation ? `<p class="translation" data-fit data-min="24">${richText(shownTranslation)}</p>` : ""}
+        ${shownBody ? `<p class="body" data-fit data-min="24">${richText(shownBody)}</p>` : ""}
+        ${citationHtml(slide.citation)}
+      </div>`;
+  } else if (variant === "tv-cta-clean") {
+    inner = `
+      <div class="box" data-box>
+        <div class="rule"></div>
+        <h2 class="headline" data-fit data-min="46">${headlineHtml(slide, design)}</h2>
+        ${slide.body ? `<p class="body" data-fit data-min="24">${richText(slide.body)}</p>` : ""}
+        <div class="handles tv-handles-inline">
+          <span>IG ${esc(BRAND.handles.instagram)}</span>
+          <span class="tv-dot">·</span>
+          <span>TT ${esc(BRAND.handles.tiktok)}</span>
+          <span class="tv-dot">·</span>
+          <span>YT ${esc(BRAND.handles.youtube)}</span>
+        </div>
+      </div>`;
+  } else if (variant === "tv-split-top") {
+    inner = `
+      <div class="box" data-box>
+        <div class="tv-top-block">
+          <span class="tv-num">${slideNum}</span>
+          <h2 class="headline" data-fit data-min="44">${headlineHtml(slide, design)}</h2>
+          <div class="tv-hairline"></div>
+        </div>
+        <div class="tv-bot-block">
+          ${slide.sub ? `<p class="sub" data-fit data-min="22">${esc(slide.sub)}</p>` : ""}
+          ${slide.body ? `<p class="body" data-fit data-min="24">${richText(slide.body)}</p>` : ""}
+          ${citationHtml(slide.citation)}
+        </div>
+      </div>`;
+  } else if (variant === "tv-editorial-left") {
+    inner = `
+      <div class="box" data-box>
+        <span class="tv-num">${slideNum}</span>
+        <h2 class="headline" data-fit data-min="46">${headlineHtml(slide, design)}</h2>
+        <div class="tv-bar-body">
+          ${slide.sub ? `<p class="sub" data-fit data-min="22">${esc(slide.sub)}</p>` : ""}
+          ${slide.body ? `<p class="body" data-fit data-min="24">${richText(slide.body)}</p>` : ""}
+          ${citationHtml(slide.citation)}
+        </div>
+      </div>`;
+  } else if (variant === "tv-pullquote-bar") {
+    inner = `
+      <div class="box" data-box>
+        <span class="tv-step-pill">POIN ${slideNum}</span>
+        <div class="rule"></div>
+        <h2 class="headline" data-fit data-min="46">${headlineHtml(slide, design)}</h2>
+        ${slide.sub ? `<p class="sub" data-fit data-min="22">${esc(slide.sub)}</p>` : ""}
+        ${slide.body ? `<p class="body" data-fit data-min="24">${richText(slide.body)}</p>` : ""}
+        ${citationHtml(slide.citation)}
+        <div class="rule"></div>
+      </div>`;
+  } else if (slide.role === "cover") {
     inner = `
       <div class="box" data-box>
         <h1 class="headline" data-fit data-min="52">${headlineHtml(slide, design)}</h1>
@@ -283,12 +460,16 @@ function slideHtml(
     size.cls,
     `s-${input.style}`,
     layoutOf(slide),
+    variant,
+    isPano ? "is-pano" : "",
     `arch-${design.archetype}`,
     `lk-${design.lockup}`,
     `hdr-${design.headerStyle}`,
     `ftr-${design.footerStyle}`,
     `pos-${placement}`,
-  ].join(" ");
+  ]
+    .filter(Boolean)
+    .join(" ");
 
 const FOOT_SOCIAL_ICONS =
   `<span class="foot-soc-ic"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1v-3.5a6.37 6.37 0 0 0-.79-.05A6.34 6.34 0 0 0 3.15 15a6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.81a8.26 8.26 0 0 0 4.76 1.5V6.86a4.82 4.82 0 0 1-1-.17z"/></svg></span>` +
@@ -297,7 +478,7 @@ const FOOT_SOCIAL_ICONS =
   `<span class="foot-soc-ic"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.58 7.19a2.5 2.5 0 0 0-1.76-1.77C18.25 5 12 5 12 5s-6.25 0-7.82.42A2.5 2.5 0 0 0 2.42 7.19 26 26 0 0 0 2 12a26 26 0 0 0 .42 4.81 2.5 2.5 0 0 0 1.76 1.77C5.75 19 12 19 12 19s6.25 0 7.82-.42a2.5 2.5 0 0 0 1.76-1.77A26 26 0 0 0 22 12a26 26 0 0 0-.42-4.81zM10 15V9l5.2 3-5.2 3z"/></svg></span>`;
 
   return `
-<section class="${classes}" data-slide="${id}" style="${designVars(design, slide, fallback)}">
+<section class="${classes}" data-slide="${id}" style="${designVars(design, slide, fallback, variant)}">
   ${bgDiv}
   ${fxLayer()}
   <div class="pad">
@@ -308,12 +489,38 @@ const FOOT_SOCIAL_ICONS =
 </section>`;
 }
 
+function renderRatioSlides(
+  slides: Slide[],
+  ratio: Ratio,
+  input: BuildInput,
+  design: DesignSpec,
+  fallback: DesignSpec,
+  sharedPanoBg: string | null,
+): string[] {
+  let poinOrdinal = 0;
+  return slides.map((s, i) => {
+    const html = slideHtml(s, i, slides.length, ratio, input, design, fallback, sharedPanoBg, poinOrdinal);
+    if (s.role === "poin") poinOrdinal++;
+    return html;
+  });
+}
+
 export function buildPage(input: BuildInput): BuiltPage {
   const total = input.draft.slides.length;
   const fallback = PRESET_DESIGNS[input.style];
   const design = input.draft.design ?? fallback;
-  const ig = input.draft.slides.map((s, i) => slideHtml(s, i, total, "ig", input, design, fallback));
-  const tk = input.draft.slides.map((s, i) => slideHtml(s, i, total, "tiktok", input, design, fallback));
+  const firstBg = bgFor(input.draft.slides[0]!, 0, input);
+  const allSameBg =
+    total > 1 &&
+    Boolean(firstBg) &&
+    input.draft.slides.every((s, i) => bgFor(s, i, input) === firstBg);
+  const sharedPanoBg =
+    total > 1 ? (input.backgrounds.panoramic ?? (allSameBg ? firstBg : null)) : null;
+
+  const ig = renderRatioSlides(input.draft.slides, "ig", input, design, fallback, sharedPanoBg);
+  const tk = renderRatioSlides(input.draft.slides, "tiktok", input, design, fallback, sharedPanoBg);
+
+  const panoVarRule = sharedPanoBg ? `:root{--pano-bg:url('${sharedPanoBg}')}\n` : "";
 
   const css = `
 @font-face{font-family:'AmiriQuran';src:url('${input.fonts.arabic}') format('woff2');font-weight:400;font-display:block}
@@ -325,7 +532,7 @@ export function buildPage(input: BuildInput): BuiltPage {
 @font-face{font-family:'Kaushan';src:url('${input.fonts.brush}') format('woff2');font-weight:400;font-display:block}
 @font-face{font-family:'Caveat';src:url('${input.fonts.hand}') format('woff2');font-weight:500 700;font-display:block}
 @font-face{font-family:'Signature';src:url('${input.fonts.signature}') format('woff2');font-weight:400;font-display:block}
-${BASE_CSS}
+${panoVarRule}${BASE_CSS}
 `;
 
   const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>${css}</style></head><body>${ig.join("")}${tk.join("")}<script>${FIT_SCRIPT}</script></body></html>`;

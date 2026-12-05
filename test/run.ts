@@ -445,15 +445,56 @@ async function main(): Promise<void> {
   const panoPage = buildPage({
     draft: draftWith(slides),
     style: "editorial",
-    backgrounds: { cover: "data:image/png;base64,AA==", perSlide: slides.map(() => "data:image/png;base64,AA==") },
+    backgrounds: { cover: "data:image/png;base64,AA==", panoramic: "data:image/png;base64,PANO==" },
     fonts,
     logos,
   });
   check(
     "buildPage: editorial carousel pans background seamlessly across slides",
-    panoPage.html.includes(`background-size:${slides.length * 100}% 100%`) &&
-      panoPage.html.includes("background-position:0% 50%") &&
-      panoPage.html.includes("background-position:100% 50%"),
+    panoPage.html.includes("is-pano") &&
+      panoPage.html.includes("bg-strip") &&
+      panoPage.html.includes(`width:${slides.length * 1080}px`) &&
+      panoPage.html.includes("translateX(-0px)") &&
+      panoPage.html.includes(`translateX(-${(slides.length - 1) * 1080}px)`) &&
+      panoPage.html.includes("bg-tile-flip") &&
+      panoPage.html.includes("pano-ribbon"),
+  );
+  const scriptPanoPage = buildPage({
+    draft: draftWith([
+      ...slides.slice(0, 2),
+      { role: "poin", headline: "Poin dua", body: "Isi kedua." },
+      ...slides.slice(2),
+    ]),
+    style: "scriptmix",
+    backgrounds: { panoramic: "data:image/png;base64,PANO2==" },
+    fonts,
+    logos,
+  });
+  check(
+    "buildPage: non-editorial carousel also uses seamless panoramic strip",
+    scriptPanoPage.html.includes("is-pano") &&
+      scriptPanoPage.html.includes("bg-strip") &&
+      scriptPanoPage.html.includes(`translateX(-${5 * 1080}px)`),
+  );
+  check(
+    "buildPage: multi-slide carousel varies typography layout across pages",
+    scriptPanoPage.html.includes("l-cover tv-hero") &&
+      scriptPanoPage.html.includes("l-poin tv-split-top") &&
+      scriptPanoPage.html.includes("l-poin tv-editorial-left") &&
+      scriptPanoPage.html.includes("l-dalil tv-dalil-frame") &&
+      scriptPanoPage.html.includes("l-quote tv-ulama-quote") &&
+      scriptPanoPage.html.includes("l-cta tv-cta-clean"),
+  );
+  const singlePostPage = buildPage({
+    draft: draftWith(slides.slice(0, 1), "single"),
+    style: "scriptmix",
+    backgrounds: { cover: "data:image/png;base64,SINGLE==" },
+    fonts,
+    logos,
+  });
+  check(
+    "buildPage: single post keeps standard layout without panorama or carousel classes",
+    !singlePostPage.html.includes('bg-pano"') && !singlePostPage.html.includes("l-cover tv-hero"),
   );
   const storyPage = buildPage({
     draft: draftWith(slides),

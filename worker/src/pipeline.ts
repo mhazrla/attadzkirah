@@ -180,6 +180,7 @@ interface GeneratedBackgrounds {
   perSlide: Array<string | undefined>;
   cover?: string;
   dalil?: string;
+  panoramic?: string;
   generated: number;
   total: number;
   errors: string[];
@@ -208,20 +209,18 @@ async function generateSlideBackgrounds(
 ): Promise<GeneratedBackgrounds> {
   const customMood = draft.design?.bgDirection;
   const archetype = draft.design?.archetype ?? PRESET_DESIGNS[style].archetype;
-  const isPanoramic =
-    (style === "editorial" || archetype === "editorial-panel") &&
-    draft.format === "carousel" &&
-    draft.slides.length > 1;
+  const isPanoramic = draft.format === "carousel" && draft.slides.length > 1;
 
   if (isPanoramic) {
     const coverSlide = draft.slides.find((s) => s.role === "cover") ?? draft.slides[0]!;
-    const panoPrompt = `${slidePrompt(coverSlide, style, customMood)}, wide panoramic horizontal composition spanning seamlessly from left to right`;
+    const panoPrompt = `${slidePrompt(coverSlide, style, customMood)}, wide seamless panoramic horizontal composition spanning smoothly from left to right, continuous horizon and atmospheric lighting, balanced calm negative space across the full width`;
     const pano = await generateBackground(env, panoPrompt, { width: 1536, height: 768 });
     const panoUrl = pano.dataUrl ?? (await stockDakwahBg(env, archetype));
     return {
       perSlide: draft.slides.map(() => panoUrl),
       cover: panoUrl,
       dalil: panoUrl,
+      panoramic: panoUrl,
       generated: pano.dataUrl ? draft.slides.length : 0,
       total: draft.slides.length,
       errors: pano.error ? [`Panorama: ${pano.error}`] : [],
@@ -402,7 +401,12 @@ export async function selfTest(env: Env): Promise<SelfTestResult> {
     const page = buildPage({
       draft: verified,
       style,
-      backgrounds: { cover: bgs.cover, dalil: bgs.dalil, perSlide: bgs.perSlide },
+      backgrounds: {
+        cover: bgs.cover,
+        dalil: bgs.dalil,
+        perSlide: bgs.perSlide,
+        panoramic: bgs.panoramic,
+      },
       fonts: await fonts(env),
       logos: await logos(env),
     });
@@ -705,7 +709,12 @@ export async function runJob(
     const page = buildPage({
       draft: verified,
       style: resolvedStyle,
-      backgrounds: { cover: bgs.cover, dalil: bgs.dalil, perSlide: bgs.perSlide },
+      backgrounds: {
+        cover: bgs.cover,
+        dalil: bgs.dalil,
+        perSlide: bgs.perSlide,
+        panoramic: bgs.panoramic,
+      },
       fonts: await fonts(env),
       logos: await logos(env),
     });
