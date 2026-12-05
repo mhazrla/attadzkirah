@@ -1,5 +1,5 @@
 ﻿import { asset, type Env } from "./env";
-import { analyzeReferenceStyle } from "./gemini";
+import { analyzeReferenceStyle, generateRandomTopic } from "./gemini";
 import {
   isKajianStyleId,
   KAJIAN_STYLE_DESCRIPTIONS,
@@ -61,25 +61,6 @@ const COMMANDS = [
 /** Longest topic or URL accepted. Protects the model call from a wall of text. */
 const MAX_INPUT = 600;
 const MAX_KAJIAN_INPUT = 1500;
-
-const RANDOM_TOPICS = [
-  "Sincerity (ikhlas) in worship and daily deeds",
-  "The danger of showing off (riya) in righteous deeds",
-  "Guarding the tongue and speech on social media",
-  "Virtues of the night prayer (tahajjud) and private supplication",
-  "Patience (sabr) when facing trials in life",
-  "Steadfastness (istiqamah) upon the Sunnah",
-  "Virtues of seeking forgiveness (istighfar) and repentance",
-  "Purifying the heart from envy (hasad)",
-  "Etiquette of a seeker of knowledge toward scholars and learning",
-  "Blessings of charity in times of ease and hardship",
-  "Remembering death to soften a hardened heart",
-  "Honoring and serving one's parents (birrul walidain)",
-  "The danger of backbiting (ghibah) among Muslims",
-  "True reliance on Allah (tawakkul) alongside taking means",
-  "Virtues of reciting and reflecting on the Qur'an",
-  "Guarding time from heedlessness and idle pursuits",
-];
 
 const HELP = `At-Tadzkirah TV bot
 
@@ -205,6 +186,21 @@ async function setAutopost(env: Env, enabled: boolean, chatId: number): Promise<
     body: JSON.stringify({ op: "autopost_set", enabled, chatId }),
   });
   return (await res.json()) as AutopostConfig;
+}
+
+async function getRecentTopics(env: Env, chatId: number): Promise<string[]> {
+  const res = await jobStub(env, chatId).fetch("https://do/recent_topics_get", {
+    method: "POST",
+    body: JSON.stringify({ op: "recent_topics_get" }),
+  });
+  return (await res.json()) as string[];
+}
+
+async function recordRecentTopic(env: Env, chatId: number, topic: string): Promise<void> {
+  await jobStub(env, chatId).fetch("https://do/recent_topics_add", {
+    method: "POST",
+    body: JSON.stringify({ op: "recent_topics_add", topic }),
+  });
 }
 
 async function readJob(env: Env, chatId: number): Promise<JobState | null> {
@@ -521,8 +517,8 @@ function kajianStyleButtons(prefix: "w:kj" | "kjstyle"): InlineButton[][] {
   return rows;
 }
 
-function contentFocusButtons(): InlineButton[][] {
-  return [
+function contentFocusButtons(allowReroll = false): InlineButton[][] {
+  const rows: InlineButton[][] = [
     [
       { text: "Hadith (Dorar.net)", callback_data: "w:focus:hadith" },
       { text: "Scholar / Salaf Quote", callback_data: "w:focus:ulama" },
@@ -532,6 +528,10 @@ function contentFocusButtons(): InlineButton[][] {
       { text: "Auto (AI Picks)", callback_data: "w:focus:auto" },
     ],
   ];
+  if (allowReroll) {
+    rows.push([{ text: "Another Random Topic", callback_data: "w:top:random" }]);
+  }
+  return rows;
 }
 
 async function launchJob(
@@ -930,7 +930,9 @@ async function handleCallback(
         await sendMessage(env, chatId, "Type the topic you want to post about (or send an https://... URL):");
         return;
       }
-      const topic = RANDOM_TOPICS[Math.floor(Math.random() * RANDOM_TOPICS.length)] ?? RANDOM_TOPICS[0]!;
+      const recent = await getRecentTopics(env, chatId);
+      const topic = await generateRandomTopic(env, recent, format);
+      await recordRecentTopic(env, chatId, topic);
       await saveWizard(env, chatId, {
         step: "content_focus",
         format,
@@ -941,7 +943,7 @@ async function handleCallback(
         env,
         chatId,
         `Random topic: ${topic}\n\nChoose the content source focus:`,
-        contentFocusButtons(),
+        contentFocusButtons(true),
       );
       return;
     }
@@ -1336,8 +1338,9 @@ export default {
       (async () => {
         const cfg = await getAutopost(env);
         if (!cfg?.enabled || !cfg.chatId) return;
-        const topic =
-          RANDOM_TOPICS[Math.floor(Math.random() * RANDOM_TOPICS.length)] ?? RANDOM_TOPICS[0]!;
+        const recent = await getRecentTopics(env, cfg.chatId);
+        const topic = await generateRandomTopic(env, recent, "auto");
+        await recordRecentTopic(env, cfg.chatId, topic);
         await startJob(env, cfg.chatId, "topic", topic, "random", "auto", 0, {
           contentFocus: "auto",
         });

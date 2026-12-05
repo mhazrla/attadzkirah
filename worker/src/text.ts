@@ -41,3 +41,44 @@ export function clampWords(text: string, max: number): string {
   const words = text.split(/\s+/);
   return words.length <= max ? text : `${words.slice(0, max).join(" ")}`;
 }
+
+const HAS_ARABIC_SCRIPT = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+
+/** Reject model-produced Arabic text that leaks Latin transliteration or replacement glyphs. */
+export function hasCorruptArabic(text: string | undefined | null): boolean {
+  if (!text) return false;
+  return /[A-Za-z\uFFFD]/.test(text);
+}
+
+/**
+ * Strip harmless model wrappers (HTML tags, field prefixes, trailing/parenthetical
+ * Latin citations) from model-produced Arabic text and reject remaining leaks.
+ */
+export function sanitizeArabic(raw: string | undefined | null): { text?: string; corrupted: boolean } {
+  if (!raw || !raw.trim()) return { text: undefined, corrupted: false };
+
+  let cleaned = raw
+    .replace(/<[^>]+>/g, " ")
+    .replace(/[*_`]+/g, "")
+    .replace(/^(?:(?:arabic|arab|matan|hadith|hadis|text|teks)\s*[:\-–—]\s*)+/i, "")
+    .replace(
+      /\s*[\(\[][^\)\]\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]*[A-Za-z][^\)\]\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]*[\)\]]\s*/g,
+      " ",
+    );
+
+  if (HAS_ARABIC_SCRIPT.test(cleaned)) {
+    cleaned = cleaned.replace(
+      /\s*(?:[-–—|]|\b(?:HR|QS|Riwayat)\b\.?)\s*[A-Za-z][^\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]*$/i,
+      "",
+    );
+  }
+
+  cleaned = cleaned.replace(/\s+/g, " ").trim();
+  if (!cleaned || !HAS_ARABIC_SCRIPT.test(cleaned)) {
+    return { text: undefined, corrupted: false };
+  }
+  if (hasCorruptArabic(cleaned)) {
+    return { text: undefined, corrupted: true };
+  }
+  return { text: cleaned, corrupted: false };
+}

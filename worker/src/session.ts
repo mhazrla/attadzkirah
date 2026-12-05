@@ -22,6 +22,7 @@ const WIZARD_KEY = "wizard";
 const DB_STYLES_KEY = "customStyles";
 const PRESETS_KEY = "kajianPresets";
 const AUTOPOST_KEY = "autopost";
+const RECENT_TOPICS_KEY = "recentRandomTopics";
 
 export interface WizardState {
   step: "format" | "topic_mode" | "await_topic" | "content_focus" | "await_style" | "await_kajian";
@@ -252,6 +253,20 @@ export class JobDO {
         const cfg: AutopostConfig = { enabled, chatId };
         await this.state.storage.put(AUTOPOST_KEY, cfg);
         return Response.json(cfg);
+      }
+
+      case "recent_topics_get": {
+        const list = (await this.state.storage.get<string[]>(RECENT_TOPICS_KEY)) ?? [];
+        return Response.json(list);
+      }
+
+      case "recent_topics_add": {
+        const topic = typeof body.topic === "string" ? body.topic.trim() : "";
+        if (!topic) return Response.json({ error: "bad topic" }, { status: 400 });
+        const current = (await this.state.storage.get<string[]>(RECENT_TOPICS_KEY)) ?? [];
+        const next = [topic, ...current.filter((t) => t.toLowerCase() !== topic.toLowerCase())].slice(0, 20);
+        await this.state.storage.put(RECENT_TOPICS_KEY, next);
+        return Response.json(next);
       }
 
       default:

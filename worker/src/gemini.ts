@@ -2,7 +2,8 @@
 import type { Env } from "./env";
 import { inferHijriDate } from "./hijri";
 import { PRESET_DESIGNS } from "./styles";
-import { clean } from "./text";
+import { clean, hasCorruptArabic, sanitizeArabic } from "./text";
+export { hasCorruptArabic, sanitizeArabic } from "./text";
 import type {
   DesignArchetype,
   DesignSpec,
@@ -64,6 +65,16 @@ STRUCTURE
 - body: max 260 characters (two short reflective sentences or storytelling paragraphs separated by a newline when appropriate). You may wrap ONE or TWO short key phrases (3-7 words) in **double asterisks** so the poster highlights them (do not bold the whole body).
 - On ANY slide that has "arabic" and "translation", leave "body" as "" so the meaning is never repeated or paraphrased twice.
 
+CAROUSEL COPYWRITING & RELATABLE BRIDGE (critical for multi-slide carousels)
+- Write like a warm, observant Indonesian writer speaking to real struggles people are quietly carrying today: kelelahan kerja dan burnout, gelisah soal rezeki dan tanggungan, overthinking larut malam, membandingkan hidup di media sosial, distraksi layar yang menguras waktu, hati yang terasa kering atau futur dalam ibadah, retaknya relasi keluarga/pertemanan, atau lelah mengejar validasi manusia.
+- NEVER use banned era clichés ("di era digital", "di zaman sekarang", "seiring perkembangan zaman", "mari kita", "tahukah kamu"). Show the exact lived moment directly (e.g. "Sudah rebahan jam sebelas malam, tapi kepala masih penuh daftar tagihan dan perbandingan hidup orang lain.").
+- Follow this cohesive 4 to 8 slide narrative bridge:
+  1. Slide 1 (cover): Sharp, empathetic hook naming the exact feeling or daily condition the reader is living through today.
+  2. Slide 2 (poin): Mirror that concrete daily reality without preaching, expose the root of the restlessness, and lead naturally into how Islam answers it.
+  3. Slide 3 (dalil or quote): Present the authentic Qur'an ayah, Hadith (dorar.net), or Mutiara Salaf that speaks directly to that situation (pure Arabic + accurate Indonesian translation + complete citation; body: "").
+  4. Slide 4..N-1 (poin / quote): Explicitly connect the meaning of that dalil back to today's situation ("sambungkan isi dalil dengan keadaan nyata"). Show how that verse, hadith, or scholar's advice reframes the problem and give 1-2 concrete, realistic daily steps. Maintain smooth transition between slides so the deck reads as one unified story, not disconnected cards.
+  5. Last Slide (cta): Grounded closing reflection tying today's struggle back to Allah, followed by one specific human next action (save when the heart feels heavy, or send to one friend who needs this reminder today).
+
 CITATIONS, ARABIC & DORAR.NET DALIL (critical)
 - Whenever a slide is "dalil" OR cites a Qur'an verse or Hadith — INCLUDING on a "single" post with role "cover" or "dalil":
   1. "arabic": pure Arabic script ONLY (for Qur'an, leave "" since the local corpus replaces it; for Hadith, copy the exact Arabic matan from dorar.net in pure Arabic letters + harakat — NEVER omit Arabic and NEVER mix Latin transliteration letters like a-z inside Arabic!).
@@ -87,8 +98,8 @@ CONTENT LIMITS
 
 CAPTIONS
 - The anti-slop rules apply to captions too, including the first line.
-- caption_ig: 400 to 900 characters. First line is the sharpest claim or fact in the deck, never a greeting, a question or an era opener. Then short paragraphs, one call to action, then the hashtags on the final line.
-- caption_tiktok: 150 to 300 characters. First line is the hook, 3 to 5 hashtags at the end.
+- caption_ig: 400 to 900 characters. First line opens with the concrete relatable daily reality from the post (never a greeting, question, or era opener), then bridges smoothly into the cited Qur'an/Hadith/Salaf takeaway, one specific call to action, and the hashtags on the final line.
+- caption_tiktok: 150 to 300 characters. First line is the relatable hook tied to the dalil takeaway, 3 to 5 hashtags at the end.
 - hashtags: 5 to 8 entries, each starting with #, lowercase, no spaces.
 
 IMAGE PROMPTS & LAYOUT PLACEMENT
@@ -277,7 +288,7 @@ function modelChain(env: Env): string[] {
 
 export async function draftCarousel(env: Env, request: DraftRequest): Promise<Draft> {
   const models = modelChain(env);
-  const searchPasses = models.length === 1 ? [true, true, false] : [true, false];
+  const searchPasses = [true, true, false];
 
   let lastError = "unknown error";
   let retryHint: string | undefined;
@@ -302,6 +313,160 @@ export async function draftCarousel(env: Env, request: DraftRequest): Promise<Dr
   throw new DraftError(lastError);
 }
 
+export const FALLBACK_RANDOM_TOPICS: readonly string[] = [
+  "Tetap tenang mengejar rezeki saat tanggungan hidup terasa menumpuk",
+  "Mengobati hati yang mudah lelah karena terus membandingkan hidup di media sosial",
+  "Mengatasi rasa berat melangkah ke masjid saat badan lelah sepulang kerja",
+  "Menjaga lisan dan jari dari komentar menyakitkan saat emosi memuncak",
+  "Berhenti menunda taubat meski merasa dosa sudah terlalu menumpuk",
+  "Menata ulang niat ibadah ketika hati mulai haus pengakuan manusia",
+  "Menjemput ketenangan tidur saat pikiran penuh kecemasan tentang masa depan",
+  "Menjaga kehangatan sikap kepada orang tua di tengah jadwal kerja yang padat",
+  "Bangkit dari fase futur saat semangat tilawah dan shalat malam meredup",
+  "Belajar memaafkan luka lama agar dada tidak terus sesak oleh dendam",
+  "Merawat kejujuran dalam berniaga dan bekerja ketika jalan pintas menggoda",
+  "Menyadari nikmat sehat dan waktu luang sebelum keduanya direnggut kesibukan",
+  "Menenangkan diri ketika rencana besar gagal dan kenyataan tak sesuai doa",
+  "Menyaring lingkaran pertemanan agar iman tidak perlahan ikut melemah",
+  "Menahan amarah di dalam rumah agar keluarga tetap merasa aman dan disayang",
+  "Mengisi waktu malam dengan doa dan istighfar daripada tenggelam dalam layar",
+];
+
+const RANDOM_TOPIC_DOMAINS: readonly string[] = [
+  "kelelahan kerja, burnout, dan rutinitas harian yang padat",
+  "kecemasan soal rezeki, hutang, dan masa depan finansial",
+  "overthinking larut malam dan sulit merasa tenang",
+  "kebiasaan membandingkan hidup dengan pencapaian orang di media sosial",
+  "distraksi gawai, scroll tanpa henti, dan waktu yang habis sia-sia",
+  "fase futur, hati terasa kering, dan malas beribadah",
+  "menjaga shalat lima waktu tepat waktu di tengah kesibukan",
+  "luka batin, kecewa pada manusia, dan belajar memaafkan",
+  "kesepian di tengah keramaian dan rindu ketenangan batin",
+  "menjaga kelembutan dalam rumah tangga, pasangan, dan keluarga",
+  "berbakti kepada orang tua saat sudah sibuk atau tinggal berjauhan",
+  "menjaga lisan, ghibah, dan adab berkomentar di internet",
+  "keikhlasan dan lelah mencari validasi serta pujian manusia",
+  "ambisi dunia, prestasi, dan melupakan bekal akhirat",
+  "menghadapi musibah, kegagalan rencana, dan takdir yang tak terduga",
+  "keteladanan dan doa dalam mendidik anak di tengah arus informasi",
+  "rasa bersalah atas dosa masa lalu dan keberanian bertaubat",
+  "mensyukuri nikmat kecil yang sering terlewat setiap hari",
+  "mengelola amarah saat tertekan di jalan atau tempat kerja",
+  "memilih sahabat dan lingkungan yang menjaga agama",
+];
+
+const RANDOM_TOPIC_ANGLES: readonly string[] = [
+  "refleksi menenangkan untuk hati yang sedang lelah",
+  "teguran lembut yang jujur tentang kebiasaan sehari-hari",
+  "sudut pandang ulama salaf untuk menjawab kegelisahan hari ini",
+  "pelurusan cara pandang agar tidak terjebak standar dunia",
+  "pengingat praktis yang bisa langsung diamalkan hari ini",
+];
+
+const RANDOM_TOPIC_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    topic: { type: "STRING" },
+  },
+  required: ["topic"],
+} as const;
+
+function pickFallbackRandomTopic(recentTopics: string[]): string {
+  const seen = new Set(recentTopics.map((t) => t.trim().toLowerCase()));
+  const fresh = FALLBACK_RANDOM_TOPICS.filter((t) => !seen.has(t.toLowerCase()));
+  const pool = fresh.length ? fresh : FALLBACK_RANDOM_TOPICS;
+  return pool[Math.floor(Math.random() * pool.length)] ?? FALLBACK_RANDOM_TOPICS[0]!;
+}
+
+/**
+ * Ask Gemini to propose one fresh, relatable Indonesian da'wah topic tailored to
+ * everyday contemporary struggles and rooted in Qur'an, Hadith, or Salaf wisdom,
+ * avoiding recently generated topics so consecutive Random Topic picks stay varied.
+ */
+export async function generateRandomTopic(
+  env: Env,
+  recentTopics: string[] = [],
+  format: "single" | "carousel" | "auto" = "auto",
+): Promise<string> {
+  const keys = parseApiKeys(env.GEMINI_API_KEY);
+  if (keys.length === 0) return pickFallbackRandomTopic(recentTopics);
+
+  const domain =
+    RANDOM_TOPIC_DOMAINS[Math.floor(Math.random() * RANDOM_TOPIC_DOMAINS.length)] ??
+    RANDOM_TOPIC_DOMAINS[0]!;
+  const angle =
+    RANDOM_TOPIC_ANGLES[Math.floor(Math.random() * RANDOM_TOPIC_ANGLES.length)] ??
+    RANDOM_TOPIC_ANGLES[0]!;
+  const seed = crypto.randomUUID().slice(0, 6);
+
+  const now = new Date();
+  const todayId = new Intl.DateTimeFormat("id-ID", {
+    timeZone: "Asia/Jakarta",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(now);
+  const hijriToday = inferHijriDate(
+    new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(now),
+  );
+
+  const avoidList = recentTopics
+    .slice(0, 20)
+    .map((t, i) => `${i + 1}. ${t}`)
+    .join("\n");
+
+  const prompt =
+    `Propose ONE fresh, specific Indonesian Islamic da'wah post topic for At-Tadzkirah TV (understanding of the Salaf).\n` +
+    `Format target: ${format}.\n` +
+    `Today: ${todayId}${hijriToday ? ` / ${hijriToday}` : ""}.\n` +
+    `Life sphere focus: ${domain}.\n` +
+    `Editorial angle: ${angle}.\n` +
+    `Variety seed: ${seed}.\n\n` +
+    `Requirements:\n` +
+    `- Write in natural, vivid Indonesian (6 to 15 words), with zero emoji.\n` +
+    `- Make it relatable to real everyday struggles people feel right now and clearly connectible to authentic Qur'an, Hadith, or Mutiara Salaf.\n` +
+    `- Do NOT return generic textbook titles like "Keutamaan Sabar", "Bahaya Riya", "Pentingnya Ikhlas", or "Keutamaan Sedekah".\n` +
+    (avoidList ? `\nDo NOT repeat or closely paraphrase any of these recent topics:\n${avoidList}` : "");
+
+  const models = modelChain(env);
+  for (const model of models) {
+    try {
+      const body: Record<string, unknown> = {
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: 0.95,
+          topP: 0.95,
+          maxOutputTokens: 256,
+          responseMimeType: "application/json",
+          responseSchema: RANDOM_TOPIC_SCHEMA,
+          thinkingConfig: { thinkingLevel: "minimal" },
+        },
+      };
+      let { res, data } = await sendWithRotation(model, env, body);
+      if (res.status === 400 && /thinking/i.test(data.error?.message ?? "")) {
+        delete (body.generationConfig as Record<string, unknown>).thinkingConfig;
+        ({ res, data } = await sendWithRotation(model, env, body));
+      }
+      if (!res.ok) continue;
+
+      const text = (data.candidates?.[0]?.content?.parts ?? [])
+        .filter((part) => !(part as { thought?: boolean }).thought)
+        .map((part) => part.text ?? "")
+        .join("");
+      const parsed = JSON.parse(text) as { topic?: string };
+      const topic = clean(parsed.topic).slice(0, 160);
+      if (topic && topic.length >= 8) {
+        return topic;
+      }
+    } catch (error) {
+      console.warn("random topic generation failed", { model, error });
+    }
+  }
+
+  return pickFallbackRandomTopic(recentTopics);
+}
+
 async function call(
   env: Env,
   model: string,
@@ -309,12 +474,14 @@ async function call(
   useSearch: boolean,
   retryHint?: string,
 ): Promise<unknown> {
+  const carouselCopyCue =
+    " For carousels: open Slides 1-2 with a relatable real-life situation people face today (concrete scene, no cliché era phrases), then bridge directly into the matching Qur'an/Hadith/Salaf dalil and unpack how it answers that exact situation.";
   const formatHint =
     request.format === "single"
       ? "FORMAT: single image. Return exactly 1 slide."
       : request.format === "carousel"
-        ? `FORMAT: carousel. Return ${request.count >= 4 ? request.count : "4 to 8"} slides.`
-        : "FORMAT: choose single or carousel based on the content. Single means 1 slide; carousel means 4 to 8 slides.";
+        ? `FORMAT: carousel. Return ${request.count >= 4 ? request.count : "4 to 8"} slides.${carouselCopyCue}`
+        : `FORMAT: choose single or carousel based on the content. Single means 1 slide; carousel means 4 to 8 slides.${carouselCopyCue}`;
 
   const instruction =
     request.kind === "link"
@@ -596,11 +763,7 @@ export function normalizeDesign(raw: unknown): DesignSpec | undefined {
   };
 }
 
-/** Reject model-produced Arabic text that leaks Latin transliteration or replacement glyphs. */
-export function hasCorruptArabic(text: string | undefined | null): boolean {
-  if (!text) return false;
-  return /[A-Za-z\uFFFD]/.test(text);
-}
+// Arabic corruption check (`hasCorruptArabic` and `sanitizeArabic`) is shared from ./text.
 
 function missingHadithFields(s: Slide): string[] {
   const c = s.citation;
@@ -679,17 +842,28 @@ function normalize(raw: unknown, request: DraftRequest): Draft {
   const slides: Slide[] = value.slides
     .filter((s): s is Slide => Boolean(s) && typeof s.headline === "string")
     .slice(0, maxSlides)
-    .map((s) => {
+    .map((s, idx) => {
       const accent = splitPlaceholder(s.accent);
       const arabic = splitPlaceholder(s.arabic);
       const translation = splitPlaceholder(s.translation);
       const bg = splitPlaceholder(s.bg_prompt);
-      const cleanArabic = arabic.text || undefined;
-      if (cleanArabic && s.citation?.type !== "quran" && hasCorruptArabic(cleanArabic)) {
-        throw new DraftError("Model mixed non-Arabic characters into Arabic text");
-      }
+      const arabicResult = sanitizeArabic(arabic.text);
+      let cleanArabic = arabicResult.text;
       let finalTranslation = translation.text || undefined;
       let finalBody = clean(s.body) || undefined;
+      if (s.citation?.type !== "quran" && arabicResult.corrupted) {
+        if (s.citation?.type === "hadith" || s.role === "dalil") {
+          throw new DraftError(
+            `Model mixed non-Arabic characters into Arabic text on slide ${idx + 1}. Put ONLY pure Arabic Unicode letters and harakat in "arabic", with zero Latin letters, transliteration, HTML tags, or "(HR. ...)" citations.`,
+          );
+        }
+        // Optional Arabic on non-dalil slides (cover, poin, quote, cta): drop corrupt text cleanly.
+        cleanArabic = undefined;
+        if (s.role === "quote" && finalTranslation && !finalBody) {
+          finalBody = finalTranslation;
+          finalTranslation = undefined;
+        }
+      }
       if (cleanArabic && finalTranslation && finalBody) {
         // When Arabic + translation are already present, drop redundant paraphrased body.
         finalBody = undefined;

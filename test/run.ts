@@ -9,7 +9,7 @@ import { readFile } from "node:fs/promises";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { citationLine, parseQuranRef, verifyDraft } from "../worker/src/dalil";
-import { hasCorruptArabic, normalizeDesign, parseApiKeys, splitPlaceholder, validateDalilPresence } from "../worker/src/gemini";
+import { FALLBACK_RANDOM_TOPICS, hasCorruptArabic, normalizeDesign, parseApiKeys, sanitizeArabic, splitPlaceholder, validateDalilPresence } from "../worker/src/gemini";
 import { inferHijriDate } from "../worker/src/hijri";
 import { buildKajianPage, KAJIAN_STYLE_IDS } from "../worker/src/kajian";
 import { parseHfTokens } from "../worker/src/render";
@@ -588,6 +588,70 @@ async function main(): Promise<void> {
     const kThumb = await readFile(join(publicDir, "kajian-styles", `${kStyle}.jpg`));
     check(`kajian: ${kStyle} thumbnail exists`, kThumb.byteLength > 5_000);
   }
+
+  // --- Arabic sanitization & random topics ---------------------------------
+  equal(
+    "sanitizeArabic: preserves pure Arabic with harakat & صلى الله عليه وسلم / ﷺ",
+    sanitizeArabic("مَا نَقَصَتْ صَدَقَةٌ مِنْ مَالٍ ﷺ"),
+    { text: "مَا نَقَصَتْ صَدَقَةٌ مِنْ مَالٍ ﷺ", corrupted: false },
+  );
+  equal(
+    "sanitizeArabic: strips HTML & trailing parenthetical Latin citation",
+    sanitizeArabic("<b>مَا نَقَصَتْ صَدَقَةٌ مِنْ مَالٍ</b> (HR. Muslim no. 2588)"),
+    { text: "مَا نَقَصَتْ صَدَقَةٌ مِنْ مَالٍ", corrupted: false },
+  );
+  equal(
+    "sanitizeArabic: strips leading Latin label & trailing HR citation",
+    sanitizeArabic("Arab: إِنَّمَا الأَعْمَالُ بِالنِّيَّاتِ - HR. Bukhari no. 1"),
+    { text: "إِنَّمَا الأَعْمَالُ بِالنِّيَّاتِ", corrupted: false },
+  );
+  equal("sanitizeArabic: drops pure-Latin placeholder 'none'", sanitizeArabic("none"), {
+    text: undefined,
+    corrupted: false,
+  });
+  equal("sanitizeArabic: drops pure-Latin placeholder 'N/A'", sanitizeArabic("N/A"), {
+    text: undefined,
+    corrupted: false,
+  });
+  equal(
+    "sanitizeArabic: flags genuine mid-word Latin leak",
+    sanitizeArabic("وَعَلَى عَمَلِكَ شَahidun"),
+    { text: undefined, corrupted: true },
+  );
+
+  const sanitizedHadith = await verifyDraft(
+    env,
+    draftWith([
+      {
+        role: "dalil",
+        headline: "Sedekah Tidak Mengurangi Harta",
+        arabic: "مَا نَقَصَتْ صَدَقَةٌ مِنْ مَالٍ (HR. Muslim no. 2588)",
+        translation: "Sedekah tidak akan mengurangi harta.",
+        citation: { type: "hadith", ref: "", kitab: "Shahih Muslim", hadith_no: "2588", status: "Shahih" },
+      },
+      {
+        role: "dalil",
+        headline: "Korup",
+        arabic: "وَعَلَى عَمَلِكَ شَahidun",
+        translation: "Terjemah.",
+        citation: { type: "hadith", ref: "", kitab: "Shahih Muslim", hadith_no: "1", status: "Shahih" },
+      },
+    ]),
+  );
+  equal(
+    "verify: preserves hadith Arabic after stripping parenthetical citation",
+    sanitizedHadith.draft.slides[0]?.arabic,
+    "مَا نَقَصَتْ صَدَقَةٌ مِنْ مَالٍ",
+  );
+  equal(
+    "verify: still drops genuinely mixed Latin+Arabic",
+    sanitizedHadith.draft.slides[1]?.arabic,
+    undefined,
+  );
+  check(
+    "randomTopics: fallback list has >= 12 unique non-empty Indonesian topics",
+    new Set(FALLBACK_RANDOM_TOPICS.map((t) => t.trim()).filter(Boolean)).size >= 12,
+  );
 
   // --- report --------------------------------------------------------------
   if (failures.length) {

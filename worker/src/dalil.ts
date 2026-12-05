@@ -1,5 +1,5 @@
 import { assetText, type Env } from "./env";
-import { clean } from "./text";
+import { clean, sanitizeArabic } from "./text";
 import type { Citation, Draft, Slide } from "./types";
 
 interface SurahIndexEntry {
@@ -215,9 +215,9 @@ export async function verifyDraft(env: Env, draft: Draft): Promise<VerifyResult>
         );
         continue;
       }
-      const rawArabic = slide.arabic?.replace(/<[^>]+>/g, "").trim();
-      const arabic = rawArabic && !/[A-Za-z\uFFFD]/.test(rawArabic) ? rawArabic : undefined;
-      if (rawArabic && !arabic) {
+      const sanitized = sanitizeArabic(slide.arabic);
+      const arabic = sanitized.text;
+      if (sanitized.corrupted) {
         notes.push(`Dropped corrupted Arabic text on hadith ${collection} no. ${number}`);
       }
       const ref = `HR. ${collection} no. ${number}${perawi ? `, dari ${perawi}` : ""}`;
@@ -258,6 +258,10 @@ export async function verifyDraft(env: Env, draft: Draft): Promise<VerifyResult>
       );
       continue;
     }
+    const kitabArabic = sanitizeArabic(slide.arabic);
+    if (kitabArabic.corrupted) {
+      notes.push(`Dropped corrupted Arabic text on kitab quote "${kitab}"`);
+    }
     const ref = [
       kitab,
       jilid ? `jilid ${jilid}` : "",
@@ -268,6 +272,7 @@ export async function verifyDraft(env: Env, draft: Draft): Promise<VerifyResult>
       .join(", ");
     slides.push({
       ...slide,
+      arabic: kitabArabic.text,
       citation: {
         type: "kitab",
         kitab,
