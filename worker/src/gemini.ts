@@ -42,7 +42,7 @@ ANTI-SLOP COPY
 - Prefer a concrete noun, number or verb over an adjective. Drop "sangat", "begitu" and "luar biasa" unless the source says it.
 - One idea per sentence, at most two short sentences per body (under 180 characters) so the poster keeps generous negative space.
 - No em dash and no semicolon. Use a period, comma or colon.
-- The CTA names the exact next action, not a generic "share postingan ini".
+- CTA copy MUST feel warm, graceful, and reflective, NEVER stiff, robotic, or commanding. Strictly BAN phrases like "Simpan postingan ini", "Simpan jeda sejenak", "Bagikan postingan ini", "Share postingan ini", or "Like, comment, share". Never pair the word "Simpan" with an abstract noun as a headline.
 
 TASTE-SKILL & UI/UX PRO MAX VISUAL DIRECTION
 - Composition & Negative Space: Place typography in intentional asymmetric negative space (top-left, left-mid, bottom-left, or bottom-center) and write bg_prompt so the focal scene/subject sits in the opposite zone. Never trap every text block inside generic boxes or cards.
@@ -71,9 +71,9 @@ CAROUSEL COPYWRITING & RELATABLE BRIDGE (critical for multi-slide carousels)
 - Follow this cohesive 4 to 8 slide narrative bridge:
   1. Slide 1 (cover): Sharp, empathetic hook naming the exact feeling or daily condition the reader is living through today.
   2. Slide 2 (poin): Mirror that concrete daily reality without preaching, expose the root of the restlessness, and lead naturally into how Islam answers it.
-  3. Slide 3 (dalil or quote): Present the authentic Qur'an ayah, Hadith (dorar.net), or Mutiara Salaf that speaks directly to that situation (pure Arabic + accurate Indonesian translation + complete citation; body: "").
+  3. Slide 3 (dalil or quote): Present the authentic Qur'an ayah, Hadith (dorar.net), or Perkataan Ulama / Mutiara Salaf that speaks directly to that situation. ALWAYS include the original pure Arabic text ("arabic") + accurate Indonesian translation ("translation") + complete citation (and leave "body" as "").
   4. Slide 4..N-1 (poin / quote): Explicitly connect the meaning of that dalil back to today's situation ("sambungkan isi dalil dengan keadaan nyata"). Show how that verse, hadith, or scholar's advice reframes the problem and give 1-2 concrete, realistic daily steps. Maintain smooth transition between slides so the deck reads as one unified story, not disconnected cards.
-  5. Last Slide (cta): Grounded closing reflection tying today's struggle back to Allah, followed by one specific human next action (save when the heart feels heavy, or send to one friend who needs this reminder today).
+  5. Last Slide (cta): Grounded closing reflection tying today's struggle back to Allah, written with an elegant, non-bossy da'wah tone. Use a poetic two-tone headline/accent (e.g. "Semoga" + "JADI PENGINGAT", "Tebarkan" + "MANFAATNYA", "Jadikan" + "AMAL JARIYAH", or "Pengingat" + "UNTUK HATI") and a warm invitation such as "Jika pengingat ini menenangkan hatimu hari ini, silakan disimpan untuk dibaca kembali atau diteruskan kepada saudara yang sedang membutuhkannya." Never write "Simpan postingan..." or "Simpan jeda sejenak".
 
 CITATIONS, ARABIC & DORAR.NET DALIL (critical)
 - Whenever a slide is "dalil" OR cites a Qur'an verse or Hadith — INCLUDING on a "single" post with role "cover" or "dalil":
@@ -86,7 +86,7 @@ CITATIONS, ARABIC & DORAR.NET DALIL (critical)
 - Hadith & Atsar MUST be sourced exclusively from dorar.net using Google Search (search with "site:dorar.net"). Prefer Shahih or Hasan narrations with an explicit hadith number. Never invent an ayah number, hadith number, narrator, or status.
 - For "quote" (perkataan ulama / mutiara salaf):
   * Put the scholar's name in "sub" (e.g. "Ibnul Qayyim rahimahullah berkata:").
-  * Including the authentic pure Arabic text in "arabic" (with zero Latin characters) and its Indonesian translation in "translation" (with optional **highlight**; leave "body" as "" so the translation is never duplicated!) is strongly preferred whenever available. If no Arabic is available, put the Indonesian quote in "body" and leave "translation" as "".
+  * MANDATORY: EVERY "quote" slide MUST include the authentic original pure Arabic text in "arabic" (zero Latin characters, verified via Google Search from classical Arabic works) and its Indonesian translation in "translation" (with optional **highlight**; leave "body" as "" so the translation is never duplicated!). Choose well-known authentic Salaf/ulama quotes whose original Arabic wording is documented (e.g. Ibnul Qayyim, Ibnu Taimiyyah, Al-Hasan al-Bashri, Fudhail bin 'Iyadh, Sufyan ats-Tsauri, Imam asy-Syafi'i, Syaikh al-Utsaimin, Syaikh Bin Baz).
   * In "citation", ALWAYS set type="kitab", "kitab" (book title, e.g. "Badai al-Fawaid", "Al-Fawaid", "Hilyatul Awliya"), "jilid" (volume number if available), "halaman" (page number if available), "nomor" (atsar/quote number if available), and "status" ("Perkataan Ulama" or "Mutiara Salaf").
 - Never paraphrase a Qur'anic verse as if it were the verse itself.
 
@@ -97,8 +97,8 @@ CONTENT LIMITS
 - No promises of reward or punishment beyond what the cited text states.
 
 CAPTIONS
-- The anti-slop rules apply to captions too, including the first line.
-- caption_ig: 400 to 900 characters. First line opens with the concrete relatable daily reality from the post (never a greeting, question, or era opener), then bridges smoothly into the cited Qur'an/Hadith/Salaf takeaway, one specific call to action, and the hashtags on the final line.
+- The anti-slop rules apply to captions too, including the first line. Avoid stiff CTAs like "Simpan postingan ini" or "Share postingan ini"; close with a warm, elegant invitation instead.
+- caption_ig: 400 to 900 characters. First line opens with the concrete relatable daily reality from the post (never a greeting, question, or era opener), then bridges smoothly into the cited Qur'an/Hadith/Salaf takeaway, one warm closing invitation, and the hashtags on the final line.
 - caption_tiktok: 150 to 300 characters. First line is the relatable hook tied to the dalil takeaway, 3 to 5 hashtags at the end.
 - hashtags: 5 to 8 entries, each starting with #, lowercase, no spaces.
 
@@ -475,7 +475,7 @@ async function call(
   retryHint?: string,
 ): Promise<unknown> {
   const carouselCopyCue =
-    " For carousels: open Slides 1-2 with a relatable real-life situation people face today (concrete scene, no cliché era phrases), then bridge directly into the matching Qur'an/Hadith/Salaf dalil and unpack how it answers that exact situation.";
+    " For carousels: open Slides 1-2 with a relatable real-life situation people face today (concrete scene, no cliché era phrases), include at least one dalil or Perkataan Ulama slide with pure Arabic script + Indonesian translation, unpack how it answers that exact situation, and close with a warm elegant invitation (never 'Simpan postingan...' or 'Simpan jeda sejenak').";
   const formatHint =
     request.format === "single"
       ? "FORMAT: single image. Return exactly 1 slide."
@@ -499,7 +499,7 @@ async function call(
     request.contentFocus === "hadith"
       ? "CONTENT FOCUS: Base the core proof on an authentic Hadith grounded from dorar.net (with pure Arabic matan, hadith number, narrator, and status)."
       : request.contentFocus === "ulama"
-        ? "CONTENT FOCUS: Base the post on authentic Perkataan Ulama / Mutiara Salaf (quote from classical Salaf scholars with kitab source) or concise kaidah syar'i."
+        ? "CONTENT FOCUS: Base the post on an authentic Perkataan Ulama / Mutiara Salaf and ALWAYS include BOTH its original pure Arabic text in 'arabic' (zero Latin characters) AND its Indonesian translation in 'translation' (leave 'body' as ''), with complete kitab citation."
         : request.contentFocus === "quran"
           ? "CONTENT FOCUS: Base the core proof on a relevant Qur'an ayah (fill surah name and ayah number; local corpus supplies the canonical Arabic & Indonesian)."
           : "CONTENT FOCUS: Choose the strongest fit among Hadith (dorar.net), Qur'an ayah, Perkataan Ulama / Mutiara Salaf, or concise kaidah.";
@@ -786,14 +786,21 @@ function hasValidQuranCitation(s: Slide): boolean {
   return Boolean(c.surah?.trim() && typeof c.ayah === "number" && c.ayah > 0);
 }
 
+function hasValidKitabQuote(s: Slide): boolean {
+  const c = s.citation;
+  return Boolean(c?.type === "kitab" && c.kitab?.trim() && s.arabic?.trim());
+}
+
 const SCRIPTURE_CUE_RE = /\b(?:rasulullah|nabi)\b.{0,60}\bbersabda\b|\ballah\b.{0,60}\bberfirman\b|\bHR\.\s|\bQS\.\s/i;
 
 /**
- * Enforce that any hadith/Qur'an dalil (or a post explicitly focused on hadith/quran)
- * includes full Arabic text (for hadith), riwayat/surah, hadith/ayah number, and status.
+ * Enforce that any hadith/Qur'an dalil (or Perkataan Ulama / Mutiara Salaf quote)
+ * includes pure Arabic text and complete source metadata.
  */
 export function validateDalilPresence(slides: Slide[], request: Pick<DraftRequest, "contentFocus">): void {
-  const hasAnyValidDalil = slides.some((s) => hasValidHadithCitation(s) || hasValidQuranCitation(s));
+  const hasAnyValidDalil = slides.some(
+    (s) => hasValidHadithCitation(s) || hasValidQuranCitation(s) || hasValidKitabQuote(s),
+  );
   if (request.contentFocus === "hadith" && !slides.some(hasValidHadithCitation)) {
     const candidate = slides.find((s) => s.citation?.type === "hadith" || s.role === "dalil") ?? slides[0];
     const missing = candidate ? missingHadithFields(candidate).join(", ") : "arabic, kitab, hadith_no, status";
@@ -802,12 +809,22 @@ export function validateDalilPresence(slides: Slide[], request: Pick<DraftReques
   if (request.contentFocus === "quran" && !slides.some(hasValidQuranCitation)) {
     throw new DraftError("Missing required Qur'an citation (surah and ayah)");
   }
+  if (slides.length >= 3 && !hasAnyValidDalil) {
+    throw new DraftError(
+      "Carousel must include at least one dalil or Perkataan Ulama slide with original pure Arabic text and citation",
+    );
+  }
   for (const s of slides) {
     if (s.citation?.type === "hadith" && !hasValidHadithCitation(s)) {
       throw new DraftError(`Incomplete hadith dalil (missing: ${missingHadithFields(s).join(", ")})`);
     }
     if (s.citation?.type === "quran" && !hasValidQuranCitation(s)) {
       throw new DraftError("Incomplete Qur'an dalil: must include surah and ayah");
+    }
+    if ((s.role === "quote" || s.citation?.type === "kitab") && !s.arabic?.trim()) {
+      throw new DraftError(
+        "Perkataan Ulama / quote slide must include original pure Arabic text in 'arabic' and Indonesian translation in 'translation'",
+      );
     }
     if (s.role === "dalil" && s.citation?.type !== "hadith" && s.citation?.type !== "quran") {
       throw new DraftError("Dalil slide must include a quran or hadith citation");
@@ -852,17 +869,18 @@ function normalize(raw: unknown, request: DraftRequest): Draft {
       let finalTranslation = translation.text || undefined;
       let finalBody = clean(s.body) || undefined;
       if (s.citation?.type !== "quran" && arabicResult.corrupted) {
-        if (s.citation?.type === "hadith" || s.role === "dalil") {
+        if (
+          s.citation?.type === "hadith" ||
+          s.role === "dalil" ||
+          s.role === "quote" ||
+          s.citation?.type === "kitab"
+        ) {
           throw new DraftError(
             `Model mixed non-Arabic characters into Arabic text on slide ${idx + 1}. Put ONLY pure Arabic Unicode letters and harakat in "arabic", with zero Latin letters, transliteration, HTML tags, or "(HR. ...)" citations.`,
           );
         }
-        // Optional Arabic on non-dalil slides (cover, poin, quote, cta): drop corrupt text cleanly.
+        // Optional Arabic on cover/poin/cta slides: drop corrupt text cleanly.
         cleanArabic = undefined;
-        if (s.role === "quote" && finalTranslation && !finalBody) {
-          finalBody = finalTranslation;
-          finalTranslation = undefined;
-        }
       }
       if (cleanArabic && finalTranslation && finalBody) {
         // When Arabic + translation are already present, drop redundant paraphrased body.
@@ -948,8 +966,9 @@ function normalize(raw: unknown, request: DraftRequest): Draft {
     if (slides[slides.length - 1]?.role !== "cta") {
       slides.push({
         role: "cta",
-        headline: "Ikuti kajian selanjutnya",
-        body: "Simpan postingan ini dan bagikan kepada satu orang yang perlu membacanya.",
+        accent: "Semoga",
+        headline: "JADI PENGINGAT",
+        body: "Jika pengingat ini terasa dekat di hati, silakan disimpan untuk dibaca kembali atau diteruskan kepada saudara yang sedang membutuhkannya.",
       });
     }
     if (slides.length > 8) {

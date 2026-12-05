@@ -239,6 +239,12 @@ export interface KajianPreset {
 export interface AutopostConfig {
   enabled: boolean;
   chatId: number;
+  /** Scheduled WIB time in 24-hour "HH:MM" format (default "05:30"). */
+  timeWib?: string;
+  /** Optional WIB weekday filter (0=Sun .. 6=Sat). Empty/undefined = every day. */
+  days?: number[];
+  /** Last WIB date ("YYYY-MM-DD") that triggered autopost, preventing duplicate runs. */
+  lastRunDate?: string;
 }
 
 export interface JobInput {
@@ -261,6 +267,8 @@ export interface JobInput {
   contentFocus?: ContentFocus;
   /** Requested slide count. 0 lets the model decide. */
   count: number;
+  /** Target aspect ratio for rendering (defaults to "ig"). */
+  targetRatio?: Ratio;
   /** When true, reuse the already-drafted content instead of calling Gemini again. */
   reuseDraft?: boolean;
 }
@@ -283,6 +291,7 @@ export interface JobState {
   format: PostFormat | "auto";
   contentFocus?: ContentFocus;
   count: number;
+  targetRatio?: Ratio;
   reuseDraft?: boolean;
   status: "queued" | "drafting" | "rendering" | "done" | "error";
   draft?: Draft;

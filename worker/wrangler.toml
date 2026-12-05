@@ -25,4 +25,4 @@ binding = "BROWSER"
 enabled = true
 
 [triggers]
-crons = ["30 22 * * *"]
+crons = ["*/5 * * * *"]

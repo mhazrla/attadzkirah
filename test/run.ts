@@ -14,6 +14,7 @@ import { inferHijriDate } from "../worker/src/hijri";
 import { buildKajianPage, KAJIAN_STYLE_IDS } from "../worker/src/kajian";
 import { parseHfTokens } from "../worker/src/render";
 import { buildPage } from "../worker/src/slides";
+import { formatAutopostSchedule, parseAutopostSchedule, shouldRunAutopost } from "../worker/src/schedule";
 import { STYLE_IDS } from "../worker/src/styles";
 import { clean, esc } from "../worker/src/text";
 import type { Env } from "../worker/src/env";
@@ -297,11 +298,63 @@ async function main(): Promise<void> {
     false,
   );
   equal(
-    "dalil guard: ulama quote without hadith/quran passes",
+    "dalil guard: ulama quote with arabic passes",
+    throwsOn(() =>
+      validateDalilPresence(
+        [{
+          role: "quote",
+          headline: "Keutamaan Ilmu",
+          sub: "Ibnul Qayyim rahimahullah berkata:",
+          arabic: "العِلْمُ حَيَاةُ القُلُوبِ",
+          translation: "Ilmu adalah kehidupan hati.",
+          citation: { type: "kitab", kitab: "Miftah Daris Sa'adah", status: "Perkataan Ulama" },
+        }],
+        { contentFocus: "ulama" },
+      ),
+    ),
+    false,
+  );
+  equal(
+    "dalil guard: ulama quote without arabic rejects",
     throwsOn(() =>
       validateDalilPresence(
         [{ role: "quote", headline: "Keutamaan Ilmu", sub: "Ibnul Qayyim rahimahullah berkata:", body: "Ilmu adalah kehidupan hati.", citation: { type: "kitab", kitab: "Miftah Daris Sa'adah", status: "Perkataan Ulama" } }],
         { contentFocus: "ulama" },
+      ),
+    ),
+    true,
+  );
+  equal(
+    "dalil guard: carousel without any arabic proof rejects",
+    throwsOn(() =>
+      validateDalilPresence(
+        [
+          { role: "cover", headline: "Tenang Hadapi Hari", body: "Pikiran sering lelah." },
+          { role: "poin", headline: "Langkah Pertama", body: "Atur ritme hidup." },
+          { role: "cta", headline: "Semoga Jadi Pengingat", body: "Semoga bermanfaat." },
+        ],
+        { contentFocus: "auto" },
+      ),
+    ),
+    true,
+  );
+  equal(
+    "dalil guard: carousel with ulama quote arabic passes",
+    throwsOn(() =>
+      validateDalilPresence(
+        [
+          { role: "cover", headline: "Tenang Hadapi Hari", body: "Pikiran sering lelah." },
+          {
+            role: "quote",
+            headline: "Pesan Ibnul Qayyim",
+            sub: "Ibnul Qayyim rahimahullah berkata:",
+            arabic: "لَا يَجْتَمِعُ الْإِخْلَاصُ فِي قَلْبٍ وَمَحَبَّةُ الْمَدْحِ",
+            translation: "Keikhlasan tidak menyatu dengan cinta pujian.",
+            citation: { type: "kitab", kitab: "Al-Fawaid", status: "Mutiara Salaf" },
+          },
+          { role: "cta", headline: "Semoga Jadi Pengingat", body: "Semoga bermanfaat." },
+        ],
+        { contentFocus: "auto" },
       ),
     ),
     false,
@@ -651,6 +704,48 @@ async function main(): Promise<void> {
   check(
     "randomTopics: fallback list has >= 12 unique non-empty Indonesian topics",
     new Set(FALLBACK_RANDOM_TOPICS.map((t) => t.trim()).filter(Boolean)).size >= 12,
+  );
+
+  // --- custom autopost schedule parser & matcher ---------------------------
+  equal("schedule: parses time only", parseAutopostSchedule("06:15"), { timeWib: "06:15" });
+  equal("schedule: parses dot time + Indonesian days", parseAutopostSchedule("19.30 sen,rab,jum"), {
+    timeWib: "19:30",
+    days: [1, 3, 5],
+  });
+  equal("schedule: parses weekdays keyword", parseAutopostSchedule("07:00 weekdays"), {
+    timeWib: "07:00",
+    days: [1, 2, 3, 4, 5],
+  });
+  equal("schedule: rejects invalid time", parseAutopostSchedule("25:99"), null);
+  equal(
+    "schedule: formats time & days",
+    formatAutopostSchedule({ timeWib: "19:30", days: [1, 3, 5] }),
+    "19:30 WIB (Mon, Wed, Fri)",
+  );
+  // 2026-12-07 00:05 UTC = 2026-12-07 07:05 WIB (Monday, dayOfWeek = 1)
+  const mon0705Wib = new Date(Date.UTC(2026, 11, 7, 0, 5, 0));
+  equal(
+    "schedule: shouldRunAutopost matches inside 15m window",
+    shouldRunAutopost({ enabled: true, chatId: 123, timeWib: "07:00", days: [1] }, mon0705Wib),
+    { run: true, dateKey: "2026-12-07" },
+  );
+  equal(
+    "schedule: shouldRunAutopost skips if already ran today",
+    shouldRunAutopost(
+      { enabled: true, chatId: 123, timeWib: "07:00", days: [1], lastRunDate: "2026-12-07" },
+      mon0705Wib,
+    ),
+    { run: false, dateKey: "2026-12-07" },
+  );
+  equal(
+    "schedule: shouldRunAutopost skips wrong weekday",
+    shouldRunAutopost({ enabled: true, chatId: 123, timeWib: "07:00", days: [5] }, mon0705Wib),
+    { run: false, dateKey: "2026-12-07" },
+  );
+  equal(
+    "schedule: shouldRunAutopost skips outside window",
+    shouldRunAutopost({ enabled: true, chatId: 123, timeWib: "06:30" }, mon0705Wib),
+    { run: false, dateKey: "2026-12-07" },
   );
 
   // --- report --------------------------------------------------------------

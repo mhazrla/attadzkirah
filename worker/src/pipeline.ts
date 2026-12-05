@@ -319,12 +319,16 @@ export function buildMarkdown(draft: Draft, notes: string[]): string {
   return lines.join("\n");
 }
 
-function outputButtons(job: JobState) {
+function outputButtons(job: JobState, ratio: Ratio = "ig") {
   const current = job.resolvedStyle ?? (job.style === "random" ? STYLE_IDS[0]! : job.style);
   const idx = STYLE_IDS.indexOf(current);
   const rotated = [...STYLE_IDS.slice(idx + 1), ...STYLE_IDS.slice(0, idx)];
   const otherStyles = rotated.filter((s) => s !== current).slice(0, 2);
-  return [
+  const rows: Array<Array<{ text: string; callback_data: string }>> = [];
+  if (ratio !== "tiktok") {
+    rows.push([{ text: "Generate TikTok (9:16)", callback_data: `tiktok:${job.id}` }]);
+  }
+  rows.push(
     [
       { text: "Regenerate", callback_data: `regen:${job.id}` },
       { text: "Text only", callback_data: `text:${job.id}` },
@@ -333,7 +337,8 @@ function outputButtons(job: JobState) {
       text: `Style: ${STYLE_LABELS[style]}`,
       callback_data: `style:${style}:${job.id}`,
     })),
-  ];
+  );
+  return rows;
 }
 
 export interface SelfTestResult {
@@ -498,7 +503,9 @@ async function runKajianJob(
   }
 
   const styleLabel = KAJIAN_STYLE_LABELS[resolvedKajianStyle];
-  await status(`Rendering kajian poster in ${styleLabel} (two sizes)...`);
+  const ratio: Ratio = job.targetRatio === "tiktok" ? "tiktok" : "ig";
+  const ratioLabel = ratio === "tiktok" ? "TikTok 9:16" : "Instagram 4:5";
+  await status(`Rendering kajian poster in ${styleLabel} (${ratioLabel})...`);
 
   let usedUploadedBg = false;
   let usedStockBg = false;
@@ -541,35 +548,40 @@ async function runKajianJob(
     bismillahIcon: kjAssets.bismillah,
   });
 
+  const targetSelectors = page.selectors.filter((s) =>
+    ratio === "tiktok" ? s.name.includes("tiktok") : s.name.includes("ig"),
+  );
   let shots;
   try {
-    shots = (await renderSlides(env, page.html, page.selectors)).shots;
+    shots = (await renderSlides(env, page.html, targetSelectors)).shots;
   } catch (error) {
     console.error("kajian render failed, retrying once", error);
-    shots = (await renderSlides(env, page.html, page.selectors)).shots;
+    shots = (await renderSlides(env, page.html, targetSelectors)).shots;
   }
 
   await sendAlbum(env, job.chatId, shots);
 
-  const tags = poster.hashtags.join(" ");
-  await sendMessage(
-    env,
-    job.chatId,
-    `Caption (${BRAND.handles.instagram}):\n\n${poster.caption}${tags ? `\n\n${tags}` : ""}`,
-  );
+  if (ratio === "ig") {
+    const tags = poster.hashtags.join(" ");
+    await sendMessage(
+      env,
+      job.chatId,
+      `Caption (${BRAND.handles.instagram}):\n\n${poster.caption}${tags ? `\n\n${tags}` : ""}`,
+    );
 
-  const md = buildKajianMarkdown(poster);
-  await sendDocumentBytes(
-    env,
-    job.chatId,
-    new TextEncoder().encode(md),
-    `kajian-${job.id.slice(0, 8)}.md`,
-    "text/markdown",
-    "Kajian details and caption",
-  );
+    const md = buildKajianMarkdown(poster);
+    await sendDocumentBytes(
+      env,
+      job.chatId,
+      new TextEncoder().encode(md),
+      `kajian-${job.id.slice(0, 8)}.md`,
+      "text/markdown",
+      "Kajian details and caption",
+    );
+  }
 
   const summary = [
-    `Done. Kajian poster (2 sizes), ${Math.round((Date.now() - started) / 1000)}s.`,
+    `Done. Kajian poster (${ratioLabel}), ${Math.round((Date.now() - started) / 1000)}s.`,
     "",
     `Title: ${poster.title}`,
     `Speaker: ${poster.speaker}`,
@@ -585,14 +597,16 @@ async function runKajianJob(
 
   await status(summary);
   if (job.messageId) {
-    await editMessageText(env, job.chatId, job.messageId, summary, [
+    const rows = [
+      ...(ratio === "ig" ? [[{ text: "Generate TikTok (9:16)", callback_data: "tiktok:kajian" }]] : []),
       [
         { text: "Re-render", callback_data: `render:${resolvedKajianStyle}` },
         { text: "New Style", callback_data: "newstyle:kajian" },
         { text: "Text", callback_data: "text" },
       ],
       [{ text: "Save Preset", callback_data: "kjpreset:save" }],
-    ]);
+    ];
+    await editMessageText(env, job.chatId, job.messageId, summary, rows);
   }
   await patch({ status: "done", updatedAt: Date.now() });
 }
@@ -681,7 +695,9 @@ export async function runJob(
       : verified.design
         ? `Custom reference (${verified.design.archetype} / ${verified.design.lockup})`
         : STYLE_LABELS[resolvedStyle];
-    await status(`Rendering ${countLabel} in ${styleLabel} (two sizes)...`);
+    const ratio: Ratio = job.targetRatio === "tiktok" ? "tiktok" : "ig";
+    const ratioLabel = ratio === "tiktok" ? "TikTok 9:16" : "Instagram 4:5";
+    await status(`Rendering ${countLabel} in ${styleLabel} (${ratioLabel})...`);
 
     const bgs = await generateSlideBackgrounds(env, verified, resolvedStyle);
     const bgNotes = bgs.errors.map((e) => `Background unavailable (${e})`);
@@ -695,10 +711,8 @@ export async function runJob(
     });
 
     const targets: Array<{ id: string; name: string }> = [];
-    (["ig", "tiktok"] as Ratio[]).forEach((ratio) => {
-      page.slides[ratio].forEach((selector, i) => {
-        targets.push({ id: selector, name: `${ratio}-${String(i + 1).padStart(2, "0")}.png` });
-      });
+    page.slides[ratio].forEach((selector, i) => {
+      targets.push({ id: selector, name: `${ratio}-${String(i + 1).padStart(2, "0")}.png` });
     });
 
     let shots;
@@ -709,37 +723,35 @@ export async function runJob(
       shots = (await renderSlides(env, page.html, targets)).shots;
     }
 
-    const ig = shots.filter((s) => s.name.startsWith("ig-"));
-    const tk = shots.filter((s) => s.name.startsWith("tiktok-"));
+    await sendAlbum(env, job.chatId, shots);
 
-    await sendAlbum(env, job.chatId, ig);
-    await sendAlbum(env, job.chatId, tk);
-
-    await sendMessage(
-      env,
-      job.chatId,
-      `Instagram caption (${BRAND.handles.instagram}):\n\n${verified.caption_ig}`,
-    );
-    await sendMessage(
-      env,
-      job.chatId,
-      `TikTok caption (${BRAND.handles.tiktok}):\n\n${verified.caption_tiktok}`,
-    );
-
-    const markdown = buildMarkdown(verified, [...notes, ...bgNotes]);
-    await sendDocumentBytes(
-      env,
-      job.chatId,
-      new TextEncoder().encode(markdown),
-      `attadzkirah-${job.id.slice(0, 8)}.md`,
-      "text/markdown",
-      "Full script, citations and prompts",
-    );
+    if (ratio === "ig") {
+      await sendMessage(
+        env,
+        job.chatId,
+        `Instagram caption (${BRAND.handles.instagram}):\n\n${verified.caption_ig}`,
+      );
+      const markdown = buildMarkdown(verified, [...notes, ...bgNotes]);
+      await sendDocumentBytes(
+        env,
+        job.chatId,
+        new TextEncoder().encode(markdown),
+        `attadzkirah-${job.id.slice(0, 8)}.md`,
+        "text/markdown",
+        "Full script, citations and prompts",
+      );
+    } else {
+      await sendMessage(
+        env,
+        job.chatId,
+        `TikTok caption (${BRAND.handles.tiktok}):\n\n${verified.caption_tiktok}`,
+      );
+    }
 
     const doneLabel =
       verified.format === "single"
-        ? "1 image, two sizes"
-        : `${verified.slides.length} slides, two sizes`;
+        ? `1 image (${ratioLabel})`
+        : `${verified.slides.length} slides (${ratioLabel})`;
     const summary = [
       `Done. ${doneLabel}, ${Math.round((Date.now() - started) / 1000)}s.`,
       "",
@@ -755,7 +767,13 @@ export async function runJob(
 
     await status(summary);
     if (job.messageId) {
-      await editMessageText(env, job.chatId, job.messageId, summary, outputButtons({ ...job, style: resolvedStyle, resolvedStyle }));
+      await editMessageText(
+        env,
+        job.chatId,
+        job.messageId,
+        summary,
+        outputButtons({ ...job, style: resolvedStyle, resolvedStyle }, ratio),
+      );
     }
     await patch({ status: "done", updatedAt: Date.now() });
   } catch (error) {

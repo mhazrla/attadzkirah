@@ -11,6 +11,7 @@ import type {
   KajianPreset,
   KajianStyleChoice,
   PostFormat,
+  Ratio,
   StyleId,
 } from "./types";
 
@@ -25,7 +26,14 @@ const AUTOPOST_KEY = "autopost";
 const RECENT_TOPICS_KEY = "recentRandomTopics";
 
 export interface WizardState {
-  step: "format" | "topic_mode" | "await_topic" | "content_focus" | "await_style" | "await_kajian";
+  step:
+    | "format"
+    | "topic_mode"
+    | "await_topic"
+    | "content_focus"
+    | "await_style"
+    | "await_kajian"
+    | "await_autopost_time";
   format?: PostFormat | "auto";
   kajianStyle?: KajianStyleChoice;
   kajianCategory?: KajianCategory;
@@ -82,6 +90,7 @@ export class JobDO {
           body.kind === "link" ? "link" : body.kind === "kajian" ? "kajian" : "topic";
         const maxLen = kind === "kajian" ? 1500 : 600;
         const reuseDraft = Boolean(body.reuseDraft);
+        const targetRatio: Ratio = body.targetRatio === "tiktok" ? "tiktok" : "ig";
         const job: JobState = {
           id: crypto.randomUUID(),
           chatId: Number(body.chatId),
@@ -99,6 +108,7 @@ export class JobDO {
           format,
           contentFocus,
           count,
+          targetRatio,
           reuseDraft,
           draft: reuseDraft && body.seedDraft ? (body.seedDraft as Draft) : undefined,
           kajian: reuseDraft && body.seedKajian ? (body.seedKajian as KajianPoster) : undefined,
@@ -245,14 +255,39 @@ export class JobDO {
       }
 
       case "autopost_set": {
-        const enabled = Boolean(body.enabled);
-        const chatId = Number(body.chatId);
-        if (!Number.isFinite(chatId) || chatId === 0) {
+        const prev = (await this.state.storage.get<AutopostConfig>(AUTOPOST_KEY)) ?? null;
+        const rawChatId = Number(body.chatId);
+        const chatId = Number.isFinite(rawChatId) && rawChatId !== 0 ? rawChatId : (prev?.chatId ?? 0);
+        if (!chatId) {
           return Response.json({ error: "bad chatId" }, { status: 400 });
         }
-        const cfg: AutopostConfig = { enabled, chatId };
+        const enabled = typeof body.enabled === "boolean" ? body.enabled : (prev?.enabled ?? true);
+        const timeWib =
+          typeof body.timeWib === "string" && body.timeWib.trim()
+            ? body.timeWib.trim()
+            : (prev?.timeWib ?? "05:30");
+        const days = Array.isArray(body.days)
+          ? body.days.filter((d): d is number => typeof d === "number" && d >= 0 && d <= 6)
+          : prev?.days;
+        const cfg: AutopostConfig = {
+          enabled,
+          chatId,
+          timeWib,
+          days,
+          lastRunDate: body.resetLastRun ? undefined : prev?.lastRunDate,
+        };
         await this.state.storage.put(AUTOPOST_KEY, cfg);
         return Response.json(cfg);
+      }
+
+      case "autopost_mark_run": {
+        const dateKey = typeof body.dateKey === "string" ? body.dateKey.trim() : "";
+        if (!dateKey) return Response.json({ error: "bad dateKey" }, { status: 400 });
+        const prev = (await this.state.storage.get<AutopostConfig>(AUTOPOST_KEY)) ?? null;
+        if (!prev) return Response.json(null);
+        const next: AutopostConfig = { ...prev, lastRunDate: dateKey };
+        await this.state.storage.put(AUTOPOST_KEY, next);
+        return Response.json(next);
       }
 
       case "recent_topics_get": {

@@ -7,6 +7,7 @@ import {
   KAJIAN_STYLE_LABELS,
 } from "./kajian";
 import { buildKajianMarkdown, buildMarkdown, selfTest } from "./pipeline";
+import { formatAutopostSchedule, parseAutopostSchedule, shouldRunAutopost } from "./schedule";
 import type { WizardState } from "./session";
 import { BRAND } from "./slides";
 import {
@@ -40,6 +41,7 @@ import type {
   KajianPreset,
   KajianStyleChoice,
   PostFormat,
+  Ratio,
 } from "./types";
 
 export { JobDO } from "./session";
@@ -49,7 +51,7 @@ const COMMANDS = [
   { command: "kajian", description: "Create a kajian event poster" },
   { command: "kajianstyle", description: "Preview all kajian poster styles" },
   { command: "preset", description: "Manage saved routine kajian presets" },
-  { command: "autopost", description: "Toggle daily 05:30 WIB auto-draft" },
+  { command: "autopost", description: "Configure custom auto-draft schedule (time/days, on/off)" },
   { command: "link", description: "Create a post from a link" },
   { command: "style", description: "List, add, or pick visual styles" },
   { command: "status", description: "Show the last job" },
@@ -69,7 +71,7 @@ Commands
 /kajian          create an event poster for a kajian (or /kajian <details>, optional photo)
 /kajianstyle     preview all kajian poster styles (with images)
 /preset          manage & reuse saved routine kajian presets
-/autopost        toggle daily 05:30 WIB auto-draft (on/off)
+/autopost        configure custom auto-draft schedule (time/days, on/off)
 /link <url>      create directly from a web article
 /style           list all styles (with images), add a new style from a photo, or pick Random
 /status          show the last job
@@ -180,12 +182,28 @@ async function getAutopost(env: Env): Promise<AutopostConfig | null> {
   return (await res.json()) as AutopostConfig | null;
 }
 
-async function setAutopost(env: Env, enabled: boolean, chatId: number): Promise<AutopostConfig> {
+async function setAutopost(
+  env: Env,
+  patch: {
+    chatId: number;
+    enabled?: boolean;
+    timeWib?: string;
+    days?: number[];
+    resetLastRun?: boolean;
+  },
+): Promise<AutopostConfig> {
   const res = await globalStylesStub(env).fetch("https://do/autopost_set", {
     method: "POST",
-    body: JSON.stringify({ op: "autopost_set", enabled, chatId }),
+    body: JSON.stringify({ op: "autopost_set", ...patch }),
   });
   return (await res.json()) as AutopostConfig;
+}
+
+async function markAutopostRun(env: Env, dateKey: string): Promise<void> {
+  await globalStylesStub(env).fetch("https://do/autopost_mark_run", {
+    method: "POST",
+    body: JSON.stringify({ op: "autopost_mark_run", dateKey }),
+  });
 }
 
 async function getRecentTopics(env: Env, chatId: number): Promise<string[]> {
@@ -242,6 +260,7 @@ async function startJob(
     contentFocus?: ContentFocus;
     kajianStyle?: KajianStyleChoice;
     kajianCategory?: KajianCategory;
+    targetRatio?: Ratio;
     reuseDraft?: boolean;
     seedDraft?: Draft;
     seedKajian?: KajianPoster;
@@ -263,6 +282,7 @@ async function startJob(
       customStyleId: options?.customStyleId,
       referenceFileId: options?.referenceFileId,
       contentFocus: options?.contentFocus ?? "auto",
+      targetRatio: options?.targetRatio ?? "ig",
       reuseDraft: options?.reuseDraft ?? false,
       seedDraft: options?.seedDraft,
       seedKajian: options?.seedKajian,
@@ -534,6 +554,46 @@ function contentFocusButtons(allowReroll = false): InlineButton[][] {
   return rows;
 }
 
+function autopostMenuButtons(): InlineButton[][] {
+  return [
+    [
+      { text: "Enable", callback_data: "autopost:on" },
+      { text: "Disable", callback_data: "autopost:off" },
+    ],
+    [
+      { text: "05:30 WIB", callback_data: "autopost:time:0530" },
+      { text: "07:00 WIB", callback_data: "autopost:time:0700" },
+      { text: "12:00 WIB", callback_data: "autopost:time:1200" },
+    ],
+    [
+      { text: "16:00 WIB", callback_data: "autopost:time:1600" },
+      { text: "19:30 WIB", callback_data: "autopost:time:1930" },
+      { text: "Custom Time", callback_data: "autopost:custom" },
+    ],
+    [
+      { text: "Every Day", callback_data: "autopost:days:all" },
+      { text: "Mon-Fri", callback_data: "autopost:days:weekdays" },
+      { text: "Jumat Only", callback_data: "autopost:days:fri" },
+    ],
+  ];
+}
+
+async function sendAutopostStatus(env: Env, chatId: number, prefix?: string): Promise<void> {
+  const cfg = await getAutopost(env);
+  const statusLine = cfg?.enabled ? "Enabled" : "Disabled";
+  const scheduleLine = formatAutopostSchedule(cfg);
+  const msg = [
+    prefix ?? "",
+    `Auto-draft: ${statusLine}`,
+    `Schedule: ${scheduleLine}`,
+    "",
+    "Tip: /autopost 06:15 or /autopost 19:30 sen,rab,jum",
+  ]
+    .filter((line, idx, arr) => !(idx === 0 && line === "") && !(line === "" && arr[idx - 1] === ""))
+    .join("\n");
+  await sendMessage(env, chatId, msg, autopostMenuButtons());
+}
+
 async function launchJob(
   env: Env,
   chatId: number,
@@ -631,6 +691,29 @@ async function handleMessage(env: Env, chatId: number, msg: TgMessage): Promise<
 
   if (!effectiveText) return;
 
+  if (!effectiveText.startsWith("/") && wizard?.step === "await_autopost_time") {
+    if (!owner) return void (await sendMessage(env, chatId, "This bot is read-only for this chat."));
+    const parsed = parseAutopostSchedule(effectiveText);
+    if (!parsed) {
+      await sendMessage(
+        env,
+        chatId,
+        "Invalid time format. Send e.g. 06:15, 19:30 sen,rab,jum, or 07:00 weekdays (or /cancel).",
+      );
+      return;
+    }
+    await setAutopost(env, {
+      chatId,
+      enabled: true,
+      timeWib: parsed.timeWib,
+      ...(parsed.days !== undefined ? { days: parsed.days } : {}),
+      resetLastRun: true,
+    });
+    await saveWizard(env, chatId, null);
+    await sendAutopostStatus(env, chatId, "Schedule updated.");
+    return;
+  }
+
   if (!effectiveText.startsWith("/") && wizard?.step === "await_topic") {
     if (!owner) return void (await sendMessage(env, chatId, "This bot is read-only for this chat."));
     if (effectiveText.length > MAX_INPUT) {
@@ -712,27 +795,35 @@ async function handleMessage(env: Env, chatId: number, msg: TgMessage): Promise<
       if (!owner) return void (await sendMessage(env, chatId, "This bot is read-only for this chat."));
       const arg = argument.toLowerCase();
       if (arg === "on" || arg === "off") {
-        const enabled = arg === "on";
-        await setAutopost(env, enabled, chatId);
-        await sendMessage(
+        await setAutopost(env, { chatId, enabled: arg === "on" });
+        await sendAutopostStatus(
           env,
           chatId,
-          enabled
-            ? "Daily auto-draft enabled (05:30 WIB). One dakwah post draft will be sent to this chat each morning."
-            : "Daily auto-draft disabled.",
+          arg === "on" ? "Auto-draft enabled." : "Auto-draft disabled.",
         );
         return;
       }
-      const cfg = await getAutopost(env);
-      const stateText = cfg?.enabled
-        ? `Enabled (daily 05:30 WIB -> chat ${cfg.chatId})`
-        : "Disabled";
-      await sendMessage(env, chatId, `Daily auto-draft: ${stateText}`, [
-        [
-          { text: "Enable (05:30 WIB)", callback_data: "autopost:on" },
-          { text: "Disable", callback_data: "autopost:off" },
-        ],
-      ]);
+      if (argument) {
+        const parsed = parseAutopostSchedule(argument);
+        if (!parsed) {
+          await sendMessage(
+            env,
+            chatId,
+            "Invalid schedule. Examples:\n/autopost 06:15\n/autopost 19:30 sen,rab,jum\n/autopost 07:00 weekdays\n/autopost on\n/autopost off",
+          );
+          return;
+        }
+        await setAutopost(env, {
+          chatId,
+          enabled: true,
+          timeWib: parsed.timeWib,
+          ...(parsed.days !== undefined ? { days: parsed.days } : {}),
+          resetLastRun: true,
+        });
+        await sendAutopostStatus(env, chatId, "Schedule updated.");
+        return;
+      }
+      await sendAutopostStatus(env, chatId);
       return;
     }
     case "kajian": {
@@ -1045,17 +1136,74 @@ async function handleCallback(
     return;
   }
 
-  if (action === "autopost" && (a === "on" || a === "off")) {
+  if (action === "autopost" && a) {
     if (!isOwner(env, chatId)) return void (await sendMessage(env, chatId, "This bot is read-only for this chat."));
-    const enabled = a === "on";
-    await setAutopost(env, enabled, chatId);
-    await sendMessage(
-      env,
-      chatId,
-      enabled
-        ? "Daily auto-draft enabled (05:30 WIB)."
-        : "Daily auto-draft disabled.",
-    );
+    if (a === "on" || a === "off") {
+      const enabled = a === "on";
+      await setAutopost(env, { chatId, enabled });
+      await sendAutopostStatus(env, chatId, enabled ? "Auto-draft enabled." : "Auto-draft disabled.");
+      return;
+    }
+    if (a === "time" && b && /^\d{4}$/.test(b)) {
+      const timeWib = `${b.slice(0, 2)}:${b.slice(2, 4)}`;
+      await setAutopost(env, { chatId, enabled: true, timeWib, resetLastRun: true });
+      await sendAutopostStatus(env, chatId, `Schedule time set to ${timeWib} WIB.`);
+      return;
+    }
+    if (a === "days" && b) {
+      const days = b === "weekdays" ? [1, 2, 3, 4, 5] : b === "fri" ? [5] : [];
+      await setAutopost(env, { chatId, enabled: true, days, resetLastRun: true });
+      await sendAutopostStatus(env, chatId, "Schedule days updated.");
+      return;
+    }
+    if (a === "custom") {
+      await saveWizard(env, chatId, { step: "await_autopost_time", updatedAt: Date.now() });
+      await sendMessage(
+        env,
+        chatId,
+        "Send your desired WIB time (24h), optionally with days.\nExamples:\n06:15\n19:30 sen,rab,jum\n07:00 weekdays",
+      );
+      return;
+    }
+  }
+
+  if (action === "tiktok") {
+    if (!isOwner(env, chatId)) return void (await sendMessage(env, chatId, "This bot is read-only for this chat."));
+    const job = await readJob(env, chatId);
+    if (job?.kind === "kajian" && job.kajian) {
+      const started = await startJob(env, chatId, "kajian", job.text, "random", "single", 1, {
+        kajianStyle: job.resolvedKajianStyle ?? job.kajianStyle ?? "random",
+        kajianCategory: job.kajianCategory ?? "auto",
+        referenceFileId: job.referenceFileId,
+        targetRatio: "tiktok",
+        reuseDraft: true,
+        seedKajian: job.kajian,
+      });
+      if (!started.ok) await sendMessage(env, chatId, BUSY);
+      return;
+    }
+    if (job?.draft) {
+      const started = await startJob(
+        env,
+        chatId,
+        job.kind,
+        job.text,
+        job.resolvedStyle ?? job.style,
+        job.format ?? "auto",
+        job.count ?? 0,
+        {
+          customStyleId: job.customStyleId,
+          contentFocus: job.contentFocus,
+          targetRatio: "tiktok",
+          reuseDraft: true,
+          seedDraft: job.draft,
+          seedNotes: job.notes,
+        },
+      );
+      if (!started.ok) await sendMessage(env, chatId, BUSY);
+      return;
+    }
+    await sendMessage(env, chatId, "No finished poster to render for TikTok yet.");
     return;
   }
 
@@ -1337,12 +1485,15 @@ export default {
     ctx.waitUntil(
       (async () => {
         const cfg = await getAutopost(env);
-        if (!cfg?.enabled || !cfg.chatId) return;
+        const check = shouldRunAutopost(cfg);
+        if (!check.run || !cfg) return;
+        await markAutopostRun(env, check.dateKey);
         const recent = await getRecentTopics(env, cfg.chatId);
         const topic = await generateRandomTopic(env, recent, "auto");
         await recordRecentTopic(env, cfg.chatId, topic);
         await startJob(env, cfg.chatId, "topic", topic, "random", "auto", 0, {
           contentFocus: "auto",
+          targetRatio: "ig",
         });
       })(),
     );
