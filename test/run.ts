@@ -9,7 +9,7 @@ import { readFile } from "node:fs/promises";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { citationLine, parseQuranRef, verifyDraft } from "../worker/src/dalil";
-import { FALLBACK_RANDOM_TOPICS, hasCorruptArabic, normalizeDesign, parseApiKeys, sanitizeArabic, splitPlaceholder, validateDalilPresence } from "../worker/src/gemini";
+import { FALLBACK_RANDOM_TOPICS, hasCorruptArabic, normalizeDesign, parseApiKeys, sanitizeArabic, splitPlaceholder, validateCaptionCommentary, validateDalilPresence } from "../worker/src/gemini";
 import { inferHijriDate } from "../worker/src/hijri";
 import { buildKajianPage, KAJIAN_STYLE_IDS } from "../worker/src/kajian";
 import { parseHfTokens } from "../worker/src/render";
@@ -803,6 +803,70 @@ async function main(): Promise<void> {
     "schedule: shouldRunAutopost skips outside window",
     shouldRunAutopost({ enabled: true, chatId: 123, timeWib: "06:30" }, mon0705Wib),
     { run: false, dateKey: "2026-12-07" },
+  );
+
+  // --- caption scholarly commentary validation ---------------------------
+  const dalilSlideForCaption: Slide[] = [
+    {
+      role: "dalil",
+      headline: "Ketenangan dengan Dzikir",
+      arabic: "أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ",
+      translation: "Ingatlah, hanya dengan mengingat Allah hati menjadi tenteram.",
+      citation: { type: "quran", ref: "QS. Ar-Ra'd: 28", surah: "Ar-Ra'd", ayah: 28 },
+    },
+  ];
+  const throwsCaption = (slidesArg: Slide[], ig: string, tt: string): boolean => {
+    try {
+      validateCaptionCommentary(slidesArg, ig, tt);
+      return false;
+    } catch {
+      return true;
+    }
+  };
+  const validIgScholar =
+    "Malam sudah larut, tetapi dada masih terasa sesak oleh pikiran tentang esok hari.\n\n" +
+    "Allah mengingatkan dalam QS. Ar-Ra'd ayat 28 bahwa ketenangan hakiki lahir dari mengingat-Nya.\n\n" +
+    "Syaikh Abdurrahman as-Sa'di rahimahullah menjelaskan dalam Tafsir Taisir al-Karim ar-Rahman bahwa hati seorang hamba tidak akan benar-benar tenang dan lapang kecuali saat selalu tersambung dengan Allah lewat dzikir dan doa.\n\n" +
+    "#dzikir #ketenangan #attadzkirahtv";
+  const validTtScholar =
+    "Dada sesak saat malam? Syaikh as-Sa'di rahimahullah menjelaskan bahwa hati hanya tenang dengan dzikir kepada Allah. #dzikir #attadzkirahtv";
+  check(
+    "captionCommentary: accepts dalil post with named Salaf scholar explanation",
+    !throwsCaption(dalilSlideForCaption, validIgScholar, validTtScholar),
+  );
+  const validIgUstadz =
+    "Beban pekerjaan seharian sering terbawa sampai ke rumah dan membuat nada bicara ikut meninggi.\n\n" +
+    "Dalam hadis sahih tentang menahan amarah, Ustadz Firanda Andirja hafizhahullah menerangkan bahwa kekuatan sejati seorang mukmin tampak saat ia mampu menahan emosinya kepada keluarga terdekat.\n\n" +
+    "#adab #keluarga #attadzkirahtv";
+  const validTtUstadz =
+    "Kuat itu saat sanggup menahan marah. Penjelasan Ustadz Firanda Andirja hafizhahullah tentang akhlak di rumah. #adab #attadzkirahtv";
+  check(
+    "captionCommentary: accepts Ustadz Salaf attribution",
+    !throwsCaption(dalilSlideForCaption, validIgUstadz, validTtUstadz),
+  );
+  check(
+    "captionCommentary: rejects caption_ig missing scholar attribution when dalil exists",
+    throwsCaption(
+      dalilSlideForCaption,
+      "Sudah larut malam namun hati masih gelisah memikirkan banyak hal duniawi. Semoga ayat di atas memberi ketenangan bagi kita semua dalam menjalani aktivitas esok hari dengan lebih sabar dan ikhlas bersama keluarga tercinta.",
+      validTtScholar,
+    ),
+  );
+  check(
+    "captionCommentary: rejects caption_ig too short or missing explanation cue",
+    throwsCaption(dalilSlideForCaption, "Syaikh as-Sa'di rahimahullah.", validTtScholar),
+  );
+  check(
+    "captionCommentary: rejects caption_tiktok missing scholar attribution",
+    throwsCaption(dalilSlideForCaption, validIgScholar, "Hati tenang dengan dzikir. #dzikir"),
+  );
+  check(
+    "captionCommentary: skips scholar requirement for non-dalil single kaidah slide",
+    !throwsCaption(
+      [{ role: "cover", headline: "Jaga Niat Setiap Hari" }],
+      "Refleksi singkat hari ini agar langkah kerja terasa lebih ringan.",
+      "Refleksi singkat hari ini.",
+    ),
   );
 
   // --- report --------------------------------------------------------------

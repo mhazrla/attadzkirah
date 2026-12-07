@@ -98,8 +98,14 @@ CONTENT LIMITS
 
 CAPTIONS
 - The anti-slop rules apply to captions too, including the first line. Avoid stiff CTAs like "Simpan postingan ini" or "Share postingan ini"; close with a warm, elegant invitation instead.
-- caption_ig: 400 to 900 characters. First line opens with the concrete relatable daily reality from the post (never a greeting, question, or era opener), then bridges smoothly into the cited Qur'an/Hadith/Salaf takeaway, one warm closing invitation, and the hashtags on the final line.
-- caption_tiktok: 150 to 300 characters. First line is the relatable hook tied to the dalil takeaway, 3 to 5 hashtags at the end.
+- MANDATORY SCHOLARLY COMMENTARY IN CAPTIONS: Whenever the post cites a Qur'an ayah, Hadith, or Perkataan Ulama / Mutiara Salaf, BOTH caption_ig and caption_tiktok MUST include an authentic explanation (tafsir, syarah, or faedah) from a recognized Ulama Salaf (e.g. Imam Ibnu Katsir, Syaikh 'Abdurrahman as-Sa'di, Imam an-Nawawi, Al-Hafizh Ibnu Hajar al-'Asqalani, Ibnu Rajab al-Hanbali, Ibnul Qayyim al-Jauziyyah, Syaikhul Islam Ibnu Taimiyyah, Imam al-Qurthubi, Syaikh Muhammad bin Shalih al-'Utsaimin, Syaikh 'Abdul 'Aziz bin Baz, Syaikh Shalih al-Fauzan, Syaikh 'Abdurrazzaq al-Badr) or Ustadz Ahlus Sunnah / Salaf (e.g. Ustadz Yazid bin 'Abdul Qadir Jawas, Ustadz Firanda Andirja, Ustadz Dr. Syafiq Riza Basalamah, Ustadz Muhammad Abduh Tuasikal, Ustadz Maududi Abdullah) explaining that exact dalil.
+- Ground the tafsir/syarah/faedah via Google Search when available, NEVER fabricate quotes or kitab names, write accurate plain Indonesian, name the scholar/ustadz explicitly with proper honorific (rahimahullah for deceased scholars, hafizhahullah for living scholars/ustadz), and mention the kitab/source when known (e.g. Tafsir Ibnu Katsir, Taisir al-Karim ar-Rahman, Syarh Shahih Muslim, Fathul Bari, Jami'ul 'Ulum wal Hikam, Al-Fawaid).
+- caption_ig: 700 to 1500 characters with clean paragraph breaks (\n\n):
+  1. First paragraph: opens with the concrete relatable daily reality from the post (never a greeting, question, or era opener).
+  2. Second paragraph: brief anchor to the cited dalil (QS. / HR. / Perkataan Ulama).
+  3. Third paragraph: dedicated Penjelasan Ulama / Ustadz Salaf (2 to 4 sentences) unpacking the meaning and faedah of that exact dalil.
+  4. Fourth paragraph: brief practical reflection + one warm, graceful closing invitation, then hashtags on the final line.
+- caption_tiktok: 220 to 450 characters. First line is the relatable hook tied to the dalil, followed by a concise 1 to 2 sentence explanation/faedah naming the Salaf scholar or Salafi ustadz explicitly, and 3 to 5 lowercase hashtags at the end.
 - hashtags: 5 to 8 entries, each starting with #, lowercase, no spaces.
 
 IMAGE PROMPTS & LAYOUT PLACEMENT
@@ -508,6 +514,7 @@ async function call(
     `${instruction}\n\n` +
     `${formatHint}\n` +
     `${focusLine}\n` +
+    `CAPTION REQUIREMENT: Both caption_ig and caption_tiktok must include a grounded explanation (tafsir, syarah, or faedah) from a named Ulama Salaf or Ustadz Ahlus Sunnah/Salaf (with rahimahullah/hafizhahullah and kitab/source when known) explaining the dalil cited in the post.\n` +
     `${styleLine}\n` +
     `BRAND: At-Tadzkirah TV. Instagram @attadzkirahtvofficial, TikTok @at_tadzkirahtv, YouTube @at-tadzkirahtv.` +
     (retryHint ? `\n\nPREVIOUS ATTEMPT WAS REJECTED: ${retryHint}. Fix this strictly in your JSON output.` : "");
@@ -840,6 +847,41 @@ export function validateDalilPresence(slides: Slide[], request: Pick<DraftReques
   }
 }
 
+const SCHOLAR_MARKER_RE =
+  /\b(?:rahimahullah|rahimahumullah|hafizhahullah|hafizhahumullah|radhiyallahu|imam|syaikh|syekh|ustadz|ustad|ibnu|ibnul|al-hafizh|al-allamah|ulama|salaf)\b/i;
+
+const EXPLANATION_CUE_RE =
+  /\b(?:menjelaskan|dijelaskan|penjelasan|menerangkan|diterangkan|keterangan|berkata|menafsirkan|ditafsirkan|tafsir|syarah|syarh|menyebutkan|disebutkan|memaparkan|dipaparkan|menyampaikan|disampaikan|mengatakan|menguraikan|diuraikan|faedah|fawaid|kitab|nasihat|perkataan|mengingatkan|menegaskan)\b/i;
+
+/**
+ * Enforce that captions accompanying a dalil or Salaf quote include a grounded
+ * explanation (tafsir, syarah, or faedah) from a named Salaf scholar or Salafi ustadz.
+ */
+export function validateCaptionCommentary(slides: Slide[], captionIg: string, captionTiktok: string): void {
+  const hasDalil = slides.some(
+    (s) =>
+      s.citation?.type === "quran" ||
+      s.citation?.type === "hadith" ||
+      s.citation?.type === "kitab" ||
+      s.role === "dalil" ||
+      s.role === "quote",
+  );
+  if (!hasDalil) return;
+
+  const ig = captionIg.trim();
+  const tiktok = captionTiktok.trim();
+  if (ig.length < 180 || !SCHOLAR_MARKER_RE.test(ig) || !EXPLANATION_CUE_RE.test(ig)) {
+    throw new DraftError(
+      "caption_ig must include an explanation (tafsir/syarah/faedah) from a named Salaf scholar or Salafi ustadz regarding the cited dalil",
+    );
+  }
+  if (!tiktok || !SCHOLAR_MARKER_RE.test(tiktok)) {
+    throw new DraftError(
+      "caption_tiktok must briefly cite a named Salaf scholar or Salafi ustadz explanation regarding the cited dalil",
+    );
+  }
+}
+
 function normalize(raw: unknown, request: DraftRequest): Draft {
   const value = raw as Partial<Draft> | null;
   if (!value || !Array.isArray(value.slides) || value.slides.length === 0) {
@@ -979,6 +1021,9 @@ function normalize(raw: unknown, request: DraftRequest): Draft {
   }
 
   validateDalilPresence(slides, request);
+  const captionIg = clean(value.caption_ig);
+  const captionTiktok = clean(value.caption_tiktok);
+  validateCaptionCommentary(slides, captionIg, captionTiktok);
 
   return {
     topic: clean(value.topic) || request.text.slice(0, 80),
@@ -986,8 +1031,8 @@ function normalize(raw: unknown, request: DraftRequest): Draft {
     format,
     design: normalizeDesign(value.design) ?? request.customDesign,
     slides,
-    caption_ig: clean(value.caption_ig),
-    caption_tiktok: clean(value.caption_tiktok),
+    caption_ig: captionIg,
+    caption_tiktok: captionTiktok,
     hashtags: (value.hashtags ?? []).map((h) => clean(h)).filter((h) => h.startsWith("#")).slice(0, 8),
   };
 }
@@ -1131,6 +1176,7 @@ RULES
 - speakerHonorific should be Arabic like "حفظه الله تعالى" or "حفظه الله" (unless the user specifies otherwise).
 - If the kajian studies a specific book/kitab, populate kitab.title (and kitab.author if known/mentioned).
 - ONLY populate dalil if the user explicitly mentions a Qur'an verse, hadith, or quote in their input; NEVER invent or guess a dalil on your own. If explicitly provided, spell the Surah name accurately (e.g. "QS. Al-Bayyinah: 5", not "Al-Biyyinah").
+- If the kajian announcement explicitly includes a dalil, weave a brief Salaf scholar or Salafi ustadz explanation (tafsir/syarah/faedah) of that dalil into caption alongside the event details.
 - bgPrompt (Taste Skill / Anti-Slop): MUST be in English, describing a cinematic, high-craft photographic or architectural scene with natural depth of field, warm directional light, rich off-black shadows (never flat #000000 void), and generous clean negative space for poster typography. NEVER include text, letters, or watermarks.`;
 
 const KAJIAN_CATEGORY_HINTS: Record<Exclude<KajianCategory, "auto">, { tag: string; hint: string }> = {
