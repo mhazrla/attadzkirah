@@ -1,3 +1,4 @@
+import { AUTO_FIT_SCRIPT } from "./autofit";
 import type { BuildInput } from "./slides";
 import { esc } from "./text";
 import type { KajianPoster, KajianStyleId, Ratio } from "./types";
@@ -388,6 +389,7 @@ ${gfontsLink}
 </head>
 <body>
   <section id="kajian-poster" class="kj-canvas kj-${input.ratio}">${renderedHtml}</section>
+<script>${AUTO_FIT_SCRIPT}</script>
 </body>
 </html>`;
 

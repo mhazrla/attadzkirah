@@ -1,6 +1,6 @@
+import { AUTO_FIT_SCRIPT } from "./autofit";
 import { buildGoogleFontsLink } from "./kajian";
 import { BRAND, type BuildInput } from "./slides";
-import { FIT_SCRIPT } from "./styles";
 import { esc } from "./text";
 import type { Draft, Ratio, Slide } from "./types";
 
@@ -264,7 +264,7 @@ ${gfontsLink}
 </head>
 <body>
 ${sections.join("\n")}
-<script>${FIT_SCRIPT}</script>
+<script>${AUTO_FIT_SCRIPT}</script>
 </body>
 </html>`;
 

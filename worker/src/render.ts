@@ -150,7 +150,8 @@ export async function renderSlides(
     await page.setViewport({ width: 1080, height: 1920, deviceScaleFactor: 1 });
     await page.setContent(html, { waitUntil: "load", timeout: 60_000 });
     await page.evaluate("Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 8000))])");
-    await page.evaluate("new Promise((r) => requestAnimationFrame(() => r(true)))");
+    await page.evaluate("window.__attAutoFit && window.__attAutoFit()");
+    await page.evaluate("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))");
 
     const shots: Shot[] = [];
     for (const target of selectors) {

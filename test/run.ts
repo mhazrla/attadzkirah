@@ -8,6 +8,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { AUTO_FIT_SCRIPT } from "../worker/src/autofit";
 import { citationLine, parseQuranRef, verifyDraft } from "../worker/src/dalil";
 import { FALLBACK_RANDOM_TOPICS, hasCorruptArabic, KAJIAN_DEFAULTS, normalizeDesign, normalizeKajianPoster, parseApiKeys, sanitizeArabic, splitPlaceholder, validateCaptionCommentary, validateDalilPresence } from "../worker/src/gemini";
 import { assembleDakwahVisionHtml, validateDakwahDesign, type DakwahVisionDesign } from "../worker/src/dakwah-vision";
@@ -1116,6 +1117,19 @@ async function main(): Promise<void> {
       "Refleksi singkat hari ini.",
     ),
   );
+
+  // --- bidirectional auto-fit runtime script -----------------------------
+  let autofitSyntaxOk = false;
+  try {
+    new Function(AUTO_FIT_SCRIPT);
+    autofitSyntaxOk = true;
+  } catch {
+    autofitSyntaxOk = false;
+  }
+  check("autofit: AUTO_FIT_SCRIPT parses cleanly as valid JS", autofitSyntaxOk);
+  check("autofit: embedded in Kajian poster HTML", builtIg.html.includes("window.__attAutoFit"));
+  check("autofit: embedded in Dakwah Vision HTML", builtDvCarousel.html.includes("window.__attAutoFit"));
+  check("autofit: embedded in Classic Dakwah HTML", customPage.html.includes("window.__attAutoFit"));
 
   // --- report --------------------------------------------------------------
   if (failures.length) {

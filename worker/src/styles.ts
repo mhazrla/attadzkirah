@@ -1,4 +1,5 @@
-﻿import type { ClassicStyleId, DesignSpec, FontChoice, StyleId, VisionStyleId } from "./types";
+﻿import { AUTO_FIT_SCRIPT } from "./autofit";
+import type { ClassicStyleId, DesignSpec, FontChoice, StyleId, VisionStyleId } from "./types";
 
 export type StyleChoice = StyleId | "random";
 
@@ -758,32 +759,5 @@ export function pickStyle(exclude?: StyleId): StyleId {
   return pool[Math.floor(Math.random() * pool.length)] ?? "scriptmix";
 }
 
-/** Shrink text until its column fits; no clipping, ever. */
-export const FIT_SCRIPT = `
-(() => {
-  const fit = () => {
-    document.querySelectorAll('[data-box]').forEach((box) => {
-      const items = Array.from(box.querySelectorAll('[data-fit]'));
-      let guard = 0;
-      while (box.scrollHeight > box.clientHeight + 2 && guard < 180) {
-        let changed = false;
-        for (const el of items) {
-          const size = parseFloat(getComputedStyle(el).fontSize);
-          const min = parseFloat(el.dataset.min || '18');
-          if (size > min) {
-            el.style.fontSize = Math.max(min, size - 2) + 'px';
-            changed = true;
-          }
-        }
-        if (!changed) break;
-        guard++;
-      }
-    });
-  };
-  if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(() => requestAnimationFrame(fit));
-  } else {
-    requestAnimationFrame(fit);
-  }
-})();
-`;
+/** Auto-size headlines and content text to fill layouts cleanly without clipping. */
+export const FIT_SCRIPT = AUTO_FIT_SCRIPT;

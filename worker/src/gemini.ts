@@ -1388,9 +1388,13 @@ STRICT RULES:
    - Mosque & Location: \`venue\` and \`address\` (if present)
    - Info Donasi: \`infaq.bank\` + \`infaq.account\` + \`infaq.holder\`
    - Call Center: \`contact\`
-4. CANVAS BOUNDARY: Your HTML sits directly inside \`<section id="kajian-poster" class="kj-canvas kj-ig">\` (1080px wide x 1350px tall) OR \`.kj-tiktok\` (1080px wide x 1920px tall) which has \`display:flex; flex-direction:column; position:relative; overflow:hidden\`. Wrap everything inside a full-height container \`height: 100%; width: 100%; position: relative; display: flex; flex-direction: column; justify-content: space-between;\` with clean margins/padding so ZERO text clips or spills off the bottom!
-5. SECURITY: NO \`<script>\`, NO \`<iframe>\`, NO inline \`on*=\` handlers, NO \`http://\` or \`https://\` URLs anywhere inside \`html\` or \`css\` (except Google Fonts goes ONLY inside \`googleFonts\` array).
-6. bgPrompt: Write ONE rich English scene prompt describing ONLY pure atmospheric/editorial photography inspired by the reference's lighting, mood, color palette, subject placement, and empty negative space (adapted nicely to the new kajian theme). End with: "photorealistic editorial photography, no text, no letters, no words, no numbers, no watermark, no logos, no UI cards, no people, no faces, no animals".`;
+4. PROPORTIONAL SCALE & SPACE BALANCE:
+   - Command the open text zone boldly! Size the main \`<h1>\` title generously so it dominates 75%-92% of the open text area without awkward empty gaps: use \`104px-144px\` for short titles (<=25 chars), \`84px-112px\` for medium titles, and \`72px-92px\` for longer titles, with tight \`line-height: 0.92-1.02\`. NEVER cramp a headline into \`max-width: 50%\` unless an actual focal object sits in the opposite half!
+   - Size cards/panels and metadata generously for 1080px readability so boxes feel full and crisp: \`speaker\` \`38px-50px\`, \`date\`/\`time\`/\`venue\` \`26px-34px\`, \`address\`/\`infaq\`/\`contact\` \`20px-26px\`, uppercase labels \`16px-20px\`, and Arabic honorific \`34px-46px\`.
+   - On \`1080x1920\` (TikTok 9:16), scale display & body typography ~12%-18% larger than 4:5 to fill the taller canvas cleanly.
+5. CANVAS BOUNDARY: Your HTML sits directly inside \`<section id="kajian-poster" class="kj-canvas kj-ig">\` (1080px wide x 1350px tall) OR \`.kj-tiktok\` (1080px wide x 1920px tall) which has \`display:flex; flex-direction:column; position:relative; overflow:hidden\`. Wrap everything inside a full-height container \`height: 100%; width: 100%; position: relative; display: flex; flex-direction: column; justify-content: space-between;\` with clean margins/padding so ZERO text clips or spills off the bottom!
+6. SECURITY: NO \`<script>\`, NO \`<iframe>\`, NO inline \`on*=\` handlers, NO \`http://\` or \`https://\` URLs anywhere inside \`html\` or \`css\` (except Google Fonts goes ONLY inside \`googleFonts\` array).
+7. bgPrompt: Write ONE rich English scene prompt describing ONLY pure atmospheric/editorial photography inspired by the reference's lighting, mood, color palette, subject placement, and empty negative space (adapted nicely to the new kajian theme). End with: "photorealistic editorial photography, no text, no letters, no words, no numbers, no watermark, no logos, no UI cards, no people, no faces, no animals".`;
 
 /**
  * Ask Gemini Vision to analyze the chosen reference poster image and compose
@@ -1527,10 +1531,14 @@ STRICT RULES:
    - CAROUSEL LAYOUT VARIETY: For multi-slide carousels, vary layout geometry cleanly across middle slides (e.g. asymmetric top/bottom split, left editorial bar, centered pulled quote, horizontal-ruled Arabic dalil showcase) while keeping the unified fonts and color palette from the reference!
    - ARABIC & TRANSLATION: Whenever a slide has \`arabic\`, render the EXACT verbatim Arabic string inside \`<p class="dv-arab" dir="rtl">...</p>\` (font-family: 'AmiriQuran', serif; generous line-height 1.9). Render \`translation\` and \`body\` accurately (turn \`**phrase**\` into \`<strong class="dv-hl">phrase</strong>\`).
    - CITATIONS: Whenever \`citation.ref\` is present, render it clearly (with optional \`citation.status\` badge).
-4. BOUNDARIES & SAFETY:
+4. PROPORTIONAL SCALE & SPACE BALANCE:
+   - Size hero \`<h1>\` headlines boldly to command 75%-92% of the open text zone without timid empty gaps: use \`96px-144px\` for short headlines, \`76px-108px\` for longer headlines, with tight display \`line-height: 0.92-1.05\`.
+   - Size Arabic text generously at \`48px-66px\` (\`line-height: 1.85-2.0\`), body/translation at \`30px-40px\` (\`line-height: 1.4-1.5\`), and citations at \`22px-28px\`.
+   - On \`1080x1920\` (TikTok 9:16), scale display & body typography ~12%-18% larger than 4:5 so slides never look sparse or tiny.
+5. BOUNDARIES & SAFETY:
    - Target slide box is \`.dv-ig\` (1080x1350) or \`.dv-tiktok\` (1080x1920) with \`overflow: hidden\`. Ensure generous spacing and \`data-fit data-min="20"\` inside containers where needed so text NEVER overflows or clips at the bottom.
    - NO \`<script>\`, NO \`<iframe>\`, NO inline \`on*=\` handlers, NO \`http://\` or \`https://\` URLs anywhere inside \`slidesHtml\` or \`css\`.
-5. bgPrompt: Write ONE rich English photography prompt capturing ONLY the visual scene/lighting/palette/negative space matching the reference (adapted to the draft topic). For carousels, specify "wide seamless panoramic horizontal scene flowing left to right". Always end with: "photorealistic editorial photography, no text, no letters, no words, no numbers, no watermark, no logos, no UI cards, no people, no faces, no animals".`;
+6. bgPrompt: Write ONE rich English photography prompt capturing ONLY the visual scene/lighting/palette/negative space matching the reference (adapted to the draft topic). For carousels, specify "wide seamless panoramic horizontal scene flowing left to right". Always end with: "photorealistic editorial photography, no text, no letters, no words, no numbers, no watermark, no logos, no UI cards, no people, no faces, no animals".`;
 
 /**
  * Ask Gemini Vision to analyze a stored Dakwah reference poster image and compose
