@@ -243,6 +243,8 @@ export interface AutopostConfig {
   timeWib?: string;
   /** Optional WIB weekday filter (0=Sun .. 6=Sat). Empty/undefined = every day. */
   days?: number[];
+  /** Post format preference for auto-drafted posts (default "auto"). */
+  format?: PostFormat | "auto";
   /** Last WIB date ("YYYY-MM-DD") that triggered autopost, preventing duplicate runs. */
   lastRunDate?: string;
 }

@@ -69,11 +69,11 @@ CAROUSEL COPYWRITING & RELATABLE BRIDGE (critical for multi-slide carousels)
 - Write like a warm, observant Indonesian writer speaking to real struggles people are quietly carrying today: kelelahan kerja dan burnout, gelisah soal rezeki dan tanggungan, overthinking larut malam, membandingkan hidup di media sosial, distraksi layar yang menguras waktu, hati yang terasa kering atau futur dalam ibadah, retaknya relasi keluarga/pertemanan, atau lelah mengejar validasi manusia.
 - NEVER use banned era clichés ("di era digital", "di zaman sekarang", "seiring perkembangan zaman", "mari kita", "tahukah kamu"). Show the exact lived moment directly (e.g. "Sudah rebahan jam sebelas malam, tapi kepala masih penuh daftar tagihan dan perbandingan hidup orang lain.").
 - Follow this cohesive 4 to 8 slide narrative bridge:
-  1. Slide 1 (cover): Sharp, empathetic hook naming the exact feeling or daily condition the reader is living through today.
+  1. Slide 1 (cover): Sharp, empathetic hook naming the exact feeling or daily condition the reader is living through today. Write "accent", "headline", and "sub" in natural Indonesian sentence case (capitalize ONLY the first word and proper nouns like Allah, Rasulullah, Al-Qur'an, Islam, or scholar names). NEVER use Title Case (Capitalize Each Word) and NEVER write ALL CAPS on cover headlines/subtitles.
   2. Slide 2 (poin): Mirror that concrete daily reality without preaching, expose the root of the restlessness, and lead naturally into how Islam answers it.
   3. Slide 3 (dalil or quote): Present the authentic Qur'an ayah, Hadith (dorar.net), or Perkataan Ulama / Mutiara Salaf that speaks directly to that situation. ALWAYS include the original pure Arabic text ("arabic") + accurate Indonesian translation ("translation") + complete citation (and leave "body" as "").
   4. Slide 4..N-1 (poin / quote): Explicitly connect the meaning of that dalil back to today's situation ("sambungkan isi dalil dengan keadaan nyata"). Show how that verse, hadith, or scholar's advice reframes the problem and give 1-2 concrete, realistic daily steps. Maintain smooth transition between slides so the deck reads as one unified story, not disconnected cards.
-  5. Last Slide (cta): Grounded closing reflection tying today's struggle back to Allah, written with an elegant, non-bossy da'wah tone. Use a poetic two-tone headline/accent (e.g. "Semoga" + "JADI PENGINGAT", "Tebarkan" + "MANFAATNYA", "Jadikan" + "AMAL JARIYAH", or "Pengingat" + "UNTUK HATI") and a warm invitation such as "Jika pengingat ini menenangkan hatimu hari ini, silakan disimpan untuk dibaca kembali atau diteruskan kepada saudara yang sedang membutuhkannya." Never write "Simpan postingan..." or "Simpan jeda sejenak".
+  5. Last Slide (cta): Clean brand closing slide (the renderer displays only the At-Tadzkirah TV logo and social media icons). Set headline to "At-Tadzkirah TV", accent to "", and body to "". Never write "Simpan postingan..." or "Simpan jeda sejenak".
 
 CITATIONS, ARABIC & DORAR.NET DALIL (critical)
 - Whenever a slide is "dalil" OR cites a Qur'an verse or Hadith — INCLUDING on a "single" post with role "cover" or "dalil":
@@ -966,9 +966,9 @@ function normalize(raw: unknown, request: DraftRequest): Draft {
     if (slides[slides.length - 1]?.role !== "cta") {
       slides.push({
         role: "cta",
-        accent: "Semoga",
-        headline: "JADI PENGINGAT",
-        body: "Jika pengingat ini terasa dekat di hati, silakan disimpan untuk dibaca kembali atau diteruskan kepada saudara yang sedang membutuhkannya.",
+        accent: "",
+        headline: "At-Tadzkirah TV",
+        body: "",
       });
     }
     if (slides.length > 8) {

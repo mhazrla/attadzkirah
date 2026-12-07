@@ -291,11 +291,14 @@ body{font-family:'Jakarta',system-ui,-apple-system,sans-serif;-webkit-font-smoot
 .slide.tv-ulama-quote .headline{align-items:center;text-align:center}
 .tv-quote-mark{font-family:'Fraunces',serif;font-size:112px;line-height:.65;color:var(--accent,#FFE169);opacity:.72;margin-bottom:-10px}
 
-.slide.tv-cta-clean .box{justify-content:center;align-items:center;text-align:center;gap:22px;max-width:100%}
-.slide.tv-cta-clean .headline{align-items:center;text-align:center}
-.slide.tv-cta-clean .body{max-width:78%}
-.tv-handles-inline{flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px 14px;font-size:18px;margin-top:8px;opacity:.88}
-.tv-dot{color:var(--accent,#FFE169);opacity:.75}
+.slide.tv-hero .headline{text-transform:none}
+.slide.tv-cta-clean .box{justify-content:center;align-items:center;text-align:center;gap:26px;max-width:100%}
+.tv-cta-logo{height:112px;width:auto;display:block;filter:var(--logo-filter,brightness(0) invert(1))}
+.tv-cta-brand{font-size:24px;letter-spacing:.28em;text-transform:uppercase;font-weight:700;color:var(--fg-color,#FFFFFF)}
+.tv-handles-icons{display:flex;flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;gap:18px 34px;max-width:86%;margin-top:6px}
+.tv-soc-item{display:inline-flex;align-items:center;gap:11px;font-size:21px;font-weight:600;color:var(--body-color,var(--fg-color,#FFFFFF));white-space:nowrap}
+.tv-soc-ic{width:34px;height:34px;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--accent,#FFE169) 70%,currentColor);color:var(--accent,#FFE169);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;background:color-mix(in srgb,var(--accent,#FFE169) 10%,transparent)}
+.tv-soc-ic svg{width:17px;height:17px}
 
 .slide.s-storytelling.tv-dalil-frame .cite-row,.slide.s-storytelling.tv-ulama-quote .cite-row,.slide.s-storytelling.tv-pullquote-bar .cite-row{justify-content:center}
 .arch-frosted-bottom .tv-hairline,.arch-mist-top .tv-hairline,.arch-warm-white .tv-hairline,.arch-silk-split .tv-hairline,.arch-editorial-panel .tv-hairline{background:linear-gradient(90deg,var(--accent,#151515) 0%,rgba(20,24,26,.22) 65%,transparent 100%)}

@@ -496,6 +496,22 @@ async function main(): Promise<void> {
     "buildPage: single post keeps standard layout without panorama or carousel classes",
     !singlePostPage.html.includes('bg-pano"') && !singlePostPage.html.includes("l-cover tv-hero"),
   );
+  check(
+    "buildPage: carousel cover disables forced uppercase text-transform",
+    scriptPanoPage.html.includes(".slide.tv-hero .headline{text-transform:none}"),
+  );
+  const ctaSliceStart = scriptPanoPage.html.indexOf('data-slide="ig-6"');
+  const ctaSliceEnd = scriptPanoPage.html.indexOf("</section>", ctaSliceStart);
+  const ctaSection = scriptPanoPage.html.slice(ctaSliceStart, ctaSliceEnd);
+  check(
+    "buildPage: carousel closing slide shows logo + icon social handles without body paragraph or text prefixes",
+    ctaSection.includes('class="tv-cta-logo"') &&
+      ctaSection.includes('class="tv-soc-ic"') &&
+      !ctaSection.includes("Bagikan") &&
+      !ctaSection.includes("<span>IG ") &&
+      !ctaSection.includes("<span>TT ") &&
+      !ctaSection.includes("<span>YT "),
+  );
   const storyPage = buildPage({
     draft: draftWith(slides),
     style: "storytelling",

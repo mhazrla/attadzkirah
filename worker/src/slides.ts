@@ -2,6 +2,26 @@ import { BASE_CSS, FONT_STACK, FIT_SCRIPT, PRESET_DESIGNS } from "./styles";
 import { esc } from "./text";
 import type { Citation, DesignSpec, Draft, FontChoice, Ratio, Slide, SlidePlacement, StyleId } from "./types";
 
+const ICON_TT = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1v-3.5a6.37 6.37 0 0 0-.79-.05A6.34 6.34 0 0 0 3.15 15a6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.81a8.26 8.26 0 0 0 4.76 1.5V6.86a4.82 4.82 0 0 1-1-.17z"/></svg>`;
+const ICON_IG = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.75 2h8.5A5.75 5.75 0 0 1 22 7.75v8.5A5.75 5.75 0 0 1 16.25 22h-8.5A5.75 5.75 0 0 1 2 16.25v-8.5A5.75 5.75 0 0 1 7.75 2zm0 2A3.75 3.75 0 0 0 4 7.75v8.5A3.75 3.75 0 0 0 7.75 20h8.5A3.75 3.75 0 0 0 20 16.25v-8.5A3.75 3.75 0 0 0 16.25 4h-8.5zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm5.25-2.5a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5z"/></svg>`;
+const ICON_FB = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4v-8.5z"/></svg>`;
+const ICON_YT = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.58 7.19a2.5 2.5 0 0 0-1.76-1.77C18.25 5 12 5 12 5s-6.25 0-7.82.42A2.5 2.5 0 0 0 2.42 7.19 26 26 0 0 0 2 12a26 26 0 0 0 .42 4.81 2.5 2.5 0 0 0 1.76 1.77C5.75 19 12 19 12 19s6.25 0 7.82-.42a2.5 2.5 0 0 0 1.76-1.77A26 26 0 0 0 22 12a26 26 0 0 0-.42-4.81zM10 15V9l5.2 3-5.2 3z"/></svg>`;
+
+const FOOT_SOCIAL_ICONS =
+  `<span class="foot-soc-ic">${ICON_TT}</span>` +
+  `<span class="foot-soc-ic">${ICON_IG}</span>` +
+  `<span class="foot-soc-ic">${ICON_FB}</span>` +
+  `<span class="foot-soc-ic">${ICON_YT}</span>`;
+
+function ctaSocialHtml(): string {
+  return `<div class="handles tv-handles-icons">
+    <span class="tv-soc-item"><span class="tv-soc-ic">${ICON_IG}</span><span>${esc(BRAND.handles.instagram)}</span></span>
+    <span class="tv-soc-item"><span class="tv-soc-ic">${ICON_TT}</span><span>${esc(BRAND.handles.tiktok)}</span></span>
+    <span class="tv-soc-item"><span class="tv-soc-ic">${ICON_FB}</span><span>@at-tadzkirahtv</span></span>
+    <span class="tv-soc-item"><span class="tv-soc-ic">${ICON_YT}</span><span>${esc(BRAND.handles.youtube)}</span></span>
+  </div>`;
+}
+
 export const BRAND = {
   name: "At-Tadzkirah TV",
   handles: {
@@ -353,16 +373,10 @@ function slideHtml(
   } else if (variant === "tv-cta-clean") {
     inner = `
       <div class="box" data-box>
+        <img class="tv-cta-logo" src="${input.logos.icon}" alt="">
+        <div class="tv-cta-brand">${esc(BRAND.name)}</div>
         <div class="rule"></div>
-        <h2 class="headline" data-fit data-min="46">${headlineHtml(slide, design)}</h2>
-        ${slide.body ? `<p class="body" data-fit data-min="24">${richText(slide.body)}</p>` : ""}
-        <div class="handles tv-handles-inline">
-          <span>IG ${esc(BRAND.handles.instagram)}</span>
-          <span class="tv-dot">·</span>
-          <span>TT ${esc(BRAND.handles.tiktok)}</span>
-          <span class="tv-dot">·</span>
-          <span>YT ${esc(BRAND.handles.youtube)}</span>
-        </div>
+        ${ctaSocialHtml()}
       </div>`;
   } else if (variant === "tv-split-top") {
     inner = `
@@ -429,11 +443,7 @@ function slideHtml(
         <div class="rule"></div>
         <h2 class="headline" data-fit data-min="46">${headlineHtml(slide, design)}</h2>
         ${slide.body ? `<p class="body" data-fit data-min="24">${richText(slide.body)}</p>` : ""}
-        <div class="handles">
-          <span>Instagram ${esc(BRAND.handles.instagram)}</span>
-          <span>TikTok ${esc(BRAND.handles.tiktok)}</span>
-          <span>YouTube ${esc(BRAND.handles.youtube)}</span>
-        </div>
+        ${ctaSocialHtml()}
       </div>`;
   } else if (slide.role === "quote") {
     inner = `
@@ -471,20 +481,20 @@ function slideHtml(
     .filter(Boolean)
     .join(" ");
 
-const FOOT_SOCIAL_ICONS =
-  `<span class="foot-soc-ic"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1v-3.5a6.37 6.37 0 0 0-.79-.05A6.34 6.34 0 0 0 3.15 15a6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.81a8.26 8.26 0 0 0 4.76 1.5V6.86a4.82 4.82 0 0 1-1-.17z"/></svg></span>` +
-  `<span class="foot-soc-ic"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.75 2h8.5A5.75 5.75 0 0 1 22 7.75v8.5A5.75 5.75 0 0 1 16.25 22h-8.5A5.75 5.75 0 0 1 2 16.25v-8.5A5.75 5.75 0 0 1 7.75 2zm0 2A3.75 3.75 0 0 0 4 7.75v8.5A3.75 3.75 0 0 0 7.75 20h8.5A3.75 3.75 0 0 0 20 16.25v-8.5A3.75 3.75 0 0 0 16.25 4h-8.5zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm5.25-2.5a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5z"/></svg></span>` +
-  `<span class="foot-soc-ic"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4v-8.5z"/></svg></span>` +
-  `<span class="foot-soc-ic"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.58 7.19a2.5 2.5 0 0 0-1.76-1.77C18.25 5 12 5 12 5s-6.25 0-7.82.42A2.5 2.5 0 0 0 2.42 7.19 26 26 0 0 0 2 12a26 26 0 0 0 .42 4.81 2.5 2.5 0 0 0 1.76 1.77C5.75 19 12 19 12 19s6.25 0 7.82-.42a2.5 2.5 0 0 0 1.76-1.77A26 26 0 0 0 22 12a26 26 0 0 0-.42-4.81zM10 15V9l5.2 3-5.2 3z"/></svg></span>`;
+  const topHtml = variant === "tv-cta-clean" ? "" : headerHtml(design, handle, input.logos.icon);
+  const footHtml =
+    variant === "tv-cta-clean"
+      ? `<div class="foot"><span class="foot-page">${index + 1} / ${total}</span></div>`
+      : `<div class="foot"><span class="foot-soc">${FOOT_SOCIAL_ICONS}<span>@at-tadzkirahtv</span></span>${page}</div>`;
 
   return `
 <section class="${classes}" data-slide="${id}" style="${designVars(design, slide, fallback, variant)}">
   ${bgDiv}
   ${fxLayer()}
   <div class="pad">
-    ${headerHtml(design, handle, input.logos.icon)}
+    ${topHtml}
     ${inner}
-    <div class="foot"><span class="foot-soc">${FOOT_SOCIAL_ICONS}<span>@at-tadzkirahtv</span></span>${page}</div>
+    ${footHtml}
   </div>
 </section>`;
 }

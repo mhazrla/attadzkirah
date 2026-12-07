@@ -189,6 +189,7 @@ async function setAutopost(
     enabled?: boolean;
     timeWib?: string;
     days?: number[];
+    format?: PostFormat | "auto";
     resetLastRun?: boolean;
   },
 ): Promise<AutopostConfig> {
@@ -575,6 +576,11 @@ function autopostMenuButtons(): InlineButton[][] {
       { text: "Mon-Fri", callback_data: "autopost:days:weekdays" },
       { text: "Jumat Only", callback_data: "autopost:days:fri" },
     ],
+    [
+      { text: "Format: Single", callback_data: "autopost:fmt:single" },
+      { text: "Format: Carousel", callback_data: "autopost:fmt:carousel" },
+      { text: "Format: Auto", callback_data: "autopost:fmt:auto" },
+    ],
   ];
 }
 
@@ -582,12 +588,19 @@ async function sendAutopostStatus(env: Env, chatId: number, prefix?: string): Pr
   const cfg = await getAutopost(env);
   const statusLine = cfg?.enabled ? "Enabled" : "Disabled";
   const scheduleLine = formatAutopostSchedule(cfg);
+  const formatLine =
+    cfg?.format === "single"
+      ? "Single (1 image)"
+      : cfg?.format === "carousel"
+        ? "Carousel (4-8 slides)"
+        : "Auto (AI picks)";
   const msg = [
     prefix ?? "",
     `Auto-draft: ${statusLine}`,
     `Schedule: ${scheduleLine}`,
+    `Format: ${formatLine}`,
     "",
-    "Tip: /autopost 06:15 or /autopost 19:30 sen,rab,jum",
+    "Tip: /autopost 06:15, /autopost 19:30 sen,rab,jum, or /autopost single|carousel|auto",
   ]
     .filter((line, idx, arr) => !(idx === 0 && line === "") && !(line === "" && arr[idx - 1] === ""))
     .join("\n");
@@ -801,6 +814,11 @@ async function handleMessage(env: Env, chatId: number, msg: TgMessage): Promise<
           chatId,
           arg === "on" ? "Auto-draft enabled." : "Auto-draft disabled.",
         );
+        return;
+      }
+      if (arg === "single" || arg === "carousel" || arg === "auto") {
+        await setAutopost(env, { chatId, format: arg });
+        await sendAutopostStatus(env, chatId, `Auto-draft format set to ${arg}.`);
         return;
       }
       if (argument) {
@@ -1156,6 +1174,11 @@ async function handleCallback(
       await sendAutopostStatus(env, chatId, "Schedule days updated.");
       return;
     }
+    if (a === "fmt" && (b === "single" || b === "carousel" || b === "auto")) {
+      await setAutopost(env, { chatId, format: b });
+      await sendAutopostStatus(env, chatId, `Auto-draft format set to ${b}.`);
+      return;
+    }
     if (a === "custom") {
       await saveWizard(env, chatId, { step: "await_autopost_time", updatedAt: Date.now() });
       await sendMessage(
@@ -1488,13 +1511,24 @@ export default {
         const check = shouldRunAutopost(cfg);
         if (!check.run || !cfg) return;
         await markAutopostRun(env, check.dateKey);
+        const format: PostFormat | "auto" =
+          cfg.format === "single" || cfg.format === "carousel" ? cfg.format : "auto";
         const recent = await getRecentTopics(env, cfg.chatId);
-        const topic = await generateRandomTopic(env, recent, "auto");
+        const topic = await generateRandomTopic(env, recent, format);
         await recordRecentTopic(env, cfg.chatId, topic);
-        await startJob(env, cfg.chatId, "topic", topic, "random", "auto", 0, {
-          contentFocus: "auto",
-          targetRatio: "ig",
-        });
+        await startJob(
+          env,
+          cfg.chatId,
+          "topic",
+          topic,
+          "random",
+          format,
+          format === "single" ? 1 : 0,
+          {
+            contentFocus: "auto",
+            targetRatio: "ig",
+          },
+        );
       })(),
     );
   },

@@ -269,11 +269,16 @@ export class JobDO {
         const days = Array.isArray(body.days)
           ? body.days.filter((d): d is number => typeof d === "number" && d >= 0 && d <= 6)
           : prev?.days;
+        const format: PostFormat | "auto" =
+          body.format === "single" || body.format === "carousel" || body.format === "auto"
+            ? body.format
+            : (prev?.format ?? "auto");
         const cfg: AutopostConfig = {
           enabled,
           chatId,
           timeWib,
           days,
+          format,
           lastRunDate: body.resetLastRun ? undefined : prev?.lastRunDate,
         };
         await this.state.storage.put(AUTOPOST_KEY, cfg);
