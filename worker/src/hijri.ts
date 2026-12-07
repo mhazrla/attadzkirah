@@ -50,7 +50,7 @@ function parseGregorian(input: string): { year: number; month: number; day: numb
     if (month >= 0 && month <= 11 && day >= 1 && day <= 31) return { year, month, day };
   }
 
-  const dmy = s.match(/\b(\d{1,2})\s+([a-zA-Z]+)\s+(\d{4})\b/);
+  const dmy = s.match(/\b(\d{1,2})[\s-]+([a-zA-Z]+)\.?[\s-]+(\d{4})\b/);
   if (dmy) {
     const day = Number(dmy[1]);
     const month = MONTHS[dmy[2]!.toLowerCase()];

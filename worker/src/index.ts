@@ -857,7 +857,7 @@ async function handleMessage(env: Env, chatId: number, msg: TgMessage): Promise<
         await sendMessage(
           env,
           chatId,
-          "Choose the Kajian type (or paste your kajian details directly, optionally with a background photo):",
+          "Choose the Kajian type (or paste your kajian details directly, optionally with a background photo).\n\nRequired: Title/Theme, Ustadz name, Date & Time (e.g. Ba'da Maghrib or hour).\nFixed defaults (Masjid, Location, Call Center, Donation, Social, 4 Logos) are added automatically and can be overridden anytime if written.",
           kajianCategoryButtons(presets.length > 0),
         );
         return;
@@ -1086,7 +1086,7 @@ async function handleCallback(
       await sendMessage(
         env,
         chatId,
-        `Kajian style: ${label}.\n\nPaste your kajian details now (title, speaker, kitab, date/time, venue, contact/infaq if any):`,
+        `Kajian style: ${label}.\n\nPaste your kajian details now:\n- Tema / Judul Kajian\n- Nama Ustadz\n- Tanggal (Masehi / Hijriyah) & Waktu (mis. Ba'da Maghrib atau jam)\n\n(Masjid, lokasi, call center, info donasi BSI, sosmed & 4 logo otomatis terisi, atau tulis jika ingin override)`,
       );
       return;
     }

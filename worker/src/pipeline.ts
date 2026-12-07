@@ -92,9 +92,9 @@ async function kajianLogos(env: Env): Promise<{ partners: string[]; bismillah: s
     kajianLogoCache = {
       partners: [
         base.icon,
+        dataUrl(p3.base64, "image/png"),
         dataUrl(p1.base64, "image/png"),
         dataUrl(p2.base64, "image/png"),
-        dataUrl(p3.base64, "image/png"),
       ],
       bismillah: dataUrl(bis.base64, "image/png"),
     };
@@ -463,15 +463,18 @@ export function buildKajianMarkdown(poster: KajianPoster): string {
 }
 
 const KAJIAN_STOCK_BG: Record<KajianStyleId, string> = {
-  "warm-mosque": "/a/kajian-bg/bg-5.jpg",
-  "midnight-lantern": "/a/kajian-bg/bg-2.jpg",
-  "kitab-collage": "/a/kajian-bg/bg-4.jpg",
-  "tarbiyah-serif": "/a/kajian-bg/bg-1.jpg",
-  "tabligh-script": "/a/kajian-bg/bg-5.jpg",
-  "sabar-sky": "/a/kajian-bg/bg-4.jpg",
-  "nuzul-minimal": "/a/kajian-bg/bg-3.jpg",
-  "sticker-bold": "/a/kajian-bg/bg-3.jpg",
-  "grunge-book": "/a/kajian-bg/bg-2.jpg",
+  "mist-serif": "/a/kajian-bg/bg-4.jpg",
+  "grunge-door": "/a/kajian-bg/bg-2.jpg",
+  "mushaf-chrome": "/a/kajian-bg/bg-2.jpg",
+  "desert-glass": "/a/kajian-bg/bg-5.jpg",
+  "sirah-card": "/a/kajian-bg/bg-3.jpg",
+  "nabawi-frosted": "/a/kajian-bg/bg-3.jpg",
+  "studio-teal": "/a/kajian-bg/bg-1.jpg",
+  "noir-crimson": "/a/kajian-bg/bg-2.jpg",
+  "chalk-tilted": "/a/kajian-bg/bg-2.jpg",
+  "meadow-editorial": "/a/kajian-bg/bg-4.jpg",
+  "clipboard-paper": "/a/kajian-bg/bg-4.jpg",
+  "golden-script": "/a/kajian-bg/bg-5.jpg",
 };
 
 async function stockKajianBg(env: Env, style: KajianStyleId): Promise<string | null> {
@@ -490,10 +493,11 @@ async function runKajianJob(
   status: (text: string) => Promise<void>,
   started: number,
 ): Promise<void> {
-  const resolvedKajianStyle =
+  const resolvedKajianStyle = pickKajianStyle(
     job.kajianStyle && job.kajianStyle !== "random"
       ? job.kajianStyle
-      : pickKajianStyle(job.resolvedKajianStyle);
+      : job.resolvedKajianStyle,
+  );
   await patch({ status: "drafting", error: undefined, resolvedKajianStyle });
 
   let poster: KajianPoster;

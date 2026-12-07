@@ -10,15 +10,18 @@ PREVIEW = ROOT / "preview"
 OUT_DIR = ROOT / "worker" / "public" / "kajian-styles"
 
 DEFAULT_STYLES = [
-    "warm-mosque",
-    "midnight-lantern",
-    "kitab-collage",
-    "tarbiyah-serif",
-    "tabligh-script",
-    "sabar-sky",
-    "nuzul-minimal",
-    "sticker-bold",
-    "grunge-book",
+    "mist-serif",
+    "grunge-door",
+    "mushaf-chrome",
+    "desert-glass",
+    "sirah-card",
+    "nabawi-frosted",
+    "studio-teal",
+    "noir-crimson",
+    "chalk-tilted",
+    "meadow-editorial",
+    "clipboard-paper",
+    "golden-script",
 ]
 
 

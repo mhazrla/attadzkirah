@@ -5,11 +5,11 @@
  *
  * Run: npm test
  */
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { citationLine, parseQuranRef, verifyDraft } from "../worker/src/dalil";
-import { FALLBACK_RANDOM_TOPICS, hasCorruptArabic, normalizeDesign, parseApiKeys, sanitizeArabic, splitPlaceholder, validateCaptionCommentary, validateDalilPresence } from "../worker/src/gemini";
+import { FALLBACK_RANDOM_TOPICS, hasCorruptArabic, KAJIAN_DEFAULTS, normalizeDesign, normalizeKajianPoster, parseApiKeys, sanitizeArabic, splitPlaceholder, validateCaptionCommentary, validateDalilPresence } from "../worker/src/gemini";
 import { inferHijriDate } from "../worker/src/hijri";
 import { buildKajianPage, KAJIAN_STYLE_IDS } from "../worker/src/kajian";
 import { parseHfTokens } from "../worker/src/render";
@@ -629,7 +629,7 @@ async function main(): Promise<void> {
   equal("verify: cover arabic populated", coverCite.draft.slides[0]?.arabic, canonical.ar);
 
   // --- kajian poster styles & builder --------------------------------------
-  equal("kajian: 9 styles registered", KAJIAN_STYLE_IDS.length, 9);
+  equal("kajian: 12 styles registered", KAJIAN_STYLE_IDS.length, 12);
   const sampleKajian = {
     tag: "KAJIAN RUTIN ILMIAH",
     scheduleTag: "SELASA PEKAN PERTAMA",
@@ -666,33 +666,110 @@ async function main(): Promise<void> {
   check("hijri: infers Hijri date from Indonesian date", Boolean(hijriDec1 && hijriDec1.includes("1448") && hijriDec1.endsWith("H")), hijriDec1);
   const hijriIso = inferHijriDate("2026-12-04");
   check("hijri: infers Hijri date from ISO date", Boolean(hijriIso && hijriIso.includes("1448") && hijriIso.endsWith("H")), hijriIso);
+  const hijriHyphen = inferHijriDate("25-Oktober-2025");
+  check("hijri: infers Hijri date from hyphenated date", Boolean(hijriHyphen && hijriHyphen.includes("1447") && hijriHyphen.endsWith("H")), hijriHyphen);
+  const hijriAbbr = inferHijriDate("19 Nov. 2022");
+  check("hijri: infers Hijri date from abbreviated month", Boolean(hijriAbbr && hijriAbbr.includes("1444") && hijriAbbr.endsWith("H")), hijriAbbr);
   equal("hijri: returns undefined for unparseable text", inferHijriDate("Segera Hadir"), undefined);
+
+  // --- kajian fixed defaults & custom overrides --------------------------
+  const minimalKajian = normalizeKajianPoster({
+    title: "Kiat Menjadi Suami Idaman",
+    speaker: "Ustadz Abu Naba Fattah",
+    date: "Sabtu, 11 Juli 2026",
+    time: "Ba'da Maghrib - Selesai",
+  });
+  equal("kajianDefaults: venue falls back to fixed mosque", minimalKajian.venue, KAJIAN_DEFAULTS.venue);
+  equal("kajianDefaults: address falls back to fixed address", minimalKajian.address, KAJIAN_DEFAULTS.address);
+  equal("kajianDefaults: contact falls back to fixed call center", minimalKajian.contact, KAJIAN_DEFAULTS.contact);
+  equal("kajianDefaults: infaq falls back to fixed BSI", minimalKajian.infaq?.account, KAJIAN_DEFAULTS.infaq.account);
+  equal("kajianDefaults: social falls back to @at-tadzkirahtv", minimalKajian.social, KAJIAN_DEFAULTS.social);
+  check("kajianDefaults: infers Hijri date when omitted", Boolean(minimalKajian.hijriDate && minimalKajian.hijriDate.endsWith("H")), minimalKajian.hijriDate);
+
+  const overrideKajian = normalizeKajianPoster({
+    title: "Bahaya Dusta",
+    speaker: "Ustadz Abdurrahman",
+    date: "Sabtu, 11 Juli 2026",
+    hijriDate: "26 Muharram 1448 H",
+    time: "Jam 09.00 WIB",
+    venue: "Masjid Muhajirin",
+    address: "Jl. Pahlawan Revolusi, Ternate",
+    contact: "0822-9606-4800",
+    infaq: { bank: "Bank Muamalat", account: "111-222-333", holder: "a.n. DKM Muhajirin" },
+    social: "@malut.mengaji",
+  });
+  equal("kajianOverride: overrides venue", overrideKajian.venue, "Masjid Muhajirin");
+  equal("kajianOverride: overrides address", overrideKajian.address, "Jl. Pahlawan Revolusi, Ternate");
+  equal("kajianOverride: overrides contact", overrideKajian.contact, "0822-9606-4800");
+  equal("kajianOverride: overrides infaq account", overrideKajian.infaq?.account, "111-222-333");
+  equal("kajianOverride: overrides social", overrideKajian.social, "@malut.mengaji");
+  equal("kajianOverride: preserves explicit hijriDate", overrideKajian.hijriDate, "26 Muharram 1448 H");
+
+  const venueNoAddr = normalizeKajianPoster({
+    title: "Kajian Spesial",
+    speaker: "Ustadz Fulan",
+    date: "Ahad, 12 Juli 2026",
+    time: "Ba'da Subuh",
+    venue: "Masjid Agung Al-Azhar",
+  });
+  equal("kajianOverride: custom venue without address leaves address empty", venueNoAddr.address, undefined);
+
+  const thumbFiles = (await readdir(join(publicDir, "kajian-styles"))).filter((f) => f.endsWith(".jpg"));
+  equal(
+    "kajian: exact 12 thumbnails on disk (old styles removed)",
+    thumbFiles.slice().sort(),
+    KAJIAN_STYLE_IDS.map((id) => `${id}.jpg`).sort(),
+  );
+
   for (const kStyle of KAJIAN_STYLE_IDS) {
     const kPage = buildKajianPage({
       poster: sampleKajian,
       style: kStyle,
       bgDataUrl: "data:image/png;base64,KAJIANBG",
       fonts,
-      logoIcon: logos.icon,
-      partnerLogos: [logos.icon, "data:image/png;base64,L1", "data:image/png;base64,L2", "data:image/png;base64,L3"],
+      logoIcon: "data:image/png;base64,L0",
+      partnerLogos: [
+        "data:image/png;base64,L0",
+        "data:image/png;base64,L1",
+        "data:image/png;base64,L2",
+        "data:image/png;base64,L3",
+      ],
       bismillahIcon: "data:image/png;base64,BISMILLAH",
     });
+    const igSection = kPage.html.split('<section id="kajian-tiktok"')[0] ?? "";
+    const logoGroupCount = (igSection.match(/class="partner-logos/g) ?? []).length;
     check(`kajian: ${kStyle} renders class`, kPage.html.includes(`kj-s-${kStyle}`));
-    if (kStyle === "midnight-lantern") {
-      check(`kajian: ${kStyle} includes bismillah kufi`, kPage.html.includes("data:image/png;base64,BISMILLAH"));
+    if (kStyle === "grunge-door" || kStyle === "golden-script") {
+      check(`kajian: ${kStyle} includes native bismillah kufi`, kPage.html.includes("data:image/png;base64,BISMILLAH"));
     } else {
       check(`kajian: ${kStyle} omits bismillah by default`, !kPage.html.includes(`<div class="kj-bismillah-seal">`));
     }
-    check(`kajian: ${kStyle} includes partner logos`, kPage.html.includes("data:image/png;base64,L3"));
-    check(`kajian: ${kStyle} includes speaker`, kPage.html.includes("Sultan Hasanuddin, Lc."));
-    check(`kajian: ${kStyle} includes infaq`, kPage.html.includes("721-936-8687"));
+    equal(`kajian: ${kStyle} renders exactly 1 logo bar per poster`, logoGroupCount, 1);
+    check(
+      `kajian: ${kStyle} includes all 4 branding logos`,
+      igSection.includes("data:image/png;base64,L0") &&
+        igSection.includes("data:image/png;base64,L1") &&
+        igSection.includes("data:image/png;base64,L2") &&
+        igSection.includes("data:image/png;base64,L3"),
+    );
+    check(`kajian: ${kStyle} includes speaker`, igSection.includes("Sultan Hasanuddin, Lc."));
+    check(
+      `kajian: ${kStyle} includes date, hijri & time`,
+      igSection.includes("Selasa") &&
+        igSection.includes("1 Desember 2026") &&
+        igSection.includes("22 Jumadil Akhir 1448 H") &&
+        igSection.includes("Ba&#39;da Maghrib"),
+    );
+    check(`kajian: ${kStyle} includes mosque & location`, igSection.includes("Masjid Jami At-Tadzkirah") && igSection.includes("Cibarusah"));
+    check(`kajian: ${kStyle} includes infaq donation`, igSection.includes("721-936-8687"));
+    check(`kajian: ${kStyle} includes call center`, igSection.includes("0812-1010-0616"));
     check(
       `kajian: ${kStyle} includes all 4 social icons`,
-      kPage.html.includes("soc-tt") &&
-        kPage.html.includes("soc-ig") &&
-        kPage.html.includes("soc-fb") &&
-        kPage.html.includes("soc-yt") &&
-        kPage.html.includes("@at-tadzkirahtv"),
+      igSection.includes("soc-tt") &&
+        igSection.includes("soc-ig") &&
+        igSection.includes("soc-fb") &&
+        igSection.includes("soc-yt") &&
+        igSection.includes("@at-tadzkirahtv"),
     );
     equal(`kajian: ${kStyle} has 2 selectors`, kPage.selectors.length, 2);
     const kThumb = await readFile(join(publicDir, "kajian-styles", `${kStyle}.jpg`));

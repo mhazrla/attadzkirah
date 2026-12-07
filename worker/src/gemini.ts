@@ -1156,20 +1156,35 @@ const KAJIAN_SCHEMA = {
   required: ["tag", "title", "speaker", "date", "time", "venue", "bgPrompt", "caption", "hashtags"],
 } as const;
 
+export const KAJIAN_DEFAULTS = {
+  venue: "Masjid Jami At-Tadzkirah",
+  address: "Perum Bumi Sindang Asri, Sindangmulya, Cibarusah",
+  contact: "0812-1010-0616",
+  infaq: {
+    bank: "BSI",
+    account: "721-936-8687",
+    holder: "a.n. Masjid Jami At-Tadzkirah",
+  },
+  social: "@at-tadzkirahtv",
+  organizer: "Masjid Jami At-Tadzkirah",
+} as const;
+
 const KAJIAN_SYSTEM = `You are the senior art director and event copywriter for At-Tadzkirah TV, an Indonesian da'wah media channel.
 Extract and structure the user's kajian (Islamic lecture) announcement into clean poster data in Indonesian.
 
 RULES
+- Required details typically provided by the user: tema/judul kajian, nama ustadz, dan waktu (tanggal Masehi, tanggal Hijriyah jika disebutkan, serta ba'da sholat apa atau jam berapa).
 - Never invent a speaker, date, time, or venue that contradicts the user's input.
-- If the user omits venue, address, contact, infaq bank details, or social handle, use these At-Tadzkirah defaults:
-  - venue: "Masjid Jami At-Tadzkirah"
-  - address: "Perum Bumi Sindang Asri, Sindangmulya, Cibarusah"
-  - contact: "0812-1010-0616"
-  - infaq: { bank: "BSI", account: "721-936-8687", holder: "a.n. Masjid Jami At-Tadzkirah" }
-  - social: "@at-tadzkirahtv"
-  - organizer: "Masjid Jami At-Tadzkirah"
-- If the user explicitly provides different venue, contact, bank/infaq, or social details, ALWAYS use the user's values instead.
-- If a date is given without a Hijri date, you may leave hijriDate empty unless clearly stated.
+- FIXED DEFAULTS (use automatically UNLESS the user's input explicitly states a replacement):
+  - venue: "${KAJIAN_DEFAULTS.venue}"
+  - address: "${KAJIAN_DEFAULTS.address}"
+  - contact: "${KAJIAN_DEFAULTS.contact}"
+  - infaq: { bank: "${KAJIAN_DEFAULTS.infaq.bank}", account: "${KAJIAN_DEFAULTS.infaq.account}", holder: "${KAJIAN_DEFAULTS.infaq.holder}" }
+  - social: "${KAJIAN_DEFAULTS.social}"
+  - organizer: "${KAJIAN_DEFAULTS.organizer}"
+- OVERRIDE RULE: If the user explicitly provides a different masjid/venue, alamat/lokasi, nomor call center/kontak, info donasi/rekening infaq, penyelenggara, atau sosmed in their input, ALWAYS override the default with the user's values!
+- If the user specifies a different masjid/venue WITHOUT specifying its address, leave "address" as "" (do NOT attach Masjid Jami At-Tadzkirah's Cibarusah address to a different mosque).
+- Keep date (Gregorian) and hijriDate accurately populated when stated; if Hijri date is omitted, leave hijriDate "" so the backend infers it cleanly.
 - Keep title punchy and scannable for a poster (no emoji, no excessive punctuation).
 - highlightWords: pick 1-3 exact contiguous words from title to highlight in accent color (e.g. "Ahli Tauhid" from "Surat Terbuka untuk Ahli Tauhid").
 - Anti-Slop Title & Subtitle: Keep title to 3-7 impactful words so display typography scales heroically. NEVER invent generic AI filler subtitles (like "Menjaga dan Memurnikan Aqidah di Akhir Zaman") — only populate subtitle if the user's input actually includes a subtitle, bab, or topic clarifier.
@@ -1197,6 +1212,97 @@ const KAJIAN_CATEGORY_HINTS: Record<Exclude<KajianCategory, "auto">, { tag: stri
     hint: "Event type: Safari Dakwah (visiting scholar tour). Highlight the visiting Ustadz, date, time, and host mosque clearly.",
   },
 };
+
+/**
+ * Normalize parsed KajianPoster output so all fixed At-Tadzkirah details
+ * (venue, location, call center, donation infaq, social) are guaranteed present
+ * while preserving any user-provided overrides cleanly.
+ */
+export function normalizeKajianPoster(
+  parsed: Partial<KajianPoster>,
+  rawInput = "",
+  category: KajianCategory = "auto",
+): KajianPoster {
+  const title = clean(parsed.title);
+  if (!title) throw new Error("Kajian title is missing");
+
+  const catHint = category !== "auto" ? KAJIAN_CATEGORY_HINTS[category] : undefined;
+  const venue = clean(parsed.venue) || KAJIAN_DEFAULTS.venue;
+  const isDefaultVenue =
+    venue.toLowerCase().includes("at-tadzkirah") || venue.toLowerCase().includes("tadzkirah");
+  const address = clean(parsed.address) || (isDefaultVenue ? KAJIAN_DEFAULTS.address : undefined);
+
+  const infaqRaw = parsed.infaq;
+  const customAccount = clean(infaqRaw?.account);
+  const infaqNote = clean(infaqRaw?.note) || undefined;
+  const infaq = customAccount
+    ? {
+        bank: clean(infaqRaw?.bank) || KAJIAN_DEFAULTS.infaq.bank,
+        account: customAccount,
+        holder: clean(infaqRaw?.holder) || (isDefaultVenue ? KAJIAN_DEFAULTS.infaq.holder : undefined),
+        note: infaqNote,
+      }
+    : {
+        bank: clean(infaqRaw?.bank) || KAJIAN_DEFAULTS.infaq.bank,
+        account: KAJIAN_DEFAULTS.infaq.account,
+        holder: clean(infaqRaw?.holder) || KAJIAN_DEFAULTS.infaq.holder,
+        ...(infaqNote ? { note: infaqNote } : {}),
+      };
+
+  const kitabRaw = parsed.kitab;
+  const kitab =
+    kitabRaw && clean(kitabRaw.title)
+      ? {
+          title: clean(kitabRaw.title),
+          author: clean(kitabRaw.author) || undefined,
+        }
+      : undefined;
+
+  const dalilRaw = parsed.dalil;
+  const dalil =
+    dalilRaw && clean(dalilRaw.ref)
+      ? {
+          text: clean(dalilRaw.text) || undefined,
+          ref: clean(dalilRaw.ref),
+        }
+      : undefined;
+
+  const dateStr = clean(parsed.date) || "Segera Hadir";
+  const speaker = clean(parsed.speaker) || "Ustadz Pemateri";
+  return {
+    tag: catHint?.tag || clean(parsed.tag) || "KAJIAN RUTIN ILMIAH",
+    scheduleTag: clean(parsed.scheduleTag) || undefined,
+    kicker: clean(parsed.kicker) || undefined,
+    title,
+    highlightWords: clean(parsed.highlightWords) || undefined,
+    subtitle: clean(parsed.subtitle) || undefined,
+    speaker,
+    speakerHonorific: clean(parsed.speakerHonorific) || "حفظه الله تعالى",
+    kitab,
+    dalil,
+    date: dateStr,
+    hijriDate: clean(parsed.hijriDate) || inferHijriDate(dateStr),
+    time: clean(parsed.time) || "Ba'da Maghrib - Selesai",
+    venue,
+    address,
+    contact: clean(parsed.contact) || KAJIAN_DEFAULTS.contact,
+    infaq,
+    organizer: clean(parsed.organizer) || KAJIAN_DEFAULTS.organizer,
+    social: clean(parsed.social) || KAJIAN_DEFAULTS.social,
+    showBismillah: /\bbismillah\b/i.test(rawInput),
+    footerNote:
+      clean(parsed.footerNote) ||
+      "Mari Dapatkan Pahala Jariyah Dengan Ikut Menyebarkan Poster Ini",
+    bgPrompt:
+      clean(parsed.bgPrompt) ||
+      "Warm atmospheric Islamic mosque interior at dusk with soft golden lantern glow, shallow depth of field, generous clean negative space for poster typography, no text",
+    caption: clean(parsed.caption) || `${title}\nBersama ${speaker}`,
+    hashtags: (parsed.hashtags ?? [])
+      .map((h) => clean(h))
+      .filter((h) => h.startsWith("#"))
+      .slice(0, 8),
+  };
+}
 
 /**
  * Parse a freeform kajian announcement or prompt into structured KajianPoster data.
@@ -1236,77 +1342,7 @@ export async function draftKajian(
         .map((part) => part.text ?? "")
         .join("");
       const parsed = JSON.parse(text) as Partial<KajianPoster>;
-
-      const title = clean(parsed.title);
-      if (!title) throw new Error("Kajian title is missing");
-
-      const infaqRaw = parsed.infaq;
-      const infaq =
-        infaqRaw && (clean(infaqRaw.bank) || clean(infaqRaw.account) || clean(infaqRaw.note))
-          ? {
-              bank: clean(infaqRaw.bank) || undefined,
-              account: clean(infaqRaw.account) || undefined,
-              holder: clean(infaqRaw.holder) || undefined,
-              note: clean(infaqRaw.note) || undefined,
-            }
-          : {
-              bank: "BSI",
-              account: "721-936-8687",
-              holder: "a.n. Masjid Jami At-Tadzkirah",
-            };
-
-      const kitabRaw = parsed.kitab;
-      const kitab =
-        kitabRaw && clean(kitabRaw.title)
-          ? {
-              title: clean(kitabRaw.title),
-              author: clean(kitabRaw.author) || undefined,
-            }
-          : undefined;
-
-      const dalilRaw = parsed.dalil;
-      const dalil =
-        dalilRaw && clean(dalilRaw.ref)
-          ? {
-              text: clean(dalilRaw.text) || undefined,
-              ref: clean(dalilRaw.ref),
-            }
-          : undefined;
-
-      const dateStr = clean(parsed.date) || "Segera Hadir";
-      return {
-        tag: catHint?.tag || clean(parsed.tag) || "KAJIAN RUTIN ILMIAH",
-        scheduleTag: clean(parsed.scheduleTag) || undefined,
-        kicker: clean(parsed.kicker) || undefined,
-        title,
-        highlightWords: clean(parsed.highlightWords) || undefined,
-        subtitle: clean(parsed.subtitle) || undefined,
-        speaker: clean(parsed.speaker) || "Ustadz Pemateri",
-        speakerHonorific: clean(parsed.speakerHonorific) || "حفظه الله تعالى",
-        kitab,
-        dalil,
-        date: dateStr,
-        hijriDate: clean(parsed.hijriDate) || inferHijriDate(dateStr),
-        time: clean(parsed.time) || "Ba'da Maghrib - Selesai",
-        venue: clean(parsed.venue) || "Masjid Jami At-Tadzkirah",
-        address: clean(parsed.address) || "Perum Bumi Sindang Asri, Sindangmulya, Cibarusah",
-        contact: clean(parsed.contact) || "0812-1010-0616",
-        infaq,
-        organizer: clean(parsed.organizer) || "Masjid Jami At-Tadzkirah",
-        social: clean(parsed.social) || "@at-tadzkirahtv",
-        showBismillah: /\bbismillah\b/i.test(rawInput),
-        footerNote:
-          clean(parsed.footerNote) ||
-          "Mari Dapatkan Pahala Jariyah Dengan Ikut Menyebarkan Poster Ini",
-        bgPrompt:
-          clean(parsed.bgPrompt) ||
-          "Warm atmospheric Islamic mosque interior at dusk with soft golden lantern glow, shallow depth of field, generous clean negative space for poster typography, no text",
-        caption: clean(parsed.caption) || `${title}\nBersama ${clean(parsed.speaker) || "Ustadz Pemateri"}`,
-        hashtags: (parsed.hashtags ?? [])
-          .map((h) => clean(h))
-          .filter((h) => h.startsWith("#"))
-          .slice(0, 8),
-      };
+      return normalizeKajianPoster(parsed, rawInput, category);
     } catch (error) {
       lastError = error instanceof Error ? error.message : String(error);
     }
