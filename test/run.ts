@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { citationLine, parseQuranRef, verifyDraft } from "../worker/src/dalil";
 import { FALLBACK_RANDOM_TOPICS, hasCorruptArabic, KAJIAN_DEFAULTS, normalizeDesign, normalizeKajianPoster, parseApiKeys, sanitizeArabic, splitPlaceholder, validateCaptionCommentary, validateDalilPresence } from "../worker/src/gemini";
 import { inferHijriDate } from "../worker/src/hijri";
-import { buildKajianPage, KAJIAN_STYLE_IDS } from "../worker/src/kajian";
+import { buildKajianPosterPrompt, KAJIAN_LOGOS_STRIP_PATH, KAJIAN_STYLE_IDS } from "../worker/src/kajian";
 import { parseHfTokens } from "../worker/src/render";
 import { buildPage } from "../worker/src/slides";
 import { formatAutopostSchedule, parseAutopostSchedule, shouldRunAutopost } from "../worker/src/schedule";
@@ -714,67 +714,42 @@ async function main(): Promise<void> {
   });
   equal("kajianOverride: custom venue without address leaves address empty", venueNoAddr.address, undefined);
 
+  const stripBuf = await readFile(join(publicDir, KAJIAN_LOGOS_STRIP_PATH.replace(/^\/a\//, "")));
+  check("kajian: brand/kajian-logos-strip.png exists", stripBuf.byteLength > 5_000);
+
   const thumbFiles = (await readdir(join(publicDir, "kajian-styles"))).filter((f) => f.endsWith(".jpg"));
+  const expectedFiles = [
+    ...KAJIAN_STYLE_IDS.map((id) => `${id}.jpg`),
+    ...KAJIAN_STYLE_IDS.map((id) => `ref-${id}.jpg`),
+  ].sort();
   equal(
-    "kajian: exact 12 thumbnails on disk (old styles removed)",
+    "kajian: exact 12 full + 12 compact reference JPEGs on disk",
     thumbFiles.slice().sort(),
-    KAJIAN_STYLE_IDS.map((id) => `${id}.jpg`).sort(),
+    expectedFiles,
   );
 
   for (const kStyle of KAJIAN_STYLE_IDS) {
-    const kPage = buildKajianPage({
-      poster: sampleKajian,
-      style: kStyle,
-      bgDataUrl: "data:image/png;base64,KAJIANBG",
-      fonts,
-      logoIcon: "data:image/png;base64,L0",
-      partnerLogos: [
-        "data:image/png;base64,L0",
-        "data:image/png;base64,L1",
-        "data:image/png;base64,L2",
-        "data:image/png;base64,L3",
-      ],
-      bismillahIcon: "data:image/png;base64,BISMILLAH",
-    });
-    const igSection = kPage.html.split('<section id="kajian-tiktok"')[0] ?? "";
-    const logoGroupCount = (igSection.match(/class="partner-logos/g) ?? []).length;
-    check(`kajian: ${kStyle} renders class`, kPage.html.includes(`kj-s-${kStyle}`));
-    if (kStyle === "grunge-door" || kStyle === "golden-script") {
-      check(`kajian: ${kStyle} includes native bismillah kufi`, kPage.html.includes("data:image/png;base64,BISMILLAH"));
-    } else {
-      check(`kajian: ${kStyle} omits bismillah by default`, !kPage.html.includes(`<div class="kj-bismillah-seal">`));
-    }
-    equal(`kajian: ${kStyle} renders exactly 1 logo bar per poster`, logoGroupCount, 1);
-    check(
-      `kajian: ${kStyle} includes all 4 branding logos`,
-      igSection.includes("data:image/png;base64,L0") &&
-        igSection.includes("data:image/png;base64,L1") &&
-        igSection.includes("data:image/png;base64,L2") &&
-        igSection.includes("data:image/png;base64,L3"),
-    );
-    check(`kajian: ${kStyle} includes speaker`, igSection.includes("Sultan Hasanuddin, Lc."));
-    check(
-      `kajian: ${kStyle} includes date, hijri & time`,
-      igSection.includes("Selasa") &&
-        igSection.includes("1 Desember 2026") &&
-        igSection.includes("22 Jumadil Akhir 1448 H") &&
-        igSection.includes("Ba&#39;da Maghrib"),
-    );
-    check(`kajian: ${kStyle} includes mosque & location`, igSection.includes("Masjid Jami At-Tadzkirah") && igSection.includes("Cibarusah"));
-    check(`kajian: ${kStyle} includes infaq donation`, igSection.includes("721-936-8687"));
-    check(`kajian: ${kStyle} includes call center`, igSection.includes("0812-1010-0616"));
-    check(
-      `kajian: ${kStyle} includes all 4 social icons`,
-      igSection.includes("soc-tt") &&
-        igSection.includes("soc-ig") &&
-        igSection.includes("soc-fb") &&
-        igSection.includes("soc-yt") &&
-        igSection.includes("@at-tadzkirahtv"),
-    );
-    equal(`kajian: ${kStyle} has 2 selectors`, kPage.selectors.length, 2);
-    const kThumb = await readFile(join(publicDir, "kajian-styles", `${kStyle}.jpg`));
-    check(`kajian: ${kStyle} thumbnail exists`, kThumb.byteLength > 5_000);
+    const fullRef = await readFile(join(publicDir, "kajian-styles", `${kStyle}.jpg`));
+    const compactRef = await readFile(join(publicDir, "kajian-styles", `ref-${kStyle}.jpg`));
+    check(`kajian: ${kStyle} original reference JPEG exists`, fullRef.byteLength > 20_000);
+    check(`kajian: ${kStyle} compact FLUX.2 reference JPEG exists`, compactRef.byteLength > 5_000);
   }
+
+  const promptIg = buildKajianPosterPrompt(sampleKajian, "ig");
+  check("kajianPrompt(ig): uses 4:5 Instagram proportions", promptIg.includes("4:5 vertical Instagram"));
+  check("kajianPrompt(ig): uses Image 0 design reference rule", promptIg.includes("Use Image 0 strictly as the art-direction"));
+  check("kajianPrompt(ig): forbids keeping old text/logos from reference", promptIg.includes("NEVER copy or keep ANY old text"));
+  check("kajianPrompt(ig): includes Image 1 all 4 branding logos rule", promptIg.includes("ALL 4 branding logos shown in Image 1"));
+  check("kajianPrompt(ig): includes speaker & Arabic honorific", promptIg.includes("Sultan Hasanuddin, Lc.") && promptIg.includes("حفظه الله تعالى"));
+  check("kajianPrompt(ig): includes date, hijri & time", promptIg.includes("Selasa, 1 Desember 2026") && promptIg.includes("22 Jumadil Akhir 1448 H") && promptIg.includes("Ba'da Maghrib"));
+  check("kajianPrompt(ig): includes mosque & location", promptIg.includes("Masjid Jami At-Tadzkirah") && promptIg.includes("Cibarusah"));
+  check("kajianPrompt(ig): includes info donasi", promptIg.includes("BSI 721-936-8687"));
+  check("kajianPrompt(ig): includes call center", promptIg.includes("0812-1010-0616"));
+  check("kajianPrompt(ig): includes 4 social icons & handle", promptIg.includes("TikTok, Instagram, Facebook, and YouTube icons") && promptIg.includes("@at-tadzkirahtv"));
+
+  const promptTiktokPhoto = buildKajianPosterPrompt(sampleKajian, "tiktok", { hasUserPhoto: true });
+  check("kajianPrompt(tiktok): uses 9:16 proportions", promptTiktokPhoto.includes("9:16 tall vertical TikTok"));
+  check("kajianPrompt(tiktok): instructs Image 2 integration when user photo provided", promptTiktokPhoto.includes("Integrate Image 2 cleanly"));
 
   // --- Arabic sanitization & random topics ---------------------------------
   equal(

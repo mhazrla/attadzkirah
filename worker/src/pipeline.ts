@@ -1,19 +1,19 @@
-import { assetBase64, dataUrl, type Env } from "./env";
-import { draftCarousel, draftKajian } from "./gemini";
+import { asset, assetBase64, dataUrl, mimeOf, toBase64, type Env } from "./env";
+import { draftCarousel, draftKajian, generateKajianWithGeminiImage } from "./gemini";
 import { verifyDraft } from "./dalil";
 import {
-  buildKajianPage,
-  KAJIAN_COMPOSITION_CUE,
-  KAJIAN_FALLBACK_BG,
-  KAJIAN_STYLE_BG_DIRECTION,
+  buildKajianPosterPrompt,
+  KAJIAN_LOGOS_STRIP_PATH,
   KAJIAN_STYLE_LABELS,
+  kajianCompactRefAssetPath,
+  kajianReferenceAssetPath,
   pickKajianStyle,
 } from "./kajian";
-import { generateBackground, renderSlides } from "./render";
+import { generateBackground, generateKajianWithFlux2, renderSlides } from "./render";
 import { BRAND, buildPage } from "./slides";
 import { pickStyle, PRESET_DESIGNS, STYLE_IDS, STYLE_LABELS, STYLE_PROMPTS } from "./styles";
 import { sendAlbum, sendDocumentBytes, sendMessage, editMessageText, downloadFile } from "./telegram";
-import type { CustomStyle, Draft, JobState, KajianPoster, KajianStyleId, Ratio, Slide, StyleId } from "./types";
+import type { CustomStyle, Draft, JobState, KajianPoster, Ratio, Slide, StyleId } from "./types";
 
 export interface JobPatch {
   status?: JobState["status"];
@@ -39,7 +39,6 @@ let fontCache: {
   signature: string;
 } | null = null;
 let logoCache: { icon: string } | null = null;
-let kajianLogoCache: { partners: string[]; bismillah: string } | null = null;
 
 async function fonts(env: Env) {
   if (!fontCache) {
@@ -80,26 +79,15 @@ async function logos(env: Env) {
   return logoCache;
 }
 
-async function kajianLogos(env: Env): Promise<{ partners: string[]; bismillah: string }> {
-  if (!kajianLogoCache) {
-    const [base, p1, p2, p3, bis] = await Promise.all([
-      logos(env),
-      assetBase64(env, "/a/brand/kajian-logo-1.png"),
-      assetBase64(env, "/a/brand/kajian-logo-2.png"),
-      assetBase64(env, "/a/brand/kajian-logo-3.png"),
-      assetBase64(env, "/a/brand/bismillah-kufi.png"),
-    ]);
-    kajianLogoCache = {
-      partners: [
-        base.icon,
-        dataUrl(p3.base64, "image/png"),
-        dataUrl(p1.base64, "image/png"),
-        dataUrl(p2.base64, "image/png"),
-      ],
-      bismillah: dataUrl(bis.base64, "image/png"),
-    };
-  }
-  return kajianLogoCache;
+async function assetBytes(
+  env: Env,
+  path: string,
+): Promise<{ bytes: Uint8Array; base64: string; mime: string }> {
+  const res = await asset(env, path);
+  if (!res.ok) throw new Error(`Asset ${path} -> HTTP ${res.status}`);
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  const mime = res.headers.get("content-type") ?? mimeOf(path);
+  return { bytes, base64: toBase64(bytes), mime };
 }
 
 const FALLBACK_BG_PROMPT: Record<StyleId, string> = {
@@ -462,28 +450,13 @@ export function buildKajianMarkdown(poster: KajianPoster): string {
     .join("\n");
 }
 
-const KAJIAN_STOCK_BG: Record<KajianStyleId, string> = {
-  "mist-serif": "/a/kajian-bg/bg-4.jpg",
-  "grunge-door": "/a/kajian-bg/bg-2.jpg",
-  "mushaf-chrome": "/a/kajian-bg/bg-2.jpg",
-  "desert-glass": "/a/kajian-bg/bg-5.jpg",
-  "sirah-card": "/a/kajian-bg/bg-3.jpg",
-  "nabawi-frosted": "/a/kajian-bg/bg-3.jpg",
-  "studio-teal": "/a/kajian-bg/bg-1.jpg",
-  "noir-crimson": "/a/kajian-bg/bg-2.jpg",
-  "chalk-tilted": "/a/kajian-bg/bg-2.jpg",
-  "meadow-editorial": "/a/kajian-bg/bg-4.jpg",
-  "clipboard-paper": "/a/kajian-bg/bg-4.jpg",
-  "golden-script": "/a/kajian-bg/bg-5.jpg",
-};
-
-async function stockKajianBg(env: Env, style: KajianStyleId): Promise<string | null> {
-  try {
-    const asset = await assetBase64(env, KAJIAN_STOCK_BG[style]);
-    return dataUrl(asset.base64, "image/jpeg");
-  } catch {
-    return null;
+function fromBase64Bytes(base64: string): Uint8Array {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
   }
+  return bytes;
 }
 
 async function runKajianJob(
@@ -513,61 +486,69 @@ async function runKajianJob(
   const styleLabel = KAJIAN_STYLE_LABELS[resolvedKajianStyle];
   const ratio: Ratio = job.targetRatio === "tiktok" ? "tiktok" : "ig";
   const ratioLabel = ratio === "tiktok" ? "TikTok 9:16" : "Instagram 4:5";
-  await status(`Rendering kajian poster in ${styleLabel} (${ratioLabel})...`);
+  await status(`Generating kajian poster with AI (style: ${styleLabel}, ${ratioLabel})...`);
 
-  let usedUploadedBg = false;
-  let usedStockBg = false;
-  let bgError: string | undefined;
-  let resolvedBgUrl: string | null = null;
+  const [fullRef, compactRef, logoStrip] = await Promise.all([
+    assetBytes(env, kajianReferenceAssetPath(resolvedKajianStyle)),
+    assetBytes(env, kajianCompactRefAssetPath(resolvedKajianStyle)),
+    assetBytes(env, KAJIAN_LOGOS_STRIP_PATH),
+  ]);
 
+  let userPhoto: { bytes: Uint8Array; base64: string; mime: string } | undefined;
   if (job.referenceFileId) {
     try {
-      const uploaded = await downloadFile(env, job.referenceFileId);
-      resolvedBgUrl = dataUrl(uploaded.base64, uploaded.mime);
-      usedUploadedBg = true;
-    } catch (error) {
-      bgError = error instanceof Error ? error.message : String(error);
+      const downloaded = await downloadFile(env, job.referenceFileId);
+      userPhoto = {
+        bytes: fromBase64Bytes(downloaded.base64),
+        base64: downloaded.base64,
+        mime: downloaded.mime,
+      };
+    } catch {
+      // Optional user backdrop failed to download; proceed with reference-driven backdrop.
     }
   }
 
-  if (!resolvedBgUrl) {
-    const styleDir = KAJIAN_STYLE_BG_DIRECTION[resolvedKajianStyle];
-    const bgPrompt = `${styleDir}, ${KAJIAN_COMPOSITION_CUE[resolvedKajianStyle]}, no text, no letters, no watermark`;
-    let bg = await generateBackground(env, bgPrompt);
-    if (!bg.dataUrl) {
-      bg = await generateBackground(env, `${KAJIAN_FALLBACK_BG[resolvedKajianStyle]}, no text`);
-    }
-    resolvedBgUrl = bg.dataUrl;
-    bgError = bg.error;
-  }
-
-  if (!resolvedBgUrl) {
-    resolvedBgUrl = await stockKajianBg(env, resolvedKajianStyle);
-    usedStockBg = Boolean(resolvedBgUrl);
-  }
-  const kjAssets = await kajianLogos(env);
-  const page = buildKajianPage({
-    poster,
-    style: resolvedKajianStyle,
-    bgDataUrl: resolvedBgUrl,
-    fonts: await fonts(env),
-    logoIcon: kjAssets.partners[0]!,
-    partnerLogos: kjAssets.partners,
-    bismillahIcon: kjAssets.bismillah,
+  const prompt = buildKajianPosterPrompt(poster, ratio, {
+    hasUserPhoto: Boolean(userPhoto),
   });
 
-  const targetSelectors = page.selectors.filter((s) =>
-    ratio === "tiktok" ? s.name.includes("tiktok") : s.name.includes("ig"),
-  );
-  let shots;
-  try {
-    shots = (await renderSlides(env, page.html, targetSelectors)).shots;
-  } catch (error) {
-    console.error("kajian render failed, retrying once", error);
-    shots = (await renderSlides(env, page.html, targetSelectors)).shots;
+  const geminiImages: Array<{ base64: string; mime: string }> = [
+    { base64: fullRef.base64, mime: fullRef.mime },
+    { base64: logoStrip.base64, mime: logoStrip.mime },
+    ...(userPhoto ? [{ base64: userPhoto.base64, mime: userPhoto.mime }] : []),
+  ];
+
+  const generated = await generateKajianWithGeminiImage(env, prompt, geminiImages, ratio);
+  let posterBytes = generated.bytes;
+  let posterMime = generated.mime;
+  let posterModel = generated.model;
+  if (!posterBytes) {
+    const fluxImages: Array<{ bytes: Uint8Array; mime: string; name: string }> = [
+      { bytes: compactRef.bytes, mime: compactRef.mime, name: `${resolvedKajianStyle}.jpg` },
+      { bytes: logoStrip.bytes, mime: logoStrip.mime, name: "kajian-logos-strip.png" },
+      ...(userPhoto
+        ? [{ bytes: userPhoto.bytes, mime: userPhoto.mime, name: "user-backdrop.jpg" }]
+        : []),
+    ];
+    const fluxRes = await generateKajianWithFlux2(env, prompt, fluxImages, ratio);
+    if (!fluxRes.bytes) {
+      throw new Error(
+        `AI poster generation failed.\nGemini: ${generated.error ?? "unavailable"}\nWorkers AI: ${fluxRes.error ?? "unavailable"}`,
+      );
+    }
+    posterBytes = fluxRes.bytes;
+    posterMime = fluxRes.mime;
+    posterModel = fluxRes.model;
   }
 
-  await sendAlbum(env, job.chatId, shots);
+  const ext = posterMime === "image/jpeg" ? "jpg" : "png";
+  await sendAlbum(env, job.chatId, [
+    {
+      name: `kajian-${ratio}.${ext}`,
+      bytes: posterBytes,
+      mime: posterMime,
+    },
+  ]);
 
   if (ratio === "ig") {
     const tags = poster.hashtags.join(" ");
@@ -594,13 +575,8 @@ async function runKajianJob(
     `Title: ${poster.title}`,
     `Speaker: ${poster.speaker}`,
     `Style: ${styleLabel}`,
-    usedUploadedBg
-      ? "Background: uploaded photo"
-      : usedStockBg
-        ? "Background: bundled mosque photo (Flux quota reached)"
-        : !resolvedBgUrl && bgError
-          ? `Note: Background unavailable (${bgError})`
-          : "",
+    posterModel ? `Engine: ${posterModel}` : "",
+    userPhoto ? "Backdrop: includes your uploaded photo" : "",
   ].filter(Boolean).join("\n");
 
   await status(summary);

@@ -5,6 +5,7 @@ export interface Env {
   OWNER_CHAT_ID?: string;
   AI_MODEL?: string;
   AI_FALLBACK_MODEL?: string;
+  AI_IMAGE_MODEL?: string;
   HF_TOKEN?: string;
   ASSETS: Fetcher;
   AI: Ai;
@@ -35,6 +36,7 @@ export async function assetBase64(
 }
 
 export function mimeOf(path: string): string {
+  if (path.endsWith(".jpg") || path.endsWith(".jpeg")) return "image/jpeg";
   if (path.endsWith(".png")) return "image/png";
   if (path.endsWith(".woff2")) return "font/woff2";
   if (path.endsWith(".ttf")) return "font/ttf";

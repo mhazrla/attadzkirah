@@ -116,14 +116,16 @@ export async function sendDocumentBytes(
 export async function sendAlbum(
   env: Env,
   chatId: number,
-  items: Array<{ bytes: Uint8Array; name: string }>,
+  items: Array<{ bytes: Uint8Array; name: string; mime?: string }>,
 ): Promise<number[]> {
+  const mimeOfItem = (item: { name: string; mime?: string }) =>
+    item.mime || (/\.(?:jpe?g)$/i.test(item.name) ? "image/jpeg" : "image/png");
   const ids: number[] = [];
   for (let start = 0; start < items.length; start += 10) {
     const chunk = items.slice(start, start + 10);
     if (chunk.length === 1) {
       const only = chunk[0]!;
-      ids.push(await sendDocumentBytes(env, chatId, only.bytes, only.name, "image/png"));
+      ids.push(await sendDocumentBytes(env, chatId, only.bytes, only.name, mimeOfItem(only)));
       continue;
     }
     const form = new FormData();
@@ -135,7 +137,7 @@ export async function sendAlbum(
       ),
     );
     chunk.forEach((item, i) => {
-      form.append(`file${i}`, new Blob([item.bytes], { type: "image/png" }), item.name);
+      form.append(`file${i}`, new Blob([item.bytes], { type: mimeOfItem(item) }), item.name);
     });
     const result = await postForm<Array<{ message_id: number }>>(env, "sendMediaGroup", form);
     for (const message of result ?? []) ids.push(message.message_id);
