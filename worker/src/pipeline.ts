@@ -1,19 +1,29 @@
 import { asset, assetBase64, dataUrl, mimeOf, toBase64, type Env } from "./env";
-import { draftCarousel, draftKajian, generateKajianWithGeminiImage } from "./gemini";
+import { designDakwahFromReference, designKajianFromReference, draftCarousel, draftKajian } from "./gemini";
 import { verifyDraft } from "./dalil";
+import { assembleDakwahVisionHtml } from "./dakwah-vision";
 import {
-  buildKajianPosterPrompt,
-  KAJIAN_LOGOS_STRIP_PATH,
+  assembleKajianHtml,
+  buildFallbackKajianDesign,
+  KAJIAN_STOCK_BG,
   KAJIAN_STYLE_LABELS,
-  kajianCompactRefAssetPath,
   kajianReferenceAssetPath,
   pickKajianStyle,
+  type KajianVisionDesign,
 } from "./kajian";
-import { generateBackground, generateKajianWithFlux2, renderSlides } from "./render";
+import { generateBackground, renderSlides } from "./render";
 import { BRAND, buildPage } from "./slides";
-import { pickStyle, PRESET_DESIGNS, STYLE_IDS, STYLE_LABELS, STYLE_PROMPTS } from "./styles";
+import {
+  dakwahReferenceAssetPath,
+  isVisionStyleId,
+  pickStyle,
+  PRESET_DESIGNS,
+  STYLE_IDS,
+  STYLE_LABELS,
+  STYLE_PROMPTS,
+} from "./styles";
 import { sendAlbum, sendDocumentBytes, sendMessage, editMessageText, downloadFile } from "./telegram";
-import type { CustomStyle, Draft, JobState, KajianPoster, Ratio, Slide, StyleId } from "./types";
+import type { ClassicStyleId, CustomStyle, Draft, JobState, KajianPoster, KajianStyleId, Ratio, Slide, StyleId } from "./types";
 
 export interface JobPatch {
   status?: JobState["status"];
@@ -39,6 +49,7 @@ let fontCache: {
   signature: string;
 } | null = null;
 let logoCache: { icon: string } | null = null;
+let kajianLogoCache: { partners: string[]; bismillah: string } | null = null;
 
 async function fonts(env: Env) {
   if (!fontCache) {
@@ -79,6 +90,28 @@ async function logos(env: Env) {
   return logoCache;
 }
 
+async function kajianLogos(env: Env): Promise<{ partners: string[]; bismillah: string }> {
+  if (!kajianLogoCache) {
+    const [base, p1, p2, p3, bis] = await Promise.all([
+      logos(env),
+      assetBase64(env, "/a/brand/kajian-logo-1.png"),
+      assetBase64(env, "/a/brand/kajian-logo-2.png"),
+      assetBase64(env, "/a/brand/kajian-logo-3.png"),
+      assetBase64(env, "/a/brand/bismillah-kufi.png"),
+    ]);
+    kajianLogoCache = {
+      partners: [
+        base.icon,
+        dataUrl(p3.base64, "image/png"),
+        dataUrl(p1.base64, "image/png"),
+        dataUrl(p2.base64, "image/png"),
+      ],
+      bismillah: dataUrl(bis.base64, "image/png"),
+    };
+  }
+  return kajianLogoCache;
+}
+
 async function assetBytes(
   env: Env,
   path: string,
@@ -90,7 +123,7 @@ async function assetBytes(
   return { bytes, base64: toBase64(bytes), mime };
 }
 
-const FALLBACK_BG_PROMPT: Record<StyleId, string> = {
+const FALLBACK_BG_PROMPT: Record<ClassicStyleId, string> = {
   scriptmix:
     "dramatic night ocean horizon under starry sky, deep midnight blue and soft cyan rim light, calm dark lower half for typography",
   aurora:
@@ -109,46 +142,16 @@ const FALLBACK_BG_PROMPT: Record<StyleId, string> = {
     "moody misty forest path at dusk with warm golden sunlight beams piercing through dark trees, deep earthy shadows",
   spotlight:
     "high-contrast black and white macro photograph of an antique pocket watch and open book emerging from pure pitch-black shadow on the upper right, solid black lower-left",
-  warmfade:
-    "soft sunlit warm beige wooden lecture chairs and warm morning light along the bottom edge fading cleanly up into vast pure white space",
   silk:
     "luminous warm champagne-gold draped silk fabric with soft sparkling golden bokeh in the upper half, airy warm glow",
   sepia:
     "warm sepia and amber sunset atmospheric mosque dome silhouette in the upper half fading smoothly into deep dark espresso brown below",
-  lightstreak:
-    "deep dark indigo night horizon with horizontal glowing cyan and warm coral anamorphic light flares across the midground, clean dark foreground",
-  editorial:
-    "minimalist light grey architectural gallery room with soft diagonal warm sunbeam, vast calm empty upper wall space, subtle white blossom tree on the lower-right",
-  storytelling:
-    "warm candlelit dark stone study room with soft amber window light on the right and deep dark espresso shadow on the left, peaceful contemplative atmosphere",
-  keyhole:
-    "dramatic dark plum-charcoal room with a glowing white-amber keyhole light beam and lone silhouette in the upper-right, deep dark empty lower-left for typography",
-  cosmiclens:
-    "deep teal midnight atmosphere with a glowing circular magnifying glass revealing a starry galaxy in the upper-right, calm dark lower-left for typography",
-  monolith:
-    "moody dark misty ocean with a dramatic solitary dark rock spire rising in the center, overcast charcoal sky above and dark calm sea below",
-  sakura:
-    "bright pastel sky with pink cherry blossom sakura branches on the left and a soft snow-capped mountain peak on the upper right, serene daylight",
   rainyglass:
     "dark moody night city window covered in glistening raindrops, soft bokeh streetlights in deep charcoal shadow, calm dark atmosphere",
-  crimsonwood:
-    "dark charred rustic wood planks with glowing crimson and warm ember sparks rising from below, dramatic low-key lighting",
-  forestbridge:
-    "deep lush emerald forest wooden suspension bridge leading into misty trees with soft golden sunlight rays, calm left side for typography",
   tealleaf:
     "dark moody close-up tropical palm leaves with metallic teal highlights and deep black shadows, subtle bokeh particles",
   amberstreet:
     "moody rain-slicked night alley lit by glowing warm orange streetlights with a lone hooded silhouette walking away in the center",
-  coralghutra:
-    "dark smoky charcoal backdrop with subtle red-and-white keffiyeh fabric edge on the right and warm floating ember dust",
-  goldenhighway:
-    "warm sunset city highway traffic lights viewed through blurred chain-link fence bokeh with golden ember sparks",
-  oceanpaper:
-    "split dark black-and-cyan fluid marble ink upper half meeting crumpled deep cobalt blue paper texture in the lower half",
-  monstera:
-    "lush dark emerald tropical monstera and palm leaves overhead flat-lay with rich natural shadows",
-  asphalt:
-    "dark wet textured urban asphalt road with a few tiny green leaves and warm golden bokeh particles, clean dark center-left",
 };
 
 const NEGATIVE =
@@ -156,7 +159,12 @@ const NEGATIVE =
 
 function slidePrompt(slide: Slide, style: StyleId, customMood?: string): string {
   const base = slide.bg_prompt?.trim();
-  const prompt = base && base.length > 20 ? base : FALLBACK_BG_PROMPT[style];
+  const prompt =
+    base && base.length > 20
+      ? base
+      : isVisionStyleId(style)
+        ? STYLE_PROMPTS[style]
+        : FALLBACK_BG_PROMPT[style];
   const mood = customMood?.trim() || STYLE_PROMPTS[style];
   const withStyle = prompt.toLowerCase().includes(mood.toLowerCase().slice(0, 24))
     ? prompt
@@ -196,7 +204,9 @@ async function generateSlideBackgrounds(
   style: StyleId,
 ): Promise<GeneratedBackgrounds> {
   const customMood = draft.design?.bgDirection;
-  const archetype = draft.design?.archetype ?? PRESET_DESIGNS[style].archetype;
+  const archetype =
+    draft.design?.archetype ??
+    (isVisionStyleId(style) ? PRESET_DESIGNS.scriptmix.archetype : PRESET_DESIGNS[style].archetype);
   const isPanoramic = draft.format === "carousel" && draft.slides.length > 1;
 
   if (isPanoramic) {
@@ -450,13 +460,13 @@ export function buildKajianMarkdown(poster: KajianPoster): string {
     .join("\n");
 }
 
-function fromBase64Bytes(base64: string): Uint8Array {
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
+async function stockKajianBg(env: Env, style: KajianStyleId): Promise<string | undefined> {
+  try {
+    const res = await assetBase64(env, KAJIAN_STOCK_BG[style]);
+    return dataUrl(res.base64, "image/jpeg");
+  } catch {
+    return undefined;
   }
-  return bytes;
 }
 
 async function runKajianJob(
@@ -486,69 +496,77 @@ async function runKajianJob(
   const styleLabel = KAJIAN_STYLE_LABELS[resolvedKajianStyle];
   const ratio: Ratio = job.targetRatio === "tiktok" ? "tiktok" : "ig";
   const ratioLabel = ratio === "tiktok" ? "TikTok 9:16" : "Instagram 4:5";
-  await status(`Generating kajian poster with AI (style: ${styleLabel}, ${ratioLabel})...`);
+  await status(`Studying reference style "${styleLabel}" with Gemini Vision (${ratioLabel})...`);
 
-  const [fullRef, compactRef, logoStrip] = await Promise.all([
-    assetBytes(env, kajianReferenceAssetPath(resolvedKajianStyle)),
-    assetBytes(env, kajianCompactRefAssetPath(resolvedKajianStyle)),
-    assetBytes(env, KAJIAN_LOGOS_STRIP_PATH),
-  ]);
+  const refAsset = await assetBytes(env, kajianReferenceAssetPath(resolvedKajianStyle));
 
-  let userPhoto: { bytes: Uint8Array; base64: string; mime: string } | undefined;
+  let design: KajianVisionDesign;
+  let usedFallbackDesign = false;
+  try {
+    design = await designKajianFromReference(
+      env,
+      poster,
+      { base64: refAsset.base64, mime: refAsset.mime },
+      ratio,
+      { hasUserPhoto: Boolean(job.referenceFileId) },
+    );
+  } catch (error) {
+    console.warn("gemini vision design failed, using clean fallback", error);
+    design = buildFallbackKajianDesign(poster, ratio);
+    usedFallbackDesign = true;
+  }
+
+  await status(`Rendering background & typography in ${styleLabel} (${ratioLabel})...`);
+
+  let usedUploadedBg = false;
+  let usedStockBg = false;
+  let bgError: string | undefined;
+  let resolvedBgUrl: string | undefined;
+
   if (job.referenceFileId) {
     try {
-      const downloaded = await downloadFile(env, job.referenceFileId);
-      userPhoto = {
-        bytes: fromBase64Bytes(downloaded.base64),
-        base64: downloaded.base64,
-        mime: downloaded.mime,
-      };
-    } catch {
-      // Optional user backdrop failed to download; proceed with reference-driven backdrop.
+      const uploaded = await downloadFile(env, job.referenceFileId);
+      resolvedBgUrl = dataUrl(uploaded.base64, uploaded.mime);
+      usedUploadedBg = true;
+    } catch (error) {
+      bgError = error instanceof Error ? error.message : String(error);
     }
   }
 
-  const prompt = buildKajianPosterPrompt(poster, ratio, {
-    hasUserPhoto: Boolean(userPhoto),
+  if (!resolvedBgUrl) {
+    const bg = await generateBackground(env, design.bgPrompt, {
+      width: 768,
+      height: ratio === "tiktok" ? 1344 : 960,
+    });
+    if (bg.dataUrl) resolvedBgUrl = bg.dataUrl;
+    else bgError = bg.error;
+  }
+
+  if (!resolvedBgUrl) {
+    resolvedBgUrl = await stockKajianBg(env, resolvedKajianStyle);
+    usedStockBg = Boolean(resolvedBgUrl);
+  }
+
+  const kjAssets = await kajianLogos(env);
+  const assembled = assembleKajianHtml({
+    poster,
+    design,
+    ratio,
+    bgDataUrl: resolvedBgUrl ?? "",
+    fonts: await fonts(env),
+    partnerLogos: kjAssets.partners,
+    bismillahIcon: kjAssets.bismillah,
   });
 
-  const geminiImages: Array<{ base64: string; mime: string }> = [
-    { base64: fullRef.base64, mime: fullRef.mime },
-    { base64: logoStrip.base64, mime: logoStrip.mime },
-    ...(userPhoto ? [{ base64: userPhoto.base64, mime: userPhoto.mime }] : []),
-  ];
-
-  const generated = await generateKajianWithGeminiImage(env, prompt, geminiImages, ratio);
-  let posterBytes = generated.bytes;
-  let posterMime = generated.mime;
-  let posterModel = generated.model;
-  if (!posterBytes) {
-    const fluxImages: Array<{ bytes: Uint8Array; mime: string; name: string }> = [
-      { bytes: compactRef.bytes, mime: compactRef.mime, name: `${resolvedKajianStyle}.jpg` },
-      { bytes: logoStrip.bytes, mime: logoStrip.mime, name: "kajian-logos-strip.png" },
-      ...(userPhoto
-        ? [{ bytes: userPhoto.bytes, mime: userPhoto.mime, name: "user-backdrop.jpg" }]
-        : []),
-    ];
-    const fluxRes = await generateKajianWithFlux2(env, prompt, fluxImages, ratio);
-    if (!fluxRes.bytes) {
-      throw new Error(
-        `AI poster generation failed.\nGemini: ${generated.error ?? "unavailable"}\nWorkers AI: ${fluxRes.error ?? "unavailable"}`,
-      );
-    }
-    posterBytes = fluxRes.bytes;
-    posterMime = fluxRes.mime;
-    posterModel = fluxRes.model;
+  let shots;
+  try {
+    shots = (await renderSlides(env, assembled.html, [assembled.selector])).shots;
+  } catch (error) {
+    console.error("kajian render failed, retrying once", error);
+    shots = (await renderSlides(env, assembled.html, [assembled.selector])).shots;
   }
 
-  const ext = posterMime === "image/jpeg" ? "jpg" : "png";
-  await sendAlbum(env, job.chatId, [
-    {
-      name: `kajian-${ratio}.${ext}`,
-      bytes: posterBytes,
-      mime: posterMime,
-    },
-  ]);
+  await sendAlbum(env, job.chatId, shots);
 
   if (ratio === "ig") {
     const tags = poster.hashtags.join(" ");
@@ -574,9 +592,14 @@ async function runKajianJob(
     "",
     `Title: ${poster.title}`,
     `Speaker: ${poster.speaker}`,
-    `Style: ${styleLabel}`,
-    posterModel ? `Engine: ${posterModel}` : "",
-    userPhoto ? "Backdrop: includes your uploaded photo" : "",
+    `Style: ${styleLabel}${usedFallbackDesign ? " (fallback layout)" : " (AI Vision)"}`,
+    usedUploadedBg
+      ? "Background: uploaded photo"
+      : usedStockBg
+        ? "Background: bundled mosque photo (Flux quota reached)"
+        : !resolvedBgUrl && bgError
+          ? `Note: Background unavailable (${bgError})`
+          : "Background: AI photo",
   ].filter(Boolean).join("\n");
 
   await status(summary);
@@ -681,35 +704,81 @@ export async function runJob(
         : STYLE_LABELS[resolvedStyle];
     const ratio: Ratio = job.targetRatio === "tiktok" ? "tiktok" : "ig";
     const ratioLabel = ratio === "tiktok" ? "TikTok 9:16" : "Instagram 4:5";
-    await status(`Rendering ${countLabel} in ${styleLabel} (${ratioLabel})...`);
 
-    const bgs = await generateSlideBackgrounds(env, verified, resolvedStyle);
-    const bgNotes = bgs.errors.map((e) => `Background unavailable (${e})`);
+    let htmlToRender = "";
+    let targets: Array<{ id: string; name: string }> = [];
+    let bgNotes: string[] = [];
 
-    const page = buildPage({
-      draft: verified,
-      style: resolvedStyle,
-      backgrounds: {
-        cover: bgs.cover,
-        dalil: bgs.dalil,
-        perSlide: bgs.perSlide,
-        panoramic: bgs.panoramic,
-      },
-      fonts: await fonts(env),
-      logos: await logos(env),
-    });
+    if (isVisionStyleId(resolvedStyle) && !customStyle && !job.referenceFileId) {
+      await status(`Studying reference style "${styleLabel}" with Gemini Vision (${ratioLabel})...`);
+      try {
+        const refAsset = await assetBytes(env, dakwahReferenceAssetPath(resolvedStyle));
+        const visionDesign = await designDakwahFromReference(
+          env,
+          verified,
+          { base64: refAsset.base64, mime: refAsset.mime },
+          ratio,
+        );
+        await status(`Rendering background & typography in ${styleLabel} (${ratioLabel})...`);
+        const isCarousel = verified.format === "carousel" && verified.slides.length > 1;
+        const bg = await generateBackground(
+          env,
+          isCarousel
+            ? `${visionDesign.bgPrompt}, wide seamless panoramic horizontal composition spanning left to right`
+            : visionDesign.bgPrompt,
+          isCarousel
+            ? { width: 1536, height: 768 }
+            : { width: 768, height: ratio === "tiktok" ? 1344 : 960 },
+        );
+        const bgUrl = bg.dataUrl ?? (await stockDakwahBg(env, visionDesign.lightMode ? "warm-white" : "dark-photo"));
+        if (bg.error) bgNotes.push(`Background unavailable (${bg.error})`);
+        const assembled = assembleDakwahVisionHtml({
+          draft: verified,
+          design: visionDesign,
+          ratio,
+          bgDataUrl: bgUrl ?? "",
+          fonts: await fonts(env),
+          logos: await logos(env),
+        });
+        htmlToRender = assembled.html;
+        targets = assembled.targets;
+      } catch (error) {
+        const msg = error instanceof Error ? error.message : String(error);
+        console.warn("dakwah vision design failed, falling back to classic style", msg);
+        bgNotes.push(`AI Vision layout fallback (${msg})`);
+      }
+    }
 
-    const targets: Array<{ id: string; name: string }> = [];
-    page.slides[ratio].forEach((selector, i) => {
-      targets.push({ id: selector, name: `${ratio}-${String(i + 1).padStart(2, "0")}.png` });
-    });
+    if (!htmlToRender) {
+      await status(`Rendering ${countLabel} in ${styleLabel} (${ratioLabel})...`);
+      const fallbackStyle: StyleId = isVisionStyleId(resolvedStyle) ? "scriptmix" : resolvedStyle;
+      const bgs = await generateSlideBackgrounds(env, verified, fallbackStyle);
+      bgNotes = [...bgNotes, ...bgs.errors.map((e) => `Background unavailable (${e})`)];
+
+      const page = buildPage({
+        draft: verified,
+        style: fallbackStyle,
+        backgrounds: {
+          cover: bgs.cover,
+          dalil: bgs.dalil,
+          perSlide: bgs.perSlide,
+          panoramic: bgs.panoramic,
+        },
+        fonts: await fonts(env),
+        logos: await logos(env),
+      });
+      htmlToRender = page.html;
+      page.slides[ratio].forEach((selector, i) => {
+        targets.push({ id: selector, name: `${ratio}-${String(i + 1).padStart(2, "0")}.png` });
+      });
+    }
 
     let shots;
     try {
-      shots = (await renderSlides(env, page.html, targets)).shots;
+      shots = (await renderSlides(env, htmlToRender, targets)).shots;
     } catch (error) {
       console.error("render failed, retrying once", error);
-      shots = (await renderSlides(env, page.html, targets)).shots;
+      shots = (await renderSlides(env, htmlToRender, targets)).shots;
     }
 
     await sendAlbum(env, job.chatId, shots);

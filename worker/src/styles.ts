@@ -1,4 +1,4 @@
-﻿import type { DesignSpec, FontChoice, StyleId } from "./types";
+﻿import type { ClassicStyleId, DesignSpec, FontChoice, StyleId, VisionStyleId } from "./types";
 
 export type StyleChoice = StyleId | "random";
 
@@ -167,38 +167,8 @@ body{font-family:'Jakarta',system-ui,-apple-system,sans-serif;-webkit-font-smoot
 .arch-editorial-panel .foot{background:#1C1C1E;margin:12px -64px -52px;padding:15px 48px;justify-content:space-between;color:#EDEDED}
 .arch-editorial-panel .foot-page{background:#B5232A;color:#FFFFFF;padding:4px 14px;border-radius:999px;font-size:15px}
 
-.s-storytelling .bg::after{background:linear-gradient(90deg,rgba(22,17,10,.96) 0%,rgba(22,17,10,.88) 54%,rgba(22,17,10,.22) 100%)}
-.s-storytelling .box{justify-content:center;align-items:flex-start;text-align:left;max-width:74%;padding-bottom:24px}
-.s-storytelling .headline{align-items:flex-start}
-.s-storytelling .hl-accent{font-family:'Fraunces',serif;font-style:italic;font-weight:600;font-size:.9em;transform:none;text-shadow:none}
-.s-storytelling .sub,.s-storytelling .body,.s-storytelling .translation{max-width:100%}
-.s-storytelling .cite-row{justify-content:flex-start}
-
-.s-monolith .bg::after{background:linear-gradient(180deg,rgba(16,20,20,.68) 0%,rgba(16,20,20,.16) 38%,rgba(16,20,20,.64) 72%,rgba(12,16,16,.9) 100%)}
-.s-monolith .headline{line-height:.94;text-shadow:0 12px 32px rgba(0,0,0,.78),0 3px 8px rgba(0,0,0,.55)}
-
-.s-sakura .bg::after{background:linear-gradient(180deg,rgba(235,244,250,.52) 0%,rgba(235,244,250,.22) 48%,rgba(42,30,23,.82) 56%,rgba(42,30,23,.94) 84%,rgba(235,244,250,.72) 100%)}
-.s-sakura .headline{color:#1C1F22}
-.s-sakura .arabic{color:#F7C6D0}
-.s-sakura .translation,.s-sakura .body{color:#FFFFFF}
-.s-sakura .citation{color:#F2D5DC}
-
-.s-crimsonwood .bg::after{background:radial-gradient(circle at 50% 42%,rgba(165,24,24,.32) 0%,rgba(14,8,6,.86) 80%)}
-.s-crimsonwood .headline{text-shadow:0 0 28px rgba(220,38,38,.72),0 8px 22px rgba(0,0,0,.8)}
-.s-crimsonwood .body,.s-crimsonwood .translation{background:linear-gradient(90deg,rgba(168,24,24,.9) 0%,rgba(217,119,6,.88) 100%);padding:18px 26px;border-radius:10px;box-shadow:0 14px 36px rgba(0,0,0,.55)}
-
 .s-tealleaf .bg::after{background:linear-gradient(180deg,rgba(4,10,12,.35) 0%,rgba(4,10,12,.62) 55%,rgba(4,10,12,.88) 100%)}
 .s-tealleaf .hl-main{background:linear-gradient(180deg,#FFFFFF 0%,#9CB2B8 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 8px 20px rgba(0,0,0,.75))}
-
-.s-coralghutra .bg::after{background:linear-gradient(90deg,rgba(14,12,14,.92) 0%,rgba(14,12,14,.72) 56%,rgba(14,12,14,.25) 100%)}
-.s-coralghutra .citation{background:#E05D5D;color:#FFFFFF;padding:5px 14px;border-radius:4px;font-style:normal;font-weight:600}
-
-.s-oceanpaper .headline{-webkit-text-stroke:10px #FFFFFF;paint-order:stroke fill;color:#164E63;text-shadow:0 10px 24px rgba(0,0,0,.45)}
-.s-oceanpaper .hl-accent{background:#E2E8F0;color:#164E63;padding:4px 18px;border-radius:6px;-webkit-text-stroke:0;font-size:.42em;margin-bottom:6px;box-shadow:0 6px 16px rgba(0,0,0,.35)}
-
-.s-monstera .bg::after{background:linear-gradient(180deg,rgba(8,18,10,.42) 0%,rgba(8,18,10,.26) 45%,rgba(8,18,10,.62) 100%)}
-.s-monstera .hl-accent{background:#84CC16;color:#FFFFFF;padding:4px 18px;border-radius:4px;font-size:.38em;margin-bottom:6px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
-.s-monstera .arabic,.s-monstera .translation,.s-monstera .cite-row{background:rgba(14,28,16,.62);backdrop-filter:blur(12px);padding:12px 24px;border-radius:14px}
 
 /* Lockup treatments (like an editor's layer styles) */
 .lk-stack-overlap .hl-accent{margin-bottom:-20px;margin-left:-6px;text-shadow:0 6px 20px rgba(0,0,0,.72)}
@@ -253,8 +223,6 @@ body{font-family:'Jakarta',system-ui,-apple-system,sans-serif;-webkit-font-smoot
 .pano-ribbon{width:100%;height:100%;display:block}
 .slide.is-pano .fx-vignette{background:linear-gradient(180deg,rgba(0,0,0,.22) 0%,rgba(0,0,0,0) 24%,rgba(0,0,0,0) 74%,rgba(0,0,0,.32) 100%)}
 .slide.is-pano.arch-dark-photo .bg::after{background:linear-gradient(180deg,rgba(5,10,14,.32) 0%,rgba(5,10,14,.48) 46%,rgba(4,8,12,.86) 100%)}
-.slide.is-pano.s-storytelling .bg::after{background:linear-gradient(180deg,rgba(22,17,10,.46) 0%,rgba(22,17,10,.64) 48%,rgba(22,17,10,.88) 100%)}
-.slide.is-pano.s-coralghutra .bg::after{background:linear-gradient(180deg,rgba(14,12,14,.44) 0%,rgba(14,12,14,.62) 48%,rgba(14,12,14,.88) 100%)}
 
 /* Per-slide typography layout variety inside multi-slide carousels */
 .tv-swipe{display:inline-flex;align-items:center;gap:14px;margin-top:14px;font-size:14px;font-weight:700;letter-spacing:.24em;text-transform:uppercase;color:var(--accent,#FFE169);opacity:.92}
@@ -300,11 +268,10 @@ body{font-family:'Jakarta',system-ui,-apple-system,sans-serif;-webkit-font-smoot
 .tv-soc-ic{width:34px;height:34px;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--accent,#FFE169) 70%,currentColor);color:var(--accent,#FFE169);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;background:color-mix(in srgb,var(--accent,#FFE169) 10%,transparent)}
 .tv-soc-ic svg{width:17px;height:17px}
 
-.slide.s-storytelling.tv-dalil-frame .cite-row,.slide.s-storytelling.tv-ulama-quote .cite-row,.slide.s-storytelling.tv-pullquote-bar .cite-row{justify-content:center}
 .arch-frosted-bottom .tv-hairline,.arch-mist-top .tv-hairline,.arch-warm-white .tv-hairline,.arch-silk-split .tv-hairline,.arch-editorial-panel .tv-hairline{background:linear-gradient(90deg,var(--accent,#151515) 0%,rgba(20,24,26,.22) 65%,transparent 100%)}
 `;
 
-export const PRESET_DESIGNS: Record<StyleId, DesignSpec> = {
+export const PRESET_DESIGNS: Record<ClassicStyleId, DesignSpec> = {
   scriptmix: {
     archetype: "dark-photo",
     lockup: "stack-overlap",
@@ -512,29 +479,6 @@ export const PRESET_DESIGNS: Record<StyleId, DesignSpec> = {
     bgDirection:
       "high-contrast black and white macro photograph of an antique pocket watch or carved stone arch emerging from pitch-black darkness on the upper right, solid black lower-left",
   },
-  warmfade: {
-    archetype: "warm-white",
-    lockup: "three-tier",
-    placement: "top-center",
-    mainFont: "fraunces",
-    accentFont: "fraunces",
-    accentTiltDeg: 0,
-    uppercase: false,
-    letterSpacing: "tight",
-    headerStyle: "left-badge",
-    footerStyle: "minimal",
-    palette: {
-      bg: "#FFFFFF",
-      fg: "#E8A825",
-      accent: "#151515",
-      keyBg: "rgba(232,168,37,.16)",
-      keyFg: "#B5780B",
-      sub: "#151515",
-      cite: "#3B3B3B",
-    },
-    bgDirection:
-      "soft sunlit warm beige wooden lecture hall or open book pages along the bottom third fading cleanly up into vast pure bright white space",
-  },
   silk: {
     archetype: "silk-split",
     lockup: "brush-hero",
@@ -581,167 +525,6 @@ export const PRESET_DESIGNS: Record<StyleId, DesignSpec> = {
     bgDirection:
       "warm sepia and amber sunset atmospheric mosque dome silhouette in upper half fading smoothly into deep dark espresso brown below",
   },
-  lightstreak: {
-    archetype: "dark-photo",
-    lockup: "neon-glow",
-    placement: "bottom-center",
-    mainFont: "jakarta",
-    accentFont: "caveat",
-    accentTiltDeg: -3,
-    uppercase: true,
-    letterSpacing: "wide",
-    headerStyle: "centered",
-    footerStyle: "minimal",
-    palette: {
-      bg: "#070B14",
-      fg: "#FFFFFF",
-      accent: "#5CE1E6",
-      keyBg: "transparent",
-      keyFg: "#5CE1E6",
-      sub: "rgba(225,238,255,.86)",
-      cite: "rgba(202,222,248,.76)",
-    },
-    bgDirection:
-      "deep dark indigo night scene with horizontal glowing cyan and warm coral anamorphic light flares across the midground, clean dark foreground",
-  },
-  editorial: {
-    archetype: "editorial-panel",
-    lockup: "classic-serif",
-    placement: "top-center",
-    mainFont: "jakarta",
-    accentFont: "jakarta",
-    accentTiltDeg: 0,
-    uppercase: true,
-    letterSpacing: "tight",
-    headerStyle: "centered",
-    footerStyle: "minimal",
-    palette: {
-      bg: "#EBEBEB",
-      fg: "#222222",
-      accent: "#B5232A",
-      keyBg: "transparent",
-      keyFg: "#B5232A",
-      sub: "#444444",
-      cite: "#555555",
-    },
-    bgDirection:
-      "minimalist light grey architectural gallery room with soft diagonal warm sunbeam and calm empty upper wall space, subtle contemplative tree or minimalist object in the lower-right",
-  },
-  storytelling: {
-    archetype: "dark-photo",
-    lockup: "inline-tuck",
-    placement: "bottom-left",
-    mainFont: "jakarta",
-    accentFont: "fraunces",
-    accentTiltDeg: 0,
-    uppercase: false,
-    letterSpacing: "tight",
-    headerStyle: "left-badge",
-    footerStyle: "kraft-pill",
-    palette: {
-      bg: "#16110A",
-      fg: "#F5F1EA",
-      accent: "#E2C16B",
-      keyBg: "transparent",
-      keyFg: "#FFFFFF",
-      sub: "rgba(245,241,234,.92)",
-      cite: "rgba(226,193,107,.82)",
-    },
-    bgDirection:
-      "warm candlelit dark stone study room with soft amber light on the right side and deep dark espresso shadow on the left for storytelling copy",
-  },
-  keyhole: {
-    archetype: "dark-photo",
-    lockup: "neon-glow",
-    placement: "bottom-left",
-    mainFont: "jakarta",
-    accentFont: "kaushan",
-    accentTiltDeg: -4,
-    uppercase: false,
-    letterSpacing: "tight",
-    headerStyle: "centered",
-    footerStyle: "minimal",
-    palette: {
-      bg: "#120714",
-      fg: "#FFFFFF",
-      accent: "#FF5E6C",
-      keyBg: "transparent",
-      keyFg: "#FFD166",
-      sub: "rgba(245,232,240,.88)",
-      cite: "rgba(225,205,220,.78)",
-    },
-    bgDirection:
-      "dark plum-charcoal room with a dramatic glowing white-amber keyhole light beam and tiny silhouette on the upper-right, clean dark lower-left",
-  },
-  cosmiclens: {
-    archetype: "dark-photo",
-    lockup: "stack-overlap",
-    placement: "bottom-left",
-    mainFont: "jakarta",
-    accentFont: "kaushan",
-    accentTiltDeg: -3,
-    uppercase: false,
-    letterSpacing: "tight",
-    headerStyle: "centered",
-    footerStyle: "minimal",
-    palette: {
-      bg: "#07151C",
-      fg: "#FFFFFF",
-      accent: "#6EE7F9",
-      keyBg: "transparent",
-      keyFg: "#6EE7F9",
-      sub: "rgba(224,244,250,.88)",
-      cite: "rgba(195,228,238,.78)",
-    },
-    bgDirection:
-      "deep teal midnight silhouette holding a glowing circular lens revealing a starry nebula galaxy on the upper-right, clean dark lower-left",
-  },
-  monolith: {
-    archetype: "dark-photo",
-    lockup: "classic-serif",
-    placement: "top-center",
-    mainFont: "kaushan",
-    accentFont: "kaushan",
-    accentTiltDeg: 0,
-    uppercase: false,
-    letterSpacing: "tight",
-    headerStyle: "centered",
-    footerStyle: "minimal",
-    palette: {
-      bg: "#1A1E1E",
-      fg: "#E6ECEA",
-      accent: "#C9D3CF",
-      keyBg: "transparent",
-      keyFg: "#FFFFFF",
-      sub: "rgba(230,236,234,.86)",
-      cite: "rgba(210,220,216,.78)",
-    },
-    bgDirection:
-      "moody dark misty ocean with a dramatic solitary dark sea-stack rock spire rising in the center, overcast charcoal sky above and dark calm sea below",
-  },
-  sakura: {
-    archetype: "frosted-bottom",
-    lockup: "stack-overlap",
-    placement: "top-center",
-    mainFont: "caveat",
-    accentFont: "kaushan",
-    accentTiltDeg: -3,
-    uppercase: false,
-    letterSpacing: "tight",
-    headerStyle: "left-badge",
-    footerStyle: "minimal",
-    palette: {
-      bg: "#EAF2F8",
-      fg: "#1C1F22",
-      accent: "#C2185B",
-      keyBg: "transparent",
-      keyFg: "#F9D6DF",
-      sub: "#2F353B",
-      cite: "#F2D5DC",
-    },
-    bgDirection:
-      "bright pastel sky with pink cherry blossom sakura branches on the left and a snow-capped mountain peak on the upper right",
-  },
   rainyglass: {
     archetype: "dark-photo",
     lockup: "stack-overlap",
@@ -764,52 +547,6 @@ export const PRESET_DESIGNS: Record<StyleId, DesignSpec> = {
     },
     bgDirection:
       "dark moody night city window covered in glistening raindrops, soft bokeh streetlights in deep charcoal shadow",
-  },
-  crimsonwood: {
-    archetype: "dark-photo",
-    lockup: "stack-overlap",
-    placement: "center",
-    mainFont: "anton",
-    accentFont: "kaushan",
-    accentTiltDeg: -3,
-    uppercase: true,
-    letterSpacing: "tight",
-    headerStyle: "left-badge",
-    footerStyle: "minimal",
-    palette: {
-      bg: "#120806",
-      fg: "#FFFFFF",
-      accent: "#FFD100",
-      keyBg: "transparent",
-      keyFg: "#FFF3B0",
-      sub: "#FFFFFF",
-      cite: "rgba(255,235,205,.86)",
-    },
-    bgDirection:
-      "dark charred rustic wood planks with glowing crimson and warm amber ember sparks rising from below",
-  },
-  forestbridge: {
-    archetype: "dark-photo",
-    lockup: "inline-tuck",
-    placement: "bottom-left",
-    mainFont: "jakarta",
-    accentFont: "kaushan",
-    accentTiltDeg: -3,
-    uppercase: false,
-    letterSpacing: "tight",
-    headerStyle: "left-badge",
-    footerStyle: "minimal",
-    palette: {
-      bg: "#09120B",
-      fg: "#FFFFFF",
-      accent: "#A3E635",
-      keyBg: "transparent",
-      keyFg: "#A3E635",
-      sub: "rgba(235,245,235,.88)",
-      cite: "rgba(210,232,210,.78)",
-    },
-    bgDirection:
-      "deep lush emerald forest wooden suspension bridge leading into misty trees with soft golden sunlight rays",
   },
   tealleaf: {
     archetype: "dark-photo",
@@ -857,124 +594,9 @@ export const PRESET_DESIGNS: Record<StyleId, DesignSpec> = {
     bgDirection:
       "moody rain-slicked night alley lit by glowing warm orange streetlights with a lone hooded silhouette in the center",
   },
-  coralghutra: {
-    archetype: "dark-photo",
-    lockup: "stack-overlap",
-    placement: "bottom-left",
-    mainFont: "anton",
-    accentFont: "kaushan",
-    accentTiltDeg: -4,
-    uppercase: true,
-    letterSpacing: "tight",
-    headerStyle: "centered",
-    footerStyle: "minimal",
-    palette: {
-      bg: "#0E0C0E",
-      fg: "#FFFFFF",
-      accent: "#FF6B6B",
-      keyBg: "transparent",
-      keyFg: "#FFFFFF",
-      sub: "rgba(245,235,235,.88)",
-      cite: "#FFFFFF",
-    },
-    bgDirection:
-      "dark smoky charcoal backdrop with subtle red-and-white keffiyeh fabric on the right and warm ember sparks",
-  },
-  goldenhighway: {
-    archetype: "dark-photo",
-    lockup: "classic-serif",
-    placement: "bottom-left",
-    mainFont: "bebas",
-    accentFont: "jakarta",
-    accentTiltDeg: 0,
-    uppercase: true,
-    letterSpacing: "tight",
-    headerStyle: "left-badge",
-    footerStyle: "minimal",
-    palette: {
-      bg: "#120E09",
-      fg: "#FFFFFF",
-      accent: "#FACC15",
-      keyBg: "transparent",
-      keyFg: "#FDE047",
-      sub: "#FACC15",
-      cite: "rgba(254,240,138,.82)",
-    },
-    bgDirection:
-      "warm sunset city highway traffic lights viewed through blurred chain-link fence bokeh with golden ember sparks",
-  },
-  oceanpaper: {
-    archetype: "dark-photo",
-    lockup: "stack-overlap",
-    placement: "center",
-    mainFont: "caveat",
-    accentFont: "jakarta",
-    accentTiltDeg: -3,
-    uppercase: false,
-    letterSpacing: "tight",
-    headerStyle: "left-badge",
-    footerStyle: "minimal",
-    palette: {
-      bg: "#0A2538",
-      fg: "#FFFFFF",
-      accent: "#38BDF8",
-      keyBg: "transparent",
-      keyFg: "#BAE6FD",
-      sub: "rgba(224,242,254,.9)",
-      cite: "rgba(186,230,253,.82)",
-    },
-    bgDirection:
-      "split dark black-and-cyan fluid marble ink upper half meeting crumpled deep cobalt blue paper texture below",
-  },
-  monstera: {
-    archetype: "dark-photo",
-    lockup: "stack-overlap",
-    placement: "center",
-    mainFont: "anton",
-    accentFont: "kaushan",
-    accentTiltDeg: -3,
-    uppercase: true,
-    letterSpacing: "tight",
-    headerStyle: "centered",
-    footerStyle: "minimal",
-    palette: {
-      bg: "#08120A",
-      fg: "#FFFFFF",
-      accent: "#BEF264",
-      keyBg: "transparent",
-      keyFg: "#BEF264",
-      sub: "rgba(236,252,203,.9)",
-      cite: "rgba(217,249,157,.85)",
-    },
-    bgDirection:
-      "lush dark emerald tropical monstera and palm leaves overhead flat-lay with rich natural shadows",
-  },
-  asphalt: {
-    archetype: "dark-photo",
-    lockup: "classic-serif",
-    placement: "bottom-left",
-    mainFont: "anton",
-    accentFont: "jakarta",
-    accentTiltDeg: 0,
-    uppercase: true,
-    letterSpacing: "tight",
-    headerStyle: "left-badge",
-    footerStyle: "minimal",
-    palette: {
-      bg: "#111312",
-      fg: "#FFFFFF",
-      accent: "#FACC15",
-      keyBg: "transparent",
-      keyFg: "#FACC15",
-      sub: "rgba(240,242,240,.88)",
-      cite: "rgba(220,225,220,.78)",
-    },
-    bgDirection:
-      "dark wet textured urban asphalt road with tiny green leaves and warm golden bokeh particles",
-  },
 };
 
-export const STYLE_IDS: StyleId[] = [
+export const CLASSIC_STYLE_IDS: ClassicStyleId[] = [
   "scriptmix",
   "aurora",
   "glitch",
@@ -984,27 +606,47 @@ export const STYLE_IDS: StyleId[] = [
   "cardstock",
   "distressed",
   "spotlight",
-  "warmfade",
   "silk",
   "sepia",
-  "lightstreak",
-  "editorial",
-  "storytelling",
-  "keyhole",
-  "cosmiclens",
-  "monolith",
-  "sakura",
   "rainyglass",
-  "crimsonwood",
-  "forestbridge",
   "tealleaf",
   "amberstreet",
-  "coralghutra",
-  "goldenhighway",
-  "oceanpaper",
-  "monstera",
-  "asphalt",
 ];
+
+export const VISION_STYLE_IDS: VisionStyleId[] = [
+  "pine-white",
+  "monstera-mint",
+  "mist-lake",
+  "locker-note",
+  "meadow-card",
+  "green-clipboard",
+  "canyon-orange",
+  "ember-script",
+  "waterfall-gold",
+  "spark-blur",
+  "forest-glow",
+  "vintage-green",
+  "starry-peak",
+  "wood-sign",
+  "crescent-night",
+  "mosque-window",
+  "lantern-gold",
+  "cyan-cliff",
+  "sliced-gold",
+];
+
+export const STYLE_IDS: StyleId[] = [
+  ...CLASSIC_STYLE_IDS,
+  ...VISION_STYLE_IDS,
+];
+
+export function isVisionStyleId(value: string): value is VisionStyleId {
+  return (VISION_STYLE_IDS as string[]).includes(value);
+}
+
+export function dakwahReferenceAssetPath(style: VisionStyleId): string {
+  return `/a/styles/${style}.jpg`;
+}
 
 export const STYLE_LABELS: Record<StyleId, string> = {
   scriptmix: "Script & Bold",
@@ -1016,26 +658,30 @@ export const STYLE_LABELS: Record<StyleId, string> = {
   cardstock: "Paper Card",
   distressed: "Gold Grit",
   spotlight: "Mono Spotlight",
-  warmfade: "Warm White",
   silk: "Golden Silk",
   sepia: "Warm Sepia",
-  lightstreak: "Light Streak",
-  editorial: "Editorial Panel",
-  storytelling: "Storytelling",
-  keyhole: "Keyhole Glow",
-  cosmiclens: "Cosmic Lens",
-  monolith: "Stone Peak",
-  sakura: "Sakura Scroll",
   rainyglass: "Rainy Glass",
-  crimsonwood: "Crimson Wood",
-  forestbridge: "Forest Bridge",
   tealleaf: "Teal Botanical",
   amberstreet: "Amber Alley",
-  coralghutra: "Coral & Charcoal",
-  goldenhighway: "Golden Highway",
-  oceanpaper: "Ocean Sticker",
-  monstera: "Monstera Glass",
-  asphalt: "Urban Asphalt",
+  "pine-white": "Pine White (AI Vision)",
+  "monstera-mint": "Monstera Mint (AI Vision)",
+  "mist-lake": "Mist Lake (AI Vision)",
+  "locker-note": "Locker Note (AI Vision)",
+  "meadow-card": "Meadow Card (AI Vision)",
+  "green-clipboard": "Green Clipboard (AI Vision)",
+  "canyon-orange": "Canyon Orange (AI Vision)",
+  "ember-script": "Ember Script (AI Vision)",
+  "waterfall-gold": "Waterfall Gold (AI Vision)",
+  "spark-blur": "Spark Blur (AI Vision)",
+  "forest-glow": "Forest Glow (AI Vision)",
+  "vintage-green": "Vintage Green (AI Vision)",
+  "starry-peak": "Starry Peak (AI Vision)",
+  "wood-sign": "Wood Sign (AI Vision)",
+  "crescent-night": "Crescent Night (AI Vision)",
+  "mosque-window": "Mosque Window (AI Vision)",
+  "lantern-gold": "Lantern Gold (AI Vision)",
+  "cyan-cliff": "Cyan Cliff (AI Vision)",
+  "sliced-gold": "Sliced Gold (AI Vision)",
 };
 
 export const STYLE_DESCRIPTIONS: Record<StyleId, string> = {
@@ -1048,31 +694,60 @@ export const STYLE_DESCRIPTIONS: Record<StyleId, string> = {
   cardstock: "Photo backdrop with tilted kraft cardstock sheet & Fraunces serif",
   distressed: "Golden-hour dusk, metallic gold Bebas caps + white Caveat script",
   spotlight: "Pitch-black canvas, B&W macro upper-right, kraft footer pill",
-  warmfade: "Bright white upper space fading to sunlit photo, 2-tone Fraunces",
   silk: "Warm champagne-gold upper photo + glowing white script on white paper",
   sepia: "Warm sepia-amber upper photo fading to deep espresso + bold Jakarta",
-  lightstreak: "Dark indigo night with cyan/coral flares + wide-tracked caps",
-  editorial: "Light architectural canvas, dashed grid, crimson accent & dark narrative panel",
-  storytelling: "Warm candlelit left-fade narrative, Jakarta + italic gold Fraunces & kraft pill",
-  keyhole: "Dark plum keyhole light beam, neon-bloom coral/gold Jakarta + Kaushan script",
-  cosmiclens: "Deep teal starry lens upper-right, bold Jakarta + cyan Kaushan script",
-  monolith: "Misty dark sea-stack spire, stacked Kaushan brush headline & centered dalil",
-  sakura: "Pastel sakura sky, Caveat/Kaushan rose headline & dark espresso scroll band",
   rainyglass: "Rainy night window, bold white Anton caps + tilted yellow Kaushan script",
-  crimsonwood: "Charred wood & embers, red/gold gradient quote box & glowing Anton caps",
-  forestbridge: "Lush forest suspension bridge, left-aligned Jakarta + lime Kaushan accent",
   tealleaf: "Dark teal botanical leaves + metallic silver Anton caps",
   amberstreet: "Warm amber night alley silhouette + bold white Anton caps",
-  coralghutra: "Dark smoky backdrop, coral Kaushan script + coral citation badge",
-  goldenhighway: "Warm dusk highway bokeh + tall condensed Bebas & yellow sub",
-  oceanpaper: "Marble ink & cobalt crumpled paper + white-sticker Caveat headline",
-  monstera: "Lush tropical monstera leaves, lime ribbon accent & frosted glass dalil",
-  asphalt: "Wet urban asphalt with leaves, distressed Anton caps & yellow highlight",
+  "pine-white": "Kanvas putih kabut, siluet pinus gelap di bawah, tipografi sans hijau-hitam bersih",
+  "monstera-mint": "Putih mint dengan daun monstera sudut bawah, judul serif hijau + skrip",
+  "mist-lake": "Kabut danau dingin berpusat putih atas, judul sans tebal dua nada & narasi bersih",
+  "locker-note": "Loker hijau retro, catatan tempel paku merah & judul bold berbingkai putih",
+  "meadow-card": "Langit biru cerah padang rumput hijau, kartu putih bersih & judul bawah berlapis daun",
+  "green-clipboard": "Papan klip ilustrasi hijau pastel di langit cerah dengan judul kuas beroutline putih",
+  "canyon-orange": "Tebing ngarai senja gelap, judul padat rata kiri & pil aksen jingga miring",
+  "ember-script": "Foto hangat gelap bertumpuk teks besar bertindih skrip kuning",
+  "waterfall-gold": "Air terjun hutan gelap kabut, judul padat kuning-oranye + skrip putih",
+  "spark-blur": "Motion-blur sinematik gelap dengan percikan api, judul padat putih membara",
+  "forest-glow": "Siluet pendaki di hutan berkabut gelap, judul padat miring berbayang tipis",
+  "vintage-green": "Nuansa hijau-kuning kontras alami di jalan berhutan, judul padat tebal miring",
+  "starry-peak": "Langit malam berbintang di atas puncak salju, tulisan tangan santai putih bersih",
+  "wood-sign": "Papan kayu rustic di hutan lebat dengan judul blok krem & pita miring",
+  "crescent-night": "Langit malam biru bulan sabit, skrip tipis + sans tebal & siluet horizon",
+  "mosque-window": "Siluet kaca jendela masjid senja gelap, serif klasik & Arab bersih di tengah",
+  "lantern-gold": "Lentera hangat gelap di atas meja, judul padat emas-perak + skrip emas",
+  "cyan-cliff": "Atmosfer tebing biru toska berbintik halus, judul besar rata kiri + narasi tinggi",
+  "sliced-gold": "Tekstur batu gelap grunge, tipografi metalik emas-perak terbelah diagonal & bingkai tipis",
 };
 
-export const STYLE_PROMPTS: Record<StyleId, string> = Object.fromEntries(
-  STYLE_IDS.map((id) => [id, PRESET_DESIGNS[id].bgDirection]),
-) as Record<StyleId, string>;
+const VISION_STYLE_PROMPTS: Record<VisionStyleId, string> = {
+  "pine-white": "minimalist misty white overcast sky above crisp dark evergreen pine treetops silhouette along bottom",
+  "monstera-mint": "clean bright mint-white textured plaster surface with crisp green monstera leaf in lower-right corner",
+  "mist-lake": "bright white sky mist fading into calm cold foggy mountain lake waters below",
+  "locker-note": "sage olive green vintage painted textured backdrop with subtle botanical shadow bokeh",
+  "meadow-card": "bright clear blue sky with soft white cumulus clouds above sunlit green wildflower meadow",
+  "green-clipboard": "bright pastel blue sky and sunlit green grassy garden horizon with soft leaf bokeh",
+  "canyon-orange": "dark moody desert sandstone canyon under dusky sky with warm amber evening light road",
+  "ember-script": "warm low-key dark moody close-up backdrop with deep amber glow and clean shadows",
+  "waterfall-gold": "misty dark green cliff waterfall in deep forest shadow, atmospheric fog",
+  "spark-blur": "cinematic dark teal and warm amber motion-blur atmospheric scene with subtle glowing sparks",
+  "forest-glow": "dark enchanted misty mountain valley with warm golden horizon glow behind silhouette pine ridge",
+  "vintage-green": "moody emerald green foggy mountain valley path with soft lime sunlight mist",
+  "starry-peak": "deep twilight starry night sky above a crisp snow-capped alpine mountain peak",
+  "wood-sign": "lush deep dark green forest canopy dappled with soft sunlight and moss shadows",
+  "crescent-night": "deep starry midnight navy sky with a delicate glowing crescent moon above calm horizon",
+  "mosque-window": "tranquil backlit mosque interior tall geometric window silhouette at dusk in deep sepia brown",
+  "lantern-gold": "moody dark charcoal tabletop illuminated by a warm glowing ornate Islamic lantern at bottom",
+  "cyan-cliff": "deep cyan-teal starry atmospheric cliff horizon in subtle grainy film photography",
+  "sliced-gold": "textured dark matte black-charcoal slate stone grain with subtle smoky grit",
+};
+
+export const STYLE_PROMPTS: Record<StyleId, string> = {
+  ...(Object.fromEntries(
+    CLASSIC_STYLE_IDS.map((id) => [id, PRESET_DESIGNS[id].bgDirection]),
+  ) as Record<ClassicStyleId, string>),
+  ...VISION_STYLE_PROMPTS,
+};
 
 export function isStyleId(value: string): value is StyleId {
   return (STYLE_IDS as string[]).includes(value);

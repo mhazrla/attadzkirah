@@ -6,7 +6,7 @@ export type SlidePlacement =
   | "center"
   | "top-center";
 export type CitationType = "quran" | "hadith" | "kitab";
-export type StyleId =
+export type ClassicStyleId =
   | "scriptmix"
   | "aurora"
   | "glitch"
@@ -16,26 +16,34 @@ export type StyleId =
   | "cardstock"
   | "distressed"
   | "spotlight"
-  | "warmfade"
   | "silk"
   | "sepia"
-  | "lightstreak"
-  | "editorial"
-  | "storytelling"
-  | "keyhole"
-  | "cosmiclens"
-  | "monolith"
-  | "sakura"
   | "rainyglass"
-  | "crimsonwood"
-  | "forestbridge"
   | "tealleaf"
-  | "amberstreet"
-  | "coralghutra"
-  | "goldenhighway"
-  | "oceanpaper"
-  | "monstera"
-  | "asphalt";
+  | "amberstreet";
+
+export type VisionStyleId =
+  | "pine-white"
+  | "monstera-mint"
+  | "mist-lake"
+  | "locker-note"
+  | "meadow-card"
+  | "green-clipboard"
+  | "canyon-orange"
+  | "ember-script"
+  | "waterfall-gold"
+  | "spark-blur"
+  | "forest-glow"
+  | "vintage-green"
+  | "starry-peak"
+  | "wood-sign"
+  | "crescent-night"
+  | "mosque-window"
+  | "lantern-gold"
+  | "cyan-cliff"
+  | "sliced-gold";
+
+export type StyleId = ClassicStyleId | VisionStyleId;
 export type Ratio = "ig" | "tiktok";
 export type PostFormat = "single" | "carousel";
 export type ContentFocus = "auto" | "hadith" | "ulama" | "quran";

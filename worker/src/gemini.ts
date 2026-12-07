@@ -1,6 +1,8 @@
 ﻿import { parseQuranRef } from "./dalil";
+import { validateDakwahDesign, type DakwahVisionDesign } from "./dakwah-vision";
 import type { Env } from "./env";
 import { inferHijriDate } from "./hijri";
+import { validateKajianDesign, type KajianVisionDesign } from "./kajian";
 import { PRESET_DESIGNS } from "./styles";
 import { clean, hasCorruptArabic, sanitizeArabic } from "./text";
 export { hasCorruptArabic, sanitizeArabic } from "./text";
@@ -277,12 +279,7 @@ export interface DraftRequest {
 
 interface GeminiResponse {
   candidates?: Array<{
-    content?: {
-      parts?: Array<{
-        text?: string;
-        inlineData?: { mimeType?: string; data?: string };
-      }>;
-    };
+    content?: { parts?: Array<{ text?: string }> };
     finishReason?: string;
   }>;
   error?: { message?: string };
@@ -1356,68 +1353,270 @@ export async function draftKajian(
   throw new DraftError(lastError);
 }
 
-function fromBase64(base64: string): Uint8Array {
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
-}
+const KAJIAN_VISION_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    bgPrompt: { type: "STRING" },
+    googleFonts: { type: "ARRAY", items: { type: "STRING" } },
+    html: { type: "STRING" },
+    css: { type: "STRING" },
+  },
+  required: ["bgPrompt", "googleFonts", "html", "css"],
+} as const;
+
+const KAJIAN_VISION_SYSTEM = `You are a senior Islamic poster designer and front-end craft engineer for At-Tadzkirah TV.
+Study the attached reference poster image closely and reproduce its exact visual style as crisp HTML + CSS + inline SVG tailored to the NEW kajian data provided in JSON.
+
+WHAT TO REPLICATE FROM THE REFERENCE IMAGE:
+1. Typography & Font Personality: Choose 1 to 3 Google Fonts in "googleFonts" (e.g. "Fraunces:ital,opsz,wght@0,9..144,400..900;1,9..144,700", "Anton", "Playfair Display:wght@700;900", "Plus Jakarta Sans:wght@400;600;800", "Kaushan Script", "Permanent Marker", "Cormorant Garamond:ital,wght@0,700;1,600", "Sacramento", "Caveat:wght@600;700", "Bebas Neue", "Montserrat:wght@500;700;900") that match the exact personality, contrast, weight, italic/brush flair, uppercase/title-case treatment, tilt/rotation, metallic gradient, or tight line-height of the reference! Also bundled offline fonts already loaded: 'AmiriQuran' (use for Arabic honorific), 'Fraunces', 'Anton', 'Bebas', 'Jakarta', 'Kaushan', 'Caveat', 'Pinyon', 'Sacramento'.
+2. Layout & Graphic Accents: Mirror the reference's grid, asymmetry/symmetry, directional gradients/scrims, frosted glass cards (backdrop-filter: blur), tilted pills/badges, ribbons, divider lines, clipboard/paper shapes, or thin arch rings — whatever makes the reference iconic.
+3. Color Palette & Contrast: Mirror the reference's color polarity (bright misty sky, deep noir + red tags, warm sunset glass, emerald/teal studio, cream clipboard paper, etc.) while guaranteeing effortless readability.
+
+STRICT RULES:
+1. NEVER copy ANY old text, title, speaker, date, mosque name, address, phone number, QR code, or old organizer logos from the reference image! Render ONLY the new Kajian JSON data provided below.
+2. REQUIRED PLACEHOLDERS (use verbatim inside "html" / "css"):
+   - {{BG_URL}}: Put \`background-image: url('{{BG_URL}}'); background-size: cover; background-position: center;\` on a full-bleed \`.bg-layer\` behind directional scrims.
+   - {{BRAND_LOGOS}}: Include \`{{BRAND_LOGOS}}\` **EXACTLY ONCE** in \`html\` where organizer logos belong (never twice!). If sitting over a dark background, wrap \`{{BRAND_LOGOS}}\` in a crisp white/light frosted pill container (e.g. \`background: rgba(255,255,255,0.94); padding: 6px 12px; border-radius: 10px;\`) so dark-green emblems stay sharp and visible.
+   - {{SOCIAL_ROW}}: Include \`{{SOCIAL_ROW}}\` **EXACTLY ONCE** in \`html\` (the renderer replaces it with circular TikTok, Instagram, Facebook, YouTube icons + the social handle). Ensure its color contrasts clearly with its container.
+   - Optional {{BISMILLAH_URL}}: ONLY include \`<img src="{{BISMILLAH_URL}}" alt="Bismillah" />\` if the reference visually features top Bismillah calligraphy OR \`showBismillah\` is true in the JSON.
+3. MANDATORY TEXT FIELDS — NEVER omit or abbreviate ANY provided field:
+   - Event category/tag (\`tag\` and \`scheduleTag\` if provided)
+   - Main title (\`title\`, scaled generously so it fits without wrapping into overflow)
+   - Optional \`kicker\`, \`subtitle\`, \`kitab\` (\`kitab.title\`), and \`dalil\` (if present in JSON)
+   - Speaker: \`speaker\` + Arabic \`speakerHonorific\` inside \`<span class="kj-arab" dir="rtl">...</span>\` (ensure white-space: nowrap so Arabic stays unbroken)
+   - Date & Time: \`date\`, \`hijriDate\` (if present), and \`time\`
+   - Mosque & Location: \`venue\` and \`address\` (if present)
+   - Info Donasi: \`infaq.bank\` + \`infaq.account\` + \`infaq.holder\`
+   - Call Center: \`contact\`
+4. CANVAS BOUNDARY: Your HTML sits directly inside \`<section id="kajian-poster" class="kj-canvas kj-ig">\` (1080px wide x 1350px tall) OR \`.kj-tiktok\` (1080px wide x 1920px tall) which has \`display:flex; flex-direction:column; position:relative; overflow:hidden\`. Wrap everything inside a full-height container \`height: 100%; width: 100%; position: relative; display: flex; flex-direction: column; justify-content: space-between;\` with clean margins/padding so ZERO text clips or spills off the bottom!
+5. SECURITY: NO \`<script>\`, NO \`<iframe>\`, NO inline \`on*=\` handlers, NO \`http://\` or \`https://\` URLs anywhere inside \`html\` or \`css\` (except Google Fonts goes ONLY inside \`googleFonts\` array).
+6. bgPrompt: Write ONE rich English scene prompt describing ONLY pure atmospheric/editorial photography inspired by the reference's lighting, mood, color palette, subject placement, and empty negative space (adapted nicely to the new kajian theme). End with: "photorealistic editorial photography, no text, no letters, no words, no numbers, no watermark, no logos, no UI cards, no people, no faces, no animals".`;
 
 /**
- * Generate a complete Kajian poster directly via Gemini Native Image Generation
- * using the chosen visual reference image + bundled 4-logo branding strip.
+ * Ask Gemini Vision to analyze the chosen reference poster image and compose
+ * dynamic HTML + CSS + Google Fonts + pure background prompt matching its style.
  */
-export async function generateKajianWithGeminiImage(
+export async function designKajianFromReference(
   env: Env,
-  prompt: string,
-  images: Array<{ base64: string; mime: string }>,
+  poster: KajianPoster,
+  referenceImage: { base64: string; mime: string },
   ratio: Ratio,
-): Promise<{ bytes: Uint8Array | null; mime: string; model?: string; error?: string }> {
-  const custom = env.AI_IMAGE_MODEL?.trim();
-  const models = [custom, "gemini-2.5-flash-image", "gemini-3.1-flash-image-preview"].filter(
-    (m, i, all): m is string => Boolean(m) && all.indexOf(m) === i,
-  );
-  const aspectRatio = ratio === "tiktok" ? "9:16" : "4:5";
-  let lastError = "Gemini image generation unavailable";
+  options?: { hasUserPhoto?: boolean },
+): Promise<KajianVisionDesign> {
+  const models = modelChain(env);
+  const dims = ratio === "tiktok" ? "1080x1920 (TikTok 9:16)" : "1080x1350 (Instagram 4:5)";
+  const payloadJson = JSON.stringify({
+    tag: poster.tag,
+    scheduleTag: poster.scheduleTag,
+    kicker: poster.kicker,
+    title: poster.title,
+    highlightWords: poster.highlightWords,
+    subtitle: poster.subtitle,
+    speaker: poster.speaker,
+    speakerHonorific: poster.speakerHonorific,
+    kitab: poster.kitab,
+    dalil: poster.dalil,
+    date: poster.date,
+    hijriDate: poster.hijriDate,
+    time: poster.time,
+    venue: poster.venue,
+    address: poster.address,
+    contact: poster.contact,
+    infaq: poster.infaq,
+    social: poster.social,
+    showBismillah: poster.showBismillah ?? false,
+  });
+
+  let lastError = "Could not design kajian poster from reference";
+  let retryHint: string | undefined;
 
   for (const model of models) {
-    try {
-      const parts: Array<Record<string, unknown>> = [
-        ...images.map((img) => ({
-          inlineData: { mimeType: img.mime, data: img.base64 },
-        })),
-        { text: prompt },
-      ];
-      const body: Record<string, unknown> = {
-        contents: [{ role: "user", parts }],
-        generationConfig: {
-          responseModalities: ["IMAGE"],
-          imageConfig: { aspectRatio },
-        },
-      };
-      const { res, data } = await sendWithRotation(model, env, body);
-      if (!res.ok) {
-        lastError = `${model}: HTTP ${res.status} ${data.error?.message ?? ""}`.trim();
-        continue;
+    for (let pass = 0; pass < 2; pass++) {
+      try {
+        const prompt =
+          `Target canvas size: ${dims}.\n` +
+          (options?.hasUserPhoto
+            ? "Note: {{BG_URL}} is the user's own uploaded photo — keep central space cleanly framed with subtle dark/light scrims so text reads vividly.\n"
+            : "") +
+          `Render ALL non-empty fields from this Kajian event JSON cleanly using HTML+CSS matching the attached reference image:\n${payloadJson}` +
+          (retryHint ? `\n\nPREVIOUS ATTEMPT FAILED VALIDATION: ${retryHint}. Fix this strictly.` : "");
+
+        const body: Record<string, unknown> = {
+          systemInstruction: { parts: [{ text: KAJIAN_VISION_SYSTEM }] },
+          contents: [
+            {
+              role: "user",
+              parts: [
+                { inlineData: { mimeType: referenceImage.mime, data: referenceImage.base64 } },
+                { text: prompt },
+              ],
+            },
+          ],
+          generationConfig: {
+            temperature: 0.45,
+            maxOutputTokens: 16384,
+            responseMimeType: "application/json",
+            responseSchema: KAJIAN_VISION_SCHEMA,
+            thinkingConfig: { thinkingLevel: "minimal" },
+          },
+        };
+        let { res, data } = await sendWithRotation(model, env, body);
+        if (res.status === 400 && /thinking/i.test(data.error?.message ?? "")) {
+          delete (body.generationConfig as Record<string, unknown>).thinkingConfig;
+          ({ res, data } = await sendWithRotation(model, env, body));
+        }
+        if (!res.ok) {
+          throw new Error(`${model}: HTTP ${res.status} ${data.error?.message ?? ""}`.trim());
+        }
+
+        const text = (data.candidates?.[0]?.content?.parts ?? [])
+          .filter((part) => !(part as { thought?: boolean }).thought)
+          .map((part) => part.text ?? "")
+          .join("");
+        const parsed = JSON.parse(text) as Partial<KajianVisionDesign>;
+        const design: KajianVisionDesign = {
+          bgPrompt: clean(parsed.bgPrompt),
+          googleFonts: Array.isArray(parsed.googleFonts)
+            ? parsed.googleFonts.map((f) => String(f).trim()).filter(Boolean).slice(0, 4)
+            : [],
+          html: typeof parsed.html === "string" ? parsed.html.trim() : "",
+          css: typeof parsed.css === "string" ? parsed.css.trim() : "",
+        };
+        validateKajianDesign(design, poster);
+        return design;
+      } catch (error) {
+        lastError = error instanceof Error ? error.message : String(error);
+        retryHint = lastError;
+        console.warn("kajian vision design attempt failed", { model, pass, error: lastError });
+        if (/\bHTTP 503\b/i.test(lastError) && models.length > 1) break;
       }
-      const imgPart = (data.candidates?.[0]?.content?.parts ?? []).find((p) =>
-        Boolean(p.inlineData?.data),
-      );
-      if (!imgPart?.inlineData?.data) {
-        lastError = `${model}: returned no image data`;
-        continue;
-      }
-      const mime = imgPart.inlineData.mimeType || "image/png";
-      return {
-        bytes: fromBase64(imgPart.inlineData.data),
-        mime,
-        model,
-      };
-    } catch (error) {
-      lastError = error instanceof Error ? error.message : String(error);
     }
   }
-  return { bytes: null, mime: "image/png", error: lastError };
+  throw new DraftError(lastError);
+}
+
+const DAKWAH_VISION_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    bgPrompt: { type: "STRING" },
+    googleFonts: { type: "ARRAY", items: { type: "STRING" } },
+    lightMode: { type: "BOOLEAN" },
+    css: { type: "STRING" },
+    slidesHtml: { type: "ARRAY", items: { type: "STRING" } },
+  },
+  required: ["bgPrompt", "googleFonts", "lightMode", "css", "slidesHtml"],
+} as const;
+
+const DAKWAH_VISION_SYSTEM = `You are a senior Islamic editorial poster designer and CSS craftsperson for At-Tadzkirah TV.
+Study the attached reference da'wah poster image closely and reproduce its exact visual craft (font pairing, headline scale & layer treatment, accents/ribbons/cards/frames, color harmony, scrims, negative space) as clean HTML + CSS + Google Fonts for the NEW Indonesian da'wah draft JSON.
+
+WHAT TO REPLICATE FROM THE REFERENCE IMAGE:
+1. Typography & Fonts: Pick 1 to 3 Google Fonts in "googleFonts" (e.g. "Anton", "Plus Jakarta Sans:wght@400;600;800", "Playfair Display:wght@700;900", "Fraunces:opsz,wght@9..144,700..900", "Kaushan Script", "Caveat:wght@600;700", "Patrick Hand", "Cormorant Garamond:ital,wght@0,600;1,700", "Permanent Marker", "Bebas Neue") matching the exact character of the reference headline, subhead, and body! Local bundled fonts ('AmiriQuran', 'Jakarta', 'Fraunces', 'Anton', 'Bebas', 'Kaushan', 'Caveat', 'Signature') are also loaded.
+2. Graphic Effects & Color Palette: Reproduce diagonal split-sliced typography, two-tone stacked gradients, ghost stroke backdrops, tilted highlight ribbons/stickers, wooden plaque frames, clipboard notes, pill badges, subtle corner borders, and light/dark scrim polarity.
+3. Light/Dark Flag: Set "lightMode": true ONLY if the header and footer sit on a bright/light sky, cream paper, or pastel canvas where dark ink typography (#15201E) belongs; set false on dark moody photos.
+
+STRICT RULES:
+1. NEVER copy ANY old text, watermark, URL, handle, or brand logo from the reference image (e.g. "ukhuwah_anak_kuliah", "alfirqotunnajiyah", "DPS CLASS", "Daar Al Atsar", "santrikreative", "Akhwat Creative Project", "StorySifa", "irhayuu"). Render ONLY the new slides from the draft JSON.
+2. REQUIRED PLACEHOLDERS PER SLIDE: Each item in "slidesHtml" MUST contain ALL THREE placeholders verbatim EXACTLY ONCE:
+   - \`{{BG_LAYER}}\`: First element inside the slide (renders the atmospheric or seamless panoramic photo). Add your gradient/color overlay \`.scrim\` div right after \`{{BG_LAYER}}\` (z-index: 1) and put typography inside a z-index: 3 container (\`flex: 1; display: flex; flex-direction: column; justify-content: space-between; padding: 54px 68px 46px;\` on IG or extra vertical breathing room on 9:16 TikTok).
+   - \`{{HEADER_BRAND}}\`: Place once at top in header area.
+   - \`{{FOOTER_SOCIAL}}\`: Place once at bottom in footer area.
+3. CONTENT FIDELITY (render ALL content slides in "slidesHtml" in exact order):
+   - Always render every slide's exact \`headline\` (pair optional \`accent\` phrase above/inline just like a two-tone hero lockup).
+   - CAROUSEL COVER RULE: When format is "carousel", Slide 1 (cover) MUST keep natural Indonesian sentence case (\`text-transform: none;\`) — NEVER uppercase or Capitalize Each Word on the cover headline! Single-image posters may match the reference casing.
+   - CAROUSEL LAYOUT VARIETY: For multi-slide carousels, vary layout geometry cleanly across middle slides (e.g. asymmetric top/bottom split, left editorial bar, centered pulled quote, horizontal-ruled Arabic dalil showcase) while keeping the unified fonts and color palette from the reference!
+   - ARABIC & TRANSLATION: Whenever a slide has \`arabic\`, render the EXACT verbatim Arabic string inside \`<p class="dv-arab" dir="rtl">...</p>\` (font-family: 'AmiriQuran', serif; generous line-height 1.9). Render \`translation\` and \`body\` accurately (turn \`**phrase**\` into \`<strong class="dv-hl">phrase</strong>\`).
+   - CITATIONS: Whenever \`citation.ref\` is present, render it clearly (with optional \`citation.status\` badge).
+4. BOUNDARIES & SAFETY:
+   - Target slide box is \`.dv-ig\` (1080x1350) or \`.dv-tiktok\` (1080x1920) with \`overflow: hidden\`. Ensure generous spacing and \`data-fit data-min="20"\` inside containers where needed so text NEVER overflows or clips at the bottom.
+   - NO \`<script>\`, NO \`<iframe>\`, NO inline \`on*=\` handlers, NO \`http://\` or \`https://\` URLs anywhere inside \`slidesHtml\` or \`css\`.
+5. bgPrompt: Write ONE rich English photography prompt capturing ONLY the visual scene/lighting/palette/negative space matching the reference (adapted to the draft topic). For carousels, specify "wide seamless panoramic horizontal scene flowing left to right". Always end with: "photorealistic editorial photography, no text, no letters, no words, no numbers, no watermark, no logos, no UI cards, no people, no faces, no animals".`;
+
+/**
+ * Ask Gemini Vision to analyze a stored Dakwah reference poster image and compose
+ * dynamic HTML + CSS + Google Fonts + pure-photo bgPrompt for all content slides.
+ */
+export async function designDakwahFromReference(
+  env: Env,
+  draft: Draft,
+  referenceImage: { base64: string; mime: string },
+  ratio: Ratio,
+): Promise<DakwahVisionDesign> {
+  const models = modelChain(env);
+  const contentSlides =
+    draft.format === "carousel"
+      ? draft.slides.filter((s) => s.role !== "cta")
+      : draft.slides.slice(0, 1);
+  const dims = ratio === "tiktok" ? "1080x1920 (TikTok 9:16)" : "1080x1350 (Instagram 4:5)";
+
+  let lastError = "Could not design dakwah poster from reference";
+  let retryHint: string | undefined;
+
+  for (const model of models) {
+    for (let pass = 0; pass < 2; pass++) {
+      try {
+        const prompt =
+          `Target canvas: ${dims}.\n` +
+          `Format: ${draft.format}. Content slide count: ${contentSlides.length}.\n` +
+          (draft.format === "carousel"
+            ? "Note: Do NOT build a final CTA closing slide — render ONLY these content slides; the clean logo-only closing slide is added automatically.\n"
+            : "") +
+          `Draft JSON to render verbatim:\n${JSON.stringify({ topic: draft.topic, format: draft.format, slides: contentSlides })}` +
+          (retryHint ? `\n\nPREVIOUS ATTEMPT FAILED VALIDATION: ${retryHint}. Fix this strictly.` : "");
+
+        const body: Record<string, unknown> = {
+          systemInstruction: { parts: [{ text: DAKWAH_VISION_SYSTEM }] },
+          contents: [
+            {
+              role: "user",
+              parts: [
+                { inlineData: { mimeType: referenceImage.mime, data: referenceImage.base64 } },
+                { text: prompt },
+              ],
+            },
+          ],
+          generationConfig: {
+            temperature: 0.45,
+            maxOutputTokens: 24576,
+            responseMimeType: "application/json",
+            responseSchema: DAKWAH_VISION_SCHEMA,
+            thinkingConfig: { thinkingLevel: "minimal" },
+          },
+        };
+        let { res, data } = await sendWithRotation(model, env, body);
+        if (res.status === 400 && /thinking/i.test(data.error?.message ?? "")) {
+          delete (body.generationConfig as Record<string, unknown>).thinkingConfig;
+          ({ res, data } = await sendWithRotation(model, env, body));
+        }
+        if (!res.ok) {
+          throw new Error(`${model}: HTTP ${res.status} ${data.error?.message ?? ""}`.trim());
+        }
+
+        const text = (data.candidates?.[0]?.content?.parts ?? [])
+          .filter((part) => !(part as { thought?: boolean }).thought)
+          .map((part) => part.text ?? "")
+          .join("");
+        const parsed = JSON.parse(text) as Partial<DakwahVisionDesign>;
+        const design: DakwahVisionDesign = {
+          bgPrompt: clean(parsed.bgPrompt),
+          googleFonts: Array.isArray(parsed.googleFonts)
+            ? parsed.googleFonts.map((f) => String(f).trim()).filter(Boolean).slice(0, 4)
+            : [],
+          lightMode: Boolean(parsed.lightMode),
+          css: typeof parsed.css === "string" ? parsed.css.trim() : "",
+          slidesHtml: Array.isArray(parsed.slidesHtml)
+            ? parsed.slidesHtml.map((s) => String(s).trim())
+            : [],
+        };
+        validateDakwahDesign(design, contentSlides);
+        return design;
+      } catch (error) {
+        lastError = error instanceof Error ? error.message : String(error);
+        retryHint = lastError;
+        console.warn("dakwah vision design attempt failed", { model, pass, error: lastError });
+        if (/\bHTTP 503\b/i.test(lastError) && models.length > 1) break;
+      }
+    }
+  }
+  throw new DraftError(lastError);
 }

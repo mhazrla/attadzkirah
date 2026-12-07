@@ -1,4 +1,4 @@
-import { BASE_CSS, FONT_STACK, FIT_SCRIPT, PRESET_DESIGNS } from "./styles";
+import { BASE_CSS, FONT_STACK, FIT_SCRIPT, isVisionStyleId, PRESET_DESIGNS } from "./styles";
 import { esc } from "./text";
 import type { Citation, DesignSpec, Draft, FontChoice, Ratio, Slide, SlidePlacement, StyleId } from "./types";
 
@@ -517,7 +517,7 @@ function renderRatioSlides(
 
 export function buildPage(input: BuildInput): BuiltPage {
   const total = input.draft.slides.length;
-  const fallback = PRESET_DESIGNS[input.style];
+  const fallback = isVisionStyleId(input.style) ? PRESET_DESIGNS.scriptmix : PRESET_DESIGNS[input.style];
   const design = input.draft.design ?? fallback;
   const firstBg = bgFor(input.draft.slides[0]!, 0, input);
   const allSameBg =

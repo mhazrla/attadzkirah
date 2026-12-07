@@ -10,12 +10,13 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { citationLine, parseQuranRef, verifyDraft } from "../worker/src/dalil";
 import { FALLBACK_RANDOM_TOPICS, hasCorruptArabic, KAJIAN_DEFAULTS, normalizeDesign, normalizeKajianPoster, parseApiKeys, sanitizeArabic, splitPlaceholder, validateCaptionCommentary, validateDalilPresence } from "../worker/src/gemini";
+import { assembleDakwahVisionHtml, validateDakwahDesign, type DakwahVisionDesign } from "../worker/src/dakwah-vision";
 import { inferHijriDate } from "../worker/src/hijri";
-import { buildKajianPosterPrompt, KAJIAN_LOGOS_STRIP_PATH, KAJIAN_STYLE_IDS } from "../worker/src/kajian";
+import { assembleKajianHtml, buildFallbackKajianDesign, buildGoogleFontsLink, KAJIAN_STYLE_IDS, validateKajianDesign } from "../worker/src/kajian";
 import { parseHfTokens } from "../worker/src/render";
 import { buildPage } from "../worker/src/slides";
 import { formatAutopostSchedule, parseAutopostSchedule, shouldRunAutopost } from "../worker/src/schedule";
-import { STYLE_IDS } from "../worker/src/styles";
+import { CLASSIC_STYLE_IDS, STYLE_IDS, VISION_STYLE_IDS } from "../worker/src/styles";
 import { clean, esc } from "../worker/src/text";
 import type { Env } from "../worker/src/env";
 import type { Draft, Slide } from "../worker/src/types";
@@ -434,23 +435,23 @@ async function main(): Promise<void> {
   check("buildPage: dalil renders styled headline instead of Dalil label", !page.html.includes('<p class="label">Dalil</p>'));
   check("buildPage: style class applied", page.html.includes("s-scriptmix"));
   check("buildPage: adaptive placement class applied", page.html.includes("pos-bottom-left"));
-  const editorialPage = buildPage({
+  const cardstockPage = buildPage({
     draft: draftWith(slides),
-    style: "editorial",
+    style: "cardstock",
     backgrounds: {},
     fonts,
     logos,
   });
-  check("buildPage: editorial style uses editorial-panel archetype", editorialPage.html.includes("arch-editorial-panel"));
+  check("buildPage: cardstock style uses paper-card archetype", cardstockPage.html.includes("arch-paper-card"));
   const panoPage = buildPage({
     draft: draftWith(slides),
-    style: "editorial",
+    style: "scriptmix",
     backgrounds: { cover: "data:image/png;base64,AA==", panoramic: "data:image/png;base64,PANO==" },
     fonts,
     logos,
   });
   check(
-    "buildPage: editorial carousel pans background seamlessly across slides",
+    "buildPage: carousel pans background seamlessly across slides",
     panoPage.html.includes("is-pano") &&
       panoPage.html.includes("bg-strip") &&
       panoPage.html.includes(`width:${slides.length * 1080}px`) &&
@@ -512,14 +513,14 @@ async function main(): Promise<void> {
       !ctaSection.includes("<span>TT ") &&
       !ctaSection.includes("<span>YT "),
   );
-  const storyPage = buildPage({
+  const sepiaPage = buildPage({
     draft: draftWith(slides),
-    style: "storytelling",
+    style: "sepia",
     backgrounds: {},
     fonts,
     logos,
   });
-  check("buildPage: storytelling style class applied", storyPage.html.includes("s-storytelling"));
+  check("buildPage: sepia style class applied", sepiaPage.html.includes("s-sepia"));
   check("buildPage: wordmark image removed", !page.html.includes("class=\"wordmark\""));
   const quoteWithArabic = buildPage({
     draft: draftWith([
@@ -533,7 +534,7 @@ async function main(): Promise<void> {
         citation: { type: "kitab", ref: "Al-Wabil ash-Shoyyib", status: "Mutiara Salaf" },
       },
     ]),
-    style: "storytelling",
+    style: "sepia",
     backgrounds: {},
     fonts,
     logos,
@@ -577,13 +578,129 @@ async function main(): Promise<void> {
     logos,
   });
   check("buildPage: perSlide applies background to poin slide", perSlidePage.html.includes("data:image/png;base64,POIN"));
-  equal("styles: 29 styles registered", STYLE_IDS.length, 29);
-  for (const style of STYLE_IDS) {
+  equal("styles: 14 classic + 19 vision = 33 styles registered", STYLE_IDS.length, 33);
+  equal("styles: 14 classic styles", CLASSIC_STYLE_IDS.length, 14);
+  equal("styles: 19 vision reference styles", VISION_STYLE_IDS.length, 19);
+
+  const dakwahJpgs = (await readdir(join(publicDir, "styles"))).filter((f) => f.endsWith(".jpg"));
+  equal(
+    "styles: exact 33 JPEGs on disk (15 removed styles deleted, 19 refs added)",
+    dakwahJpgs.slice().sort(),
+    STYLE_IDS.map((id) => `${id}.jpg`).sort(),
+  );
+  for (const style of CLASSIC_STYLE_IDS) {
     const built = buildPage({ draft: draftWith(slides.slice(0, 2)), style, backgrounds: {}, fonts, logos });
     check(`styles: ${style} renders class`, built.html.includes(`s-${style}`));
     const thumb = await readFile(join(publicDir, "styles", `${style}.jpg`));
     check(`styles: ${style} thumbnail exists`, thumb.byteLength > 5_000);
   }
+  for (const style of VISION_STYLE_IDS) {
+    const refBuf = await readFile(join(publicDir, "styles", `${style}.jpg`));
+    check(`styles(vision): ${style} original reference JPEG exists`, refBuf.byteLength > 20_000);
+  }
+
+  // --- Dakwah Hybrid AI Vision validator & assembler ---------------------
+  const dvContentSlides: Slide[] = [
+    {
+      role: "cover",
+      headline: "Hati tenang saat masalah datang",
+      sub: "Refleksi untuk jiwa yang lelah",
+    },
+    {
+      role: "dalil",
+      headline: "Ingat Allah Hati Tenang",
+      arabic: "أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ",
+      translation: "Ingatlah, hanya dengan mengingat Allah hati menjadi **tenteram**.",
+      citation: { type: "quran", ref: "QS. Ar-Ra'd: 28" },
+    },
+  ];
+  const validDvDesign: DakwahVisionDesign = {
+    bgPrompt: "misty pine forest under pale overcast sky, photorealistic photography, no text",
+    googleFonts: ["Plus Jakarta Sans:wght@600;800", "Playfair Display:wght@700"],
+    lightMode: true,
+    css: ".dv-wrap{position:relative;z-index:2;flex:1;display:flex;flex-direction:column;justify-content:space-between;padding:52px}",
+    slidesHtml: [
+      `{{BG_LAYER}}<div class="dv-wrap">{{HEADER_BRAND}}<h1>Hati tenang saat masalah datang</h1>{{FOOTER_SOCIAL}}</div>`,
+      `{{BG_LAYER}}<div class="dv-wrap">{{HEADER_BRAND}}<h2>Ingat Allah Hati Tenang</h2><p class="dv-arab" dir="rtl">أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ</p><p>QS. Ar-Ra'd: 28</p>{{FOOTER_SOCIAL}}</div>`,
+    ],
+  };
+  const throwsDv = (d: DakwahVisionDesign, cs: Slide[]): boolean => {
+    try {
+      validateDakwahDesign(d, cs);
+      return false;
+    } catch {
+      return true;
+    }
+  };
+  check("dakwahVision: valid 2-slide design passes validator", !throwsDv(validDvDesign, dvContentSlides));
+  check(
+    "dakwahVision: rejects missing {{BG_LAYER}}",
+    throwsDv(
+      { ...validDvDesign, slidesHtml: [validDvDesign.slidesHtml[0]!.replace("{{BG_LAYER}}", ""), validDvDesign.slidesHtml[1]!] },
+      dvContentSlides,
+    ),
+  );
+  check(
+    "dakwahVision: rejects duplicate {{HEADER_BRAND}}",
+    throwsDv(
+      { ...validDvDesign, slidesHtml: [`${validDvDesign.slidesHtml[0]!}{{HEADER_BRAND}}`, validDvDesign.slidesHtml[1]!] },
+      dvContentSlides,
+    ),
+  );
+  check(
+    "dakwahVision: rejects missing Arabic text on dalil slide",
+    throwsDv(
+      { ...validDvDesign, slidesHtml: [validDvDesign.slidesHtml[0]!, validDvDesign.slidesHtml[1]!.replace("أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ", "")] },
+      dvContentSlides,
+    ),
+  );
+  check(
+    "dakwahVision: rejects missing citation ref",
+    throwsDv(
+      { ...validDvDesign, slidesHtml: [validDvDesign.slidesHtml[0]!, validDvDesign.slidesHtml[1]!.replace("QS. Ar-Ra'd: 28", "")] },
+      dvContentSlides,
+    ),
+  );
+  check(
+    "dakwahVision: rejects unsafe <script> or external URL",
+    throwsDv({ ...validDvDesign, css: `${validDvDesign.css} .x{background:url(https://evil.test/x.png)}` }, dvContentSlides) &&
+      throwsDv({ ...validDvDesign, slidesHtml: [`${validDvDesign.slidesHtml[0]!}<script>1</script>`, validDvDesign.slidesHtml[1]!] }, dvContentSlides),
+  );
+
+  const builtDvCarousel = assembleDakwahVisionHtml({
+    draft: draftWith(dvContentSlides, "carousel"),
+    design: validDvDesign,
+    ratio: "ig",
+    bgDataUrl: "data:image/jpeg;base64,DVPANO",
+    fonts,
+    logos,
+  });
+  equal("dakwahAssemble(carousel): outputs 2 content + 1 CTA target", builtDvCarousel.targets.length, 3);
+  check(
+    "dakwahAssemble(carousel): includes Google Fonts link + light mode + panoramic strip",
+    builtDvCarousel.html.includes("fonts.googleapis.com/css2?family=Plus+Jakarta+Sans") &&
+      builtDvCarousel.html.includes("dv-light") &&
+      builtDvCarousel.html.includes("dv-pano") &&
+      builtDvCarousel.html.includes("dv-strip") &&
+      builtDvCarousel.html.includes("data:image/jpeg;base64,DVPANO"),
+  );
+  check(
+    "dakwahAssemble(carousel): auto CTA slide has clean logo + handles without spam copy",
+    builtDvCarousel.html.includes("dv-cta-clean") &&
+      builtDvCarousel.html.includes("dv-cta-logo") &&
+      !builtDvCarousel.html.includes("Jika pengingat ini"),
+  );
+
+  const builtDvSingle = assembleDakwahVisionHtml({
+    draft: draftWith([dvContentSlides[1]!], "single"),
+    design: { ...validDvDesign, slidesHtml: [validDvDesign.slidesHtml[1]!] },
+    ratio: "tiktok",
+    bgDataUrl: "data:image/jpeg;base64,DVSINGLE",
+    fonts,
+    logos,
+  });
+  equal("dakwahAssemble(single): outputs exact 1 target", builtDvSingle.targets.length, 1);
+  check("dakwahAssemble(single): uses 9:16 dv-tiktok without panorama strip", builtDvSingle.html.includes("dv-tiktok") && !builtDvSingle.html.includes('class="dv-pano"'));
 
   // --- AI design spec & safety ---------------------------------------------
   const customDesign = normalizeDesign({
@@ -714,42 +831,121 @@ async function main(): Promise<void> {
   });
   equal("kajianOverride: custom venue without address leaves address empty", venueNoAddr.address, undefined);
 
-  const stripBuf = await readFile(join(publicDir, KAJIAN_LOGOS_STRIP_PATH.replace(/^\/a\//, "")));
-  check("kajian: brand/kajian-logos-strip.png exists", stripBuf.byteLength > 5_000);
-
   const thumbFiles = (await readdir(join(publicDir, "kajian-styles"))).filter((f) => f.endsWith(".jpg"));
-  const expectedFiles = [
-    ...KAJIAN_STYLE_IDS.map((id) => `${id}.jpg`),
-    ...KAJIAN_STYLE_IDS.map((id) => `ref-${id}.jpg`),
-  ].sort();
+  const expectedFiles = KAJIAN_STYLE_IDS.map((id) => `${id}.jpg`).sort();
   equal(
-    "kajian: exact 12 full + 12 compact reference JPEGs on disk",
+    "kajian: exact 12 original reference JPEGs on disk (no leftover ref-* or old styles)",
     thumbFiles.slice().sort(),
     expectedFiles,
   );
 
   for (const kStyle of KAJIAN_STYLE_IDS) {
     const fullRef = await readFile(join(publicDir, "kajian-styles", `${kStyle}.jpg`));
-    const compactRef = await readFile(join(publicDir, "kajian-styles", `ref-${kStyle}.jpg`));
     check(`kajian: ${kStyle} original reference JPEG exists`, fullRef.byteLength > 20_000);
-    check(`kajian: ${kStyle} compact FLUX.2 reference JPEG exists`, compactRef.byteLength > 5_000);
   }
 
-  const promptIg = buildKajianPosterPrompt(sampleKajian, "ig");
-  check("kajianPrompt(ig): uses 4:5 Instagram proportions", promptIg.includes("4:5 vertical Instagram"));
-  check("kajianPrompt(ig): uses Image 0 design reference rule", promptIg.includes("Use Image 0 strictly as the art-direction"));
-  check("kajianPrompt(ig): forbids keeping old text/logos from reference", promptIg.includes("NEVER copy or keep ANY old text"));
-  check("kajianPrompt(ig): includes Image 1 all 4 branding logos rule", promptIg.includes("ALL 4 branding logos shown in Image 1"));
-  check("kajianPrompt(ig): includes speaker & Arabic honorific", promptIg.includes("Sultan Hasanuddin, Lc.") && promptIg.includes("حفظه الله تعالى"));
-  check("kajianPrompt(ig): includes date, hijri & time", promptIg.includes("Selasa, 1 Desember 2026") && promptIg.includes("22 Jumadil Akhir 1448 H") && promptIg.includes("Ba'da Maghrib"));
-  check("kajianPrompt(ig): includes mosque & location", promptIg.includes("Masjid Jami At-Tadzkirah") && promptIg.includes("Cibarusah"));
-  check("kajianPrompt(ig): includes info donasi", promptIg.includes("BSI 721-936-8687"));
-  check("kajianPrompt(ig): includes call center", promptIg.includes("0812-1010-0616"));
-  check("kajianPrompt(ig): includes 4 social icons & handle", promptIg.includes("TikTok, Instagram, Facebook, and YouTube icons") && promptIg.includes("@at-tadzkirahtv"));
+  // --- Hybrid Vision Google Fonts + Validator + Assembler ----------------
+  equal(
+    "kajianFonts: sanitizes and limits Google Fonts to 4 families",
+    buildGoogleFontsLink([
+      "Fraunces:wght@700;900",
+      "bad\"font<script>",
+      "Montserrat:wght@600;800",
+      "Sacramento",
+      "Anton",
+      "Caveat",
+    ]),
+    `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@700;900&family=Montserrat:wght@600;800&family=Sacramento&family=Anton&display=swap" />`,
+  );
+  equal("kajianFonts: returns empty string when none valid", buildGoogleFontsLink(["<script>alert(1)</script>"]), "");
 
-  const promptTiktokPhoto = buildKajianPosterPrompt(sampleKajian, "tiktok", { hasUserPhoto: true });
-  check("kajianPrompt(tiktok): uses 9:16 proportions", promptTiktokPhoto.includes("9:16 tall vertical TikTok"));
-  check("kajianPrompt(tiktok): instructs Image 2 integration when user photo provided", promptTiktokPhoto.includes("Integrate Image 2 cleanly"));
+  const throwsDesign = (d: ReturnType<typeof buildFallbackKajianDesign>): boolean => {
+    try {
+      validateKajianDesign(d, sampleKajian);
+      return false;
+    } catch {
+      return true;
+    }
+  };
+  const fbIg = buildFallbackKajianDesign(sampleKajian, "ig");
+  const fbTk = buildFallbackKajianDesign(sampleKajian, "tiktok");
+  check("kajianDesign: fallback IG design passes validator", !throwsDesign(fbIg));
+  check("kajianDesign: fallback TikTok design passes validator", !throwsDesign(fbTk));
+  check(
+    "kajianDesign: rejects missing {{BRAND_LOGOS}}",
+    throwsDesign({ ...fbIg, html: fbIg.html.replace("{{BRAND_LOGOS}}", "") }),
+  );
+  check(
+    "kajianDesign: rejects duplicate {{BRAND_LOGOS}}",
+    throwsDesign({ ...fbIg, html: `${fbIg.html}{{BRAND_LOGOS}}` }),
+  );
+  check(
+    "kajianDesign: rejects missing {{SOCIAL_ROW}}",
+    throwsDesign({ ...fbIg, html: fbIg.html.replace("{{SOCIAL_ROW}}", "") }),
+  );
+  check(
+    "kajianDesign: rejects missing {{BG_URL}}",
+    throwsDesign({ ...fbIg, css: fbIg.css.replace("{{BG_URL}}", "") }),
+  );
+  check(
+    "kajianDesign: rejects missing donation account number",
+    throwsDesign({ ...fbIg, html: fbIg.html.replace("721-936-8687", "000") }),
+  );
+  check(
+    "kajianDesign: rejects missing call center number",
+    throwsDesign({ ...fbIg, html: fbIg.html.replace("0812-1010-0616", "000") }),
+  );
+  check(
+    "kajianDesign: rejects unsafe <script> or external URL",
+    throwsDesign({ ...fbIg, html: `${fbIg.html}<script>x()</script>` }) &&
+      throwsDesign({ ...fbIg, css: `${fbIg.css} .x{background:url(https://evil.test/x.png)}` }),
+  );
+
+  const visionSample = {
+    ...fbIg,
+    googleFonts: ["Playfair Display:wght@700;900"],
+  };
+  const builtIg = assembleKajianHtml({
+    poster: sampleKajian,
+    design: visionSample,
+    ratio: "ig",
+    bgDataUrl: "data:image/jpeg;base64,AIFOTOBG",
+    fonts,
+    partnerLogos: [
+      "data:image/png;base64,LOGO0",
+      "data:image/png;base64,LOGO1",
+      "data:image/png;base64,LOGO2",
+      "data:image/png;base64,LOGO3",
+    ],
+    bismillahIcon: "data:image/png;base64,BIS",
+  });
+  check("kajianAssemble(ig): embeds Google Fonts link", builtIg.html.includes("fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900"));
+  check("kajianAssemble(ig): renders 1080x1350 ig class", builtIg.html.includes('class="kj-canvas kj-ig"') && builtIg.selector.name === "kajian-ig-4x5.png");
+  check("kajianAssemble(ig): injects background data URL", builtIg.html.includes("data:image/jpeg;base64,AIFOTOBG"));
+  equal("kajianAssemble(ig): renders logo strip exactly once", (builtIg.html.match(/class="kj-brand-logos"/g) ?? []).length, 1);
+  check(
+    "kajianAssemble(ig): includes all 4 real branding logos",
+    builtIg.html.includes("LOGO0") && builtIg.html.includes("LOGO1") && builtIg.html.includes("LOGO2") && builtIg.html.includes("LOGO3"),
+  );
+  check(
+    "kajianAssemble(ig): includes 4 circular social icons & handle",
+    builtIg.html.includes("soc-tt") &&
+      builtIg.html.includes("soc-ig") &&
+      builtIg.html.includes("soc-fb") &&
+      builtIg.html.includes("soc-yt") &&
+      builtIg.html.includes("@at-tadzkirahtv"),
+  );
+
+  const builtTk = assembleKajianHtml({
+    poster: sampleKajian,
+    design: fbTk,
+    ratio: "tiktok",
+    bgDataUrl: "data:image/jpeg;base64,AIFOTOBG",
+    fonts,
+    partnerLogos: ["data:image/png;base64,LOGO0"],
+    bismillahIcon: "data:image/png;base64,BIS",
+  });
+  check("kajianAssemble(tiktok): renders 1080x1920 tiktok class", builtTk.html.includes('class="kj-canvas kj-tiktok"') && builtTk.selector.name === "kajian-tiktok-9x16.png");
 
   // --- Arabic sanitization & random topics ---------------------------------
   equal(

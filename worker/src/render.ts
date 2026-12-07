@@ -1,6 +1,5 @@
 import puppeteer from "@cloudflare/puppeteer";
 import { dataUrl, toBase64, type Env } from "./env";
-import type { Ratio } from "./types";
 
 export interface Shot {
   name: string;
@@ -129,84 +128,6 @@ export async function generateBackground(
   return { dataUrl: null, error: cfError };
 }
 
-function decodeBase64Bytes(base64: string): Uint8Array {
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
-}
-
-function detectBytesMime(bytes: Uint8Array): string {
-  if (bytes[0] === 0xff && bytes[1] === 0xd8) return "image/jpeg";
-  if (bytes[0] === 0x89 && bytes[1] === 0x50) return "image/png";
-  return "image/png";
-}
-
-/**
- * Fallback multi-reference Kajian poster generation using Cloudflare Workers AI
- * FLUX.2 models (`flux-2-klein-9b` -> `flux-2-klein-4b` -> `flux-2-dev`).
- */
-export async function generateKajianWithFlux2(
-  env: Env,
-  prompt: string,
-  refImages: Array<{ bytes: Uint8Array; mime: string; name: string }>,
-  ratio: Ratio,
-): Promise<{ bytes: Uint8Array | null; mime: string; model?: string; error?: string }> {
-  const models = [
-    "@cf/black-forest-labs/flux-2-klein-9b",
-    "@cf/black-forest-labs/flux-2-klein-4b",
-    "@cf/black-forest-labs/flux-2-dev",
-  ] as const;
-  const width = ratio === "tiktok" ? "768" : "832";
-  const height = ratio === "tiktok" ? "1360" : "1040";
-  let lastError = "Cloudflare FLUX.2 generation failed";
-
-  for (const model of models) {
-    try {
-      const form = new FormData();
-      form.append("prompt", prompt);
-      form.append("width", width);
-      form.append("height", height);
-      refImages.slice(0, 4).forEach((img, i) => {
-        form.append(`input_image_${i}`, new Blob([img.bytes], { type: img.mime }), img.name);
-      });
-      const formResponse = new Response(form);
-      const result: unknown = await env.AI.run(
-        model as never,
-        {
-          multipart: {
-            body: formResponse.body!,
-            contentType: formResponse.headers.get("content-type") ?? "multipart/form-data",
-          },
-        } as never,
-      );
-
-      let bytes: Uint8Array | null = null;
-      if (result instanceof Uint8Array) {
-        bytes = result;
-      } else if (result instanceof ArrayBuffer) {
-        bytes = new Uint8Array(result);
-      } else if (result && typeof result === "object" && "image" in result) {
-        const candidate = (result as { image?: unknown }).image;
-        if (typeof candidate === "string" && candidate.length > 0) {
-          bytes = decodeBase64Bytes(candidate);
-        } else if (candidate instanceof Uint8Array) {
-          bytes = candidate;
-        }
-      }
-      if (bytes && bytes.byteLength > 0) {
-        return { bytes, mime: detectBytesMime(bytes), model };
-      }
-      lastError = `${model}: empty image response`;
-    } catch (error) {
-      lastError = `${model}: ${error instanceof Error ? error.message : String(error)}`;
-    }
-  }
-  return { bytes: null, mime: "image/png", error: lastError };
-}
-
 export interface RenderResult {
   shots: Shot[];
   browserMs: number;
@@ -228,7 +149,7 @@ export async function renderSlides(
     const page = await browser.newPage();
     await page.setViewport({ width: 1080, height: 1920, deviceScaleFactor: 1 });
     await page.setContent(html, { waitUntil: "load", timeout: 60_000 });
-    await page.evaluate("document.fonts.ready.then(() => true)");
+    await page.evaluate("Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 8000))])");
     await page.evaluate("new Promise((r) => requestAnimationFrame(() => r(true)))");
 
     const shots: Shot[] = [];
