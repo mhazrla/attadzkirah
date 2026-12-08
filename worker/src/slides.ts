@@ -64,13 +64,13 @@ export interface BuiltPage {
 }
 
 const HL_SIZE: Record<FontChoice, number> = {
-  bebas: 128,
-  anton: 112,
-  jakarta: 98,
-  fraunces: 94,
-  caveat: 118,
-  kaushan: 110,
-  signature: 126,
+  bebas: 104,
+  anton: 92,
+  jakarta: 80,
+  fraunces: 78,
+  caveat: 96,
+  kaushan: 90,
+  signature: 102,
 };
 
 const HL_SPACING: Record<DesignSpec["letterSpacing"], string> = {
@@ -273,7 +273,7 @@ function designVars(
     `--main-font:${FONT_STACK[design.mainFont] ?? FONT_STACK[fallback.mainFont]}`,
     `--accent-font:${FONT_STACK[design.accentFont] ?? FONT_STACK[fallback.accentFont]}`,
     `--accent-tilt:${tilt}deg`,
-    `--hl-size:${size}px`,
+    `--hl-size:${Math.min(size,96)}px`,
     `--hl-spacing:${HL_SPACING[design.letterSpacing] ?? "0em"}`,
     `--hl-transform:${design.uppercase ? "uppercase" : "none"}`,
   ].filter(Boolean).join(";");

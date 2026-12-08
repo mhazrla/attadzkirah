@@ -177,6 +177,7 @@ export async function renderSlides(
     await page.setViewport({ width: 1080, height: 1920, deviceScaleFactor: 1 });
     await page.setContent(html, { waitUntil: "load", timeout: 60_000 });
     await page.evaluate("Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 8000))])");
+    await page.evaluate("window.__attDakwahType && window.__attDakwahType()");
     if (!inspection || inspection.some(i=>i.classicAutoFit)) await page.evaluate("window.__attAutoFit && window.__attAutoFit()");
     const fitIssues = inspection ? await page.evaluate(`(${KAJIAN_TITLE_FIT_SCRIPT})(${JSON.stringify(inspection)})`) as string[] : [];
     const issues = inspection ? [...fitIssues,...await page.evaluate(`(${VISION_INSPECTION_SCRIPT})(${JSON.stringify(inspection)})`) as string[]] : [];

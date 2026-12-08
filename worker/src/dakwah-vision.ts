@@ -174,6 +174,22 @@ body{font-family:'Jakarta',system-ui,sans-serif;-webkit-font-smoothing:antialias
 .dv-cta-foot{justify-content:center}
 `;
 
+const DAKWAH_TYPE_SCRIPT = `window.__attDakwahType=()=>{
+  for(const root of document.querySelectorAll('.dv-slide:not(.dv-cta-clean)')){
+    const sizes=[];
+    for(const el of root.querySelectorAll('*')){
+      if(!(el instanceof HTMLElement)||el.closest('.dv-head,.dv-foot,.dv-bg'))continue;
+      const semantic='[data-dakwah-type],h1,h2,h3,.dv-arab';
+      if(!el.matches(semantic)&&!Array.from(el.childNodes).some(n=>n.nodeType===3&&n.textContent.trim()))continue;
+      const role=el.closest(semantic);
+      const kind=role?.getAttribute('data-dakwah-type')||(/H[12]/.test(role?.tagName||'')?'headline':role?.matches('.dv-arab')?'arabic':role?.tagName==='H3'?'subtitle':'body');
+      const cap=({headline:96,accent:64,subtitle:28,body:32,arabic:50,source:24})[kind]||32;
+      sizes.push([el,Math.min(parseFloat(getComputedStyle(el).fontSize),cap)]);
+    }
+    for(const [el,size] of sizes)el.style.setProperty('font-size',size+'px','important');
+  }
+};window.__attDakwahType();`;
+
 /** Assemble complete self-contained HTML for all Dakwah AI-Vision slides (single or carousel). */
 export function assembleDakwahVisionHtml(input: {
   draft: Draft;
@@ -242,6 +258,7 @@ ${gfontsLink}
 </head>
 <body>
 ${sections.join("\n")}
+<script>${DAKWAH_TYPE_SCRIPT}</script>
 </body>
 </html>`;
 

@@ -6,6 +6,7 @@ import { analyzeReferenceComposition, describeReferencePlate, parseComposition, 
 import { designDakwahFromReference } from '../worker/src/gemini';
 import { VISION_INSPECTION_SCRIPT, KAJIAN_TITLE_FIT_SCRIPT, kajianTitleFit, referenceAnchors } from '../worker/src/vision-inspection';
 import { mkdir, writeFile } from 'node:fs/promises';
+import {assembleDakwahVisionHtml} from '../worker/src/dakwah-vision';
 
 const ok = { matchesComposition:true, matchesTypography:true, readable:true, contentFits:true, issues:[] };
 const frame = { name:'ig-01.png', bytes:new Uint8Array([1]) };
@@ -97,4 +98,5 @@ new Function(`return (${VISION_INSPECTION_SCRIPT});`);
 await mkdir('preview',{recursive:true});
 await writeFile('preview/vision-inspection.js',VISION_INSPECTION_SCRIPT);
 await writeFile('preview/kajian-title-fit.js',KAJIAN_TITLE_FIT_SCRIPT);
+await writeFile('preview/dakwah-type.html',assembleDakwahVisionHtml({draft:{topic:'Menjaga Hati',angle:'',format:'single',slides:[{role:'cover',headline:'Menjaga Hati'}],caption_ig:'',caption_tiktok:'',hashtags:[]},design:{bgPrompt:'Plain',googleFonts:[],css:'.title{position:absolute;left:80px;top:140px;width:900px;font:180px/1.15 sans-serif}.title span{font-size:220px}.copy{position:absolute;left:80px;top:500px;font:64px/1.4 sans-serif}.dv-arab{position:absolute;left:80px;top:700px;font-size:90px}.small{position:absolute;left:80px;top:950px;font-size:24px}.dv-head{position:absolute;top:40px;left:80px}.dv-foot{position:absolute;bottom:40px;left:80px}',slidesHtml:['{{BG_LAYER}}{{HEADER_BRAND}}<h1 class="title">Menjaga <span>Hati</span></h1><p class="copy">Tetap tenang dan bersabar.</p><p class="dv-arab">الحمد لله</p><p class="small">Teks yang sudah proporsional.</p>{{FOOTER_SOCIAL}}']},ratio:'ig',bgDataUrl:'',fonts:{arabic:'',latin:'',display:'',condensed:'',impact:'',script:'',brush:'',hand:'',signature:''},logos:{icon:''}}).html);
 console.log('Reference workflow checks passed.');

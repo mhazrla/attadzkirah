@@ -732,7 +732,7 @@ export async function runJob(
         },
         review:async(composition,rendered)=>{
           await status('Comparing every rendered slide with the original reference...');
-          return reviewReferenceRender(env,reference,composition,rendered,verified);
+          return reviewReferenceRender(env,reference,composition,rendered,verified,{restrainedType:true});
         },
         onAttempt:async attempt=>{reviews.push(attempt);await patch({visionReview:[...reviews]});},
       });

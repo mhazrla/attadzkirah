@@ -28,6 +28,9 @@ async def main():
             output=name+'-'+selector.split('"')[1] if 'data-slide' in selector else name
             if issues:await page.locator(selector).screenshot(path=str(ROOT/f'preview/capacity/{output}-failed.png'))
             assert not issues,(name,issues)
+            if name=='dakwah':
+                assert await page.locator(selector+' .headline').evaluate('(el)=>parseFloat(getComputedStyle(el).fontSize)')<=96,'Dakwah auto-fit must not enlarge the restrained title'
+                assert await page.locator(selector+' .body').evaluate('(el)=>parseFloat(getComputedStyle(el).fontSize)')<=30,'Dakwah auto-fit must not enlarge body copy to fill empty space'
             if name=='kajian':assert await page.locator('.kj-logo-img').count()==4
             await page.locator(selector).screenshot(path=str(ROOT/f'preview/capacity/{output}.png'))
         await browser.close()

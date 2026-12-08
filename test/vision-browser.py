@@ -34,7 +34,18 @@ async def main():
             assert geometry['sw']<=geometry['w']+1 and geometry['sh']<=geometry['h']+1,(title,geometry)
             sizes.append(geometry['size'])
         assert sizes[0]>100 and sizes[0]>sizes[1],sizes
+        await page.set_content((pathlib.Path(__file__).resolve().parent.parent/'preview/dakwah-type.html').read_text(encoding='utf8'))
+        await page.evaluate('window.__attDakwahType&&window.__attDakwahType()')
+        for selector,limit in [('h1',96),('h1 span',96),('.copy',32),('.dv-arab',50)]:
+            actual=await page.locator(selector).evaluate('(el)=>parseFloat(getComputedStyle(el).fontSize)')
+            assert actual<=limit,(selector,actual,limit)
+        assert await page.locator('.small').evaluate('(el)=>getComputedStyle(el).fontSize')=='24px'
+        assert await page.locator('.dv-head-name').evaluate('(el)=>getComputedStyle(el).fontSize')=='15px'
+        assert await page.locator('h1').evaluate('(el)=>el.offsetLeft')==80
+        await page.evaluate('window.__attDakwahType&&window.__attDakwahType()')
+        assert await page.locator('h1').evaluate('(el)=>getComputedStyle(el).fontSize')=='96px','Repeated rendering must not keep shrinking type'
+        await page.locator('.dv-slide').screenshot(path='preview/dakwah-type.png')
         await browser.close()
-    print(f'{len(cases)+3} Chromium source-fidelity and title-fit checks passed.')
+    print(f'{len(cases)+3} Chromium source-fidelity/title-fit cases and restrained Dakwah typography checks passed.')
 
 asyncio.run(main())

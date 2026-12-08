@@ -1,7 +1,5 @@
 /**
- * Bidirectional typography auto-fit script injected into Kajian and Dakwah HTML pages.
- * Automatically scales headlines and content text UP to fill unused layout space boldly
- * and scales text DOWN on overflow so nothing ever clips.
+ * Classic Dakwah shrinks only on overflow; Kajian retains its existing fit behavior.
  * Zero-dependency module exporting plain browser JS via `AUTO_FIT_SCRIPT`.
  */
 export const AUTO_FIT_SCRIPT = `
@@ -182,56 +180,7 @@ export const AUTO_FIT_SCRIPT = `
       items.forEach((el) => saveBaseline(el));
       restoreBaseline(box);
 
-      const isTall = slide.clientHeight >= 1700;
-      const isEditorial =
-        slide.classList.contains('pos-center') ||
-        slide.classList.contains('tv-dalil-frame') ||
-        slide.classList.contains('tv-ulama-quote') ||
-        slide.classList.contains('tv-split-top') ||
-        slide.classList.contains('tv-editorial-left') ||
-        slide.classList.contains('tv-pullquote-bar') ||
-        slide.classList.contains('tv-hero');
-      const targetFill = isEditorial ? 0.78 : 0.64;
       const itemClips = (el) => el.scrollWidth > el.clientWidth + 2 || textClips(box, el) || textClips(slide, el);
-
-      const capFor = (el) => {
-        const orig = px(el.dataset.afOrigFs || getComputedStyle(el).fontSize);
-        let roleMax = 42;
-        if (el.classList.contains('headline')) roleMax = isTall ? 164 : 148;
-        else if (el.classList.contains('arabic')) roleMax = 72;
-        else if (el.classList.contains('body') || el.classList.contains('translation')) roleMax = 46;
-        else if (el.classList.contains('sub')) roleMax = 34;
-        return Math.min(roleMax, Math.round(orig * 1.42));
-      };
-
-      // Grow phase when content leaves slack below targetFill
-      let growGuard = 0;
-      while (contentFillRatio(box) < targetFill && growGuard < 40) {
-        const snapshot = items.map((el) => px(getComputedStyle(el).fontSize));
-        let changed = false;
-        for (let i = 0; i < items.length; i++) {
-          const el = items[i];
-          const cur = snapshot[i];
-          const max = capFor(el);
-          if (cur < max) {
-            const step = el.classList.contains('headline') ? 3 : 1.5;
-            el.style.fontSize = Math.min(max, cur + step) + 'px';
-            changed = true;
-          }
-        }
-        if (!changed) break;
-
-        const overflowed =
-          box.scrollHeight > box.clientHeight + 1 ||
-          items.some(itemClips);
-        if (overflowed) {
-          for (let i = 0; i < items.length; i++) {
-            items[i].style.fontSize = snapshot[i] + 'px';
-          }
-          break;
-        }
-        growGuard++;
-      }
 
       // Shrink phase: guarantee zero clipping
       let shrinkGuard = 0;
