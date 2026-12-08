@@ -1,0 +1,11 @@
+name = "attadzkirah-vision-preview"
+compatibility_date = "2026-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+[ai]
+binding = "AI"
+remote = true
+
+[browser]
+binding = "BROWSER"
+remote = true

@@ -42,6 +42,123 @@ Telegram webhook
 Nothing is persisted between runs except the last job's text, which lives in
 the Durable Object so `/status`, `/export` and the Regenerate button work.
 
+### Preserving reference compositions
+
+Vision styles (including Wood Sign and every kajian style), saved custom styles,
+and user-supplied dakwah references now use a reference review workflow:
+
+1. Vision measures the source poster's relative zones, font hierarchy, rotation,
+   negative space, material surfaces and layer order before seeing new content.
+2. The designer reconstructs that composition with the exact new copy. A
+   reference-conditioned FLUX.2 plate removes old writing and branding while
+   retaining the original scene/material placement. Uploaded kajian photos can
+   still replace the plate.
+3. Browser Rendering captures every slide, checking visible source text and
+   clipping. It also rejects major text anchors displaced by more than four
+   percentage points from the measured source position. Vision compares the original reference with the actual rendered
+   images and returns concrete repair instructions.
+4. At most two repairs are allowed (three renders total). Only a passing result
+   is sent to Telegram. Excessive content asks the user to shorten it; repeated
+   visual rejection and missing images/fonts remain errors. AI capacity failures
+   use the explicit local fallback described below.
+
+These styles do not silently treat a rejected design as a successful match.
+General typography auto-fit and forced panoramic layouts are disabled for
+Vision output. Kajian headlines alone use measured text fitting within the
+reference title area: short titles grow and longer titles shrink to fit, with
+a floor based on reference typography and no anchor changes.
+Classic styles retain their original renderer.
+
+Kajian branding includes `logo-icon.png` and the three partner logos. Footer
+labels are `Call Center` and `Rekening Infaq`, with a green infaq label. Each
+generated kajian background picks a fresh atmosphere while preserving subject
+placement, horizon and text-safe light/dark zones. Variations are generated from
+the measured spatial description without the original poster pixels, avoiding
+copied source lettering. Repairs reuse that choice; uploaded photos remain
+unchanged. A review that mislabels a repairable defect as excessive content can
+still receive the bounded repairs before the final rejection.
+
+`VISION_MODEL` optionally selects the composition/designer model;
+`VISION_REVIEW_MODEL` can select a separate reviewer. Without an override, Vision
+prefers `AI_FALLBACK_MODEL` (or the built-in stronger model) before the ordinary
+text model. Vision requests have a 90-second timeout; normal drafting retains
+its 30-second request timeout. This workflow uses additional AI/render calls and
+can take longer than the original single design pass.
+
+The last job retains the measured reference and per-render review feedback as
+text diagnostics. Images remain transient. An accepted model review is a
+quality gate, not a guarantee of identical fonts or pixels.
+
+For isolated live verification, `npx --prefix worker tsx scripts/preview-reference.ts`
+uses `worker/.dev.vars`, remote Cloudflare AI/Browser bindings and a fixed sample
+poster. It sends nothing to Telegram and saves analysis, attempts and reviews
+under `preview/reference-live/`. It incurs the normal service usage. Local tests:
+`npm test`, followed by `npm run test:vision-browser` (Python Playwright + Chrome).
+
+### When AI capacity is unavailable
+
+Rate limits (`429`), provider overload (`503`), request timeouts and Workers AI
+daily allocation errors switch to a labeled **Mode cadangan**. Dakwah uses the
+built-in Mist layout and a local photo; kajian uses its built-in fallback layout,
+all four brand logos and a local photo (or the user's uploaded photo). This
+route skips image inference and Vision review. Existing drafts retain their
+text. Rejected/malformed designs, invalid credentials and clipping do not count
+as capacity failures and are not hidden by this route.
+
+If the text writer is also unavailable, dakwah uses the supplied text verbatim
+as a single poster, with no invented quotations or sources. A link alone needs
+its article text pasted instead. Kajian can extract labeled fields locally:
+
+```text
+Tema: Menjaga Hati
+Pemateri: Ustadz Contoh
+Tanggal: 8 Desember 2026
+Waktu: Ba’da Maghrib
+Tempat: Masjid Contoh
+Alamat: Bekasi
+```
+
+Missing event fields ask for completion instead of inventing a schedule.
+Optional `Kontak`, `Bank`, `Rekening`, `Atas nama`, `Kitab`, `Penyelenggara`
+and `Catatan` fields are supported. Browser Rendering, static assets and
+Telegram still need to be available; the fallback removes AI inference needs,
+not those separate service dependencies. Test outage routing with `npm test`
+and its actual local HTML with `python test/capacity-browser.py` afterwards.
+
+### Button processing state
+
+AI-triggering buttons (random topic, content focus, regenerate, style re-render
+and TikTok) immediately show a processing acknowledgement and replace the
+source keyboard with a `Sedang …` status button. Telegram has no disabled
+inline-button state, so tapping this status only returns a waiting message.
+
+A transactional per-chat Durable Object lease prevents concurrent requests,
+including requests arriving before the keyboard update. Completed callback IDs
+and source messages are remembered for 24 hours (up to 128 records); old menus
+cannot repeat the action. Failed requests restore retry buttons and release
+the lease. A five-minute lease expiry recovers from a terminated worker, with
+token checks preventing an older worker from releasing a newer lease. Poster
+jobs retain their existing active-job guard, and reference-photo analysis uses
+the same interaction lease. `test/interactions.ts` exercises concurrent clicks,
+loading markup, old callbacks, job handoff, expiry and failure recovery with
+mocked AI and Telegram transports.
+
+For layout diagnostics without AI services, run `npm run preview:layout`.
+It re-renders the saved AI design in `test/fixtures/kajian-vision-layout.html`
+with local fonts, four logos, three title lengths and random local photos
+(one light and one dark). No API keys, image generation, remote browser or
+network requests are required. Results are in `preview/layout/index.html`,
+`overview.png` and `report.json`. Pass `-- --seed 42` for repeatable selection.
+This snapshot deliberately retains unresolved layout defects: a successful
+command means the diagnostic ran, not that the poster passed visual review.
+
+`npm run preview:layout -- --spacing compare --seed 372967` also renders a local
+spacing prototype against that snapshot. The prototype widens the headline,
+enlarges speaker/event/footer text, adapts foreground color to light/dark
+photos, and distributes the remaining vertical room between actual text
+groups. `--spacing compact` renders only the prototype. These experiments are
+scoped to the saved Mist Serif layout; they do not change production presets.
+
 ### Models
 
 - Text: `gemini-3.5-flash-lite` with `gemini-3.6-flash` as fallback. `GEMINI_API_KEY`

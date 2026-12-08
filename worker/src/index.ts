@@ -19,6 +19,7 @@ import {
 } from "./styles";
 import {
   answerCallbackQuery,
+  editMessageReplyMarkup,
   downloadFile,
   getMe,
   sendDocumentBytes,
@@ -93,6 +94,8 @@ interface TgDocument {
 }
 
 interface TgMessage {
+  message_id?: number;
+  reply_markup?: {inline_keyboard:InlineButton[][]};
   chat?: { id?: number };
   text?: string;
   caption?: string;
@@ -266,6 +269,7 @@ async function startJob(
     seedDraft?: Draft;
     seedKajian?: KajianPoster;
     seedNotes?: string[];
+    interactionToken?: string;
   },
 ): Promise<StartResult> {
   const res = await jobStub(env, chatId).fetch("https://do/start", {
@@ -288,6 +292,7 @@ async function startJob(
       seedDraft: options?.seedDraft,
       seedKajian: options?.seedKajian,
       seedNotes: options?.seedNotes,
+      interactionToken: options?.interactionToken,
     }),
   });
   if (res.status === 409) return { ok: false, busy: true };
@@ -617,6 +622,7 @@ async function launchJob(
   options?: {
     explicitRef?: string | null;
     contentFocus?: ContentFocus;
+    interactionToken?: string;
   },
 ): Promise<void> {
   const [job, prefs] = await Promise.all([readJob(env, chatId), readPrefs(env, chatId)]);
@@ -628,6 +634,7 @@ async function launchJob(
     customStyleId: refId ? undefined : prefs.customStyleId ?? undefined,
     referenceFileId: refId,
     contentFocus: options?.contentFocus ?? "auto",
+    interactionToken: options?.interactionToken,
   });
   if (!started.ok) await sendMessage(env, chatId, BUSY);
 }
@@ -637,7 +644,19 @@ async function saveNewStyleFromPhoto(
   chatId: number,
   fileId: string,
   caption?: string,
+  messageId?: number,
 ): Promise<void> {
+  const stub=jobStub(env,chatId);
+  const claimed=await stub.fetch('https://do/interaction_acquire',{method:'POST',body:JSON.stringify({op:'interaction_acquire',requestId:messageId?`photo:${messageId}`:crypto.randomUUID(),source:messageId?`photo:${messageId}`:undefined,label:'Sedang menganalisis referensi desain…'})});
+  if(!claimed.ok)throw new Error(`Interaction lock failed: HTTP ${claimed.status}`);
+  const lease=await claimed.json() as {ok:true;token:string}|{ok:false;label:string};
+  if(!lease.ok){await sendMessage(env,chatId,lease.label);return;}
+  let success=false;
+  try{await saveNewStyleFromPhotoAction(env,chatId,fileId,caption);success=true;}
+  finally{await stub.fetch('https://do/interaction_finish',{method:'POST',body:JSON.stringify({op:'interaction_finish',token:lease.token,success})});}
+}
+
+async function saveNewStyleFromPhotoAction(env:Env,chatId:number,fileId:string,caption?:string):Promise<void>{
   await sendMessage(env, chatId, "Analyzing reference design, typography, palette, and layout...");
   const image = await downloadFile(env, fileId);
   const { name, design } = await analyzeReferenceStyle(env, image, caption || undefined);
@@ -674,7 +693,7 @@ async function handleMessage(env: Env, chatId: number, msg: TgMessage): Promise<
   if (directImage && (wizard?.step === "await_style" || !rawInput || /^\/(style|addstyle)(?:@\S+)?(?:\s+.*)?$/i.test(rawInput))) {
     if (!owner) return void (await sendMessage(env, chatId, "This bot is read-only for this chat."));
     const nameArg = rawInput.replace(/^\/(?:style|addstyle)(?:@\S+)?\s*/i, "").trim();
-    await saveNewStyleFromPhoto(env, chatId, directImage, nameArg || undefined);
+    await saveNewStyleFromPhoto(env, chatId, directImage, nameArg || undefined,msg.message_id);
     return;
   }
 
@@ -1013,8 +1032,46 @@ async function handleCallback(
   chatId: number,
   data: string,
   callbackId: string,
+  message?: TgMessage,
 ): Promise<void> {
-  await answerCallbackQuery(env, callbackId);
+  if(data==='ui:busy'||data==='ui:done'){
+    await answerCallbackQuery(env,callbackId,data==='ui:busy'?'Permintaan sedang diproses. Mohon tunggu.':'Sudah selesai. Gunakan tombol pada pesan terbaru.');
+    return;
+  }
+  const label=data==='w:top:random'?'Sedang memilih topik otomatis…':
+    /^w:focus:/.test(data)||data==='regen'?'Sedang menyiapkan poster…':
+    /^(?:tiktok|render|kjstyle)(?::|$)/.test(data)||/^style:[^:]+$/.test(data)?'Sedang menyiapkan render…':undefined;
+  const stub=jobStub(env,chatId);
+  if(!label){
+    const pending=await stub.fetch('https://do/interaction_status',{method:'POST',body:JSON.stringify({op:'interaction_status'})});
+    const active=await pending.json() as {label:string}|null;
+    if(active){await answerCallbackQuery(env,callbackId,active.label);return;}
+    await answerCallbackQuery(env,callbackId);
+    return handleCallbackAction(env,chatId,data);
+  }
+  if(!isOwner(env,chatId)){await answerCallbackQuery(env,callbackId,'This bot is read-only for this chat.');return;}
+  const claimed=await stub.fetch('https://do/interaction_acquire',{method:'POST',body:JSON.stringify({op:'interaction_acquire',requestId:callbackId||crypto.randomUUID(),source:message?.message_id?`button:${message.message_id}`:undefined,label})});
+  if(!claimed.ok)throw new Error(`Interaction lock failed: HTTP ${claimed.status}`);
+  const lease=await claimed.json() as {ok:true;token:string}|{ok:false;label:string};
+  if(!lease.ok){await answerCallbackQuery(env,callbackId,lease.label);return;}
+  await answerCallbackQuery(env,callbackId,label);
+  const messageId=message?.message_id;
+  if(messageId)await editMessageReplyMarkup(env,chatId,messageId,[[{text:label,callback_data:'ui:busy'}]]).catch(()=>undefined);
+  let success=false;
+  try{
+    await handleCallbackAction(env,chatId,data,lease.token);
+    success=true;
+    if(messageId)await editMessageReplyMarkup(env,chatId,messageId).catch(()=>undefined);
+  }catch(error){
+    console.error('Callback action failed',error);
+    if(messageId)await editMessageReplyMarkup(env,chatId,messageId,message?.reply_markup?.inline_keyboard??[[{text:'Coba lagi',callback_data:data}]]).catch(()=>undefined);
+    await sendMessage(env,chatId,'Permintaan belum berhasil diproses. Silakan coba lagi.').catch(()=>undefined);
+  }finally{
+    await stub.fetch('https://do/interaction_finish',{method:'POST',body:JSON.stringify({op:'interaction_finish',token:lease.token,success})});
+  }
+}
+
+async function handleCallbackAction(env:Env,chatId:number,data:string,interactionToken?:string):Promise<void>{
   const [action, a, b] = data.split(":");
 
   // Guided /create wizard callbacks
@@ -1103,6 +1160,7 @@ async function handleCallback(
       const kind = /^https?:\/\//i.test(text) ? "link" : "topic";
       await launchJob(env, chatId, kind, text, format, format === "single" ? 1 : 0, {
         contentFocus: focus,
+        interactionToken,
       });
       return;
     }
@@ -1195,6 +1253,7 @@ async function handleCallback(
     const job = await readJob(env, chatId);
     if (job?.kind === "kajian" && job.kajian) {
       const started = await startJob(env, chatId, "kajian", job.text, "random", "single", 1, {
+        interactionToken,
         kajianStyle: job.resolvedKajianStyle ?? job.kajianStyle ?? "random",
         kajianCategory: job.kajianCategory ?? "auto",
         referenceFileId: job.referenceFileId,
@@ -1221,6 +1280,7 @@ async function handleCallback(
           reuseDraft: true,
           seedDraft: job.draft,
           seedNotes: job.notes,
+          interactionToken,
         },
       );
       if (!started.ok) await sendMessage(env, chatId, BUSY);
@@ -1336,6 +1396,7 @@ async function handleCallback(
       const kajianStyle: KajianStyleChoice =
         a === "random" ? "random" : isKajianStyleId(a) ? a : "random";
       const restarted = await startJob(env, chatId, "kajian", job.text, "random", "single", 1, {
+        interactionToken,
         kajianStyle,
         kajianCategory: job.kajianCategory ?? "auto",
         referenceFileId: job.referenceFileId,
@@ -1363,6 +1424,7 @@ async function handleCallback(
       return;
     }
     const restarted = await startJob(env, chatId, job.kind, job.text, style, job.format ?? "auto", job.count ?? 0, {
+      interactionToken,
       contentFocus: job.contentFocus,
       reuseDraft: Boolean(job.draft),
       seedDraft: job.draft,
@@ -1387,6 +1449,7 @@ async function handleCallback(
         customStyleId: job.customStyleId,
         referenceFileId: job.referenceFileId,
         contentFocus: job.contentFocus,
+        interactionToken,
       },
     );
     if (!restarted.ok) await sendMessage(env, chatId, BUSY);
@@ -1475,7 +1538,7 @@ export default {
 
       let update: {
         message?: TgMessage;
-        callback_query?: { id?: string; data?: string; message?: { chat?: { id?: number } } };
+        callback_query?: { id?: string; data?: string; message?: TgMessage };
       };
       try {
         update = (await request.json()) as typeof update;
@@ -1491,6 +1554,7 @@ export default {
           update.callback_query.message.chat.id,
           update.callback_query.data,
           update.callback_query.id ?? "",
+          update.callback_query.message,
         );
       }
       return new Response("ok");

@@ -678,11 +678,10 @@ async function main(): Promise<void> {
   });
   equal("dakwahAssemble(carousel): outputs 2 content + 1 CTA target", builtDvCarousel.targets.length, 3);
   check(
-    "dakwahAssemble(carousel): includes Google Fonts link + light mode + panoramic strip",
+    "dakwahAssemble(carousel): preserves the reference plate instead of forcing panorama",
     builtDvCarousel.html.includes("fonts.googleapis.com/css2?family=Plus+Jakarta+Sans") &&
       builtDvCarousel.html.includes("dv-light") &&
-      builtDvCarousel.html.includes("dv-pano") &&
-      builtDvCarousel.html.includes("dv-strip") &&
+      !builtDvCarousel.html.includes('class="dv-pano"') &&
       builtDvCarousel.html.includes("data:image/jpeg;base64,DVPANO"),
   );
   check(
@@ -872,6 +871,9 @@ async function main(): Promise<void> {
   const fbTk = buildFallbackKajianDesign(sampleKajian, "tiktok");
   check("kajianDesign: fallback IG design passes validator", !throwsDesign(fbIg));
   check("kajianDesign: fallback TikTok design passes validator", !throwsDesign(fbTk));
+  check("kajianDesign: rejects old contact label", throwsDesign({...fbIg,html:fbIg.html.replace('Call Center','Info & Pertanyaan')}));
+  check("kajianDesign: rejects old donation label", throwsDesign({...fbIg,html:fbIg.html.replace('Rekening Infaq','Info Donasi')}));
+  check("kajianDesign: rejects duplicate canvas root", throwsDesign({...fbIg,html:`<div id="kajian-poster">${fbIg.html}</div>`}));
   check(
     "kajianDesign: rejects missing {{BRAND_LOGOS}}",
     throwsDesign({ ...fbIg, html: fbIg.html.replace("{{BRAND_LOGOS}}", "") }),
@@ -923,6 +925,7 @@ async function main(): Promise<void> {
   check("kajianAssemble(ig): embeds Google Fonts link", builtIg.html.includes("fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900"));
   check("kajianAssemble(ig): renders 1080x1350 ig class", builtIg.html.includes('class="kj-canvas kj-ig"') && builtIg.selector.name === "kajian-ig-4x5.png");
   check("kajianAssemble(ig): injects background data URL", builtIg.html.includes("data:image/jpeg;base64,AIFOTOBG"));
+  check("kajianAssemble(ig): green infaq label keeps white text", builtIg.html.includes('[data-infaq-label]{background:#166534!important;color:#fff!important'));
   equal("kajianAssemble(ig): renders logo strip exactly once", (builtIg.html.match(/class="kj-brand-logos"/g) ?? []).length, 1);
   check(
     "kajianAssemble(ig): includes all 4 real branding logos",
@@ -1127,8 +1130,8 @@ async function main(): Promise<void> {
     autofitSyntaxOk = false;
   }
   check("autofit: AUTO_FIT_SCRIPT parses cleanly as valid JS", autofitSyntaxOk);
-  check("autofit: embedded in Kajian poster HTML", builtIg.html.includes("window.__attAutoFit"));
-  check("autofit: embedded in Dakwah Vision HTML", builtDvCarousel.html.includes("window.__attAutoFit"));
+  check("reference layout: Kajian HTML disables automatic typography changes", !builtIg.html.includes("window.__attAutoFit"));
+  check("reference layout: Dakwah Vision HTML disables automatic typography changes", !builtDvCarousel.html.includes("window.__attAutoFit"));
   check("autofit: embedded in Classic Dakwah HTML", customPage.html.includes("window.__attAutoFit"));
 
   // --- report --------------------------------------------------------------

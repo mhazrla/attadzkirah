@@ -1,4 +1,7 @@
 import puppeteer from "@cloudflare/puppeteer";
+import { VISION_INSPECTION_SCRIPT, KAJIAN_TITLE_FIT_SCRIPT, type ContentInspection } from './vision-inspection';
+import type { VisionImage } from './gemini';
+import type { Ratio } from './types';
 import { dataUrl, toBase64, type Env } from "./env";
 
 export interface Shot {
@@ -131,6 +134,29 @@ export async function generateBackground(
 export interface RenderResult {
   shots: Shot[];
   browserMs: number;
+  previews: Shot[];
+  issues: string[];
+}
+
+export async function generateReferenceBackground(env: Env, reference: VisionImage, prompt: string, ratio: Ratio, variation?: string): Promise<BackgroundResult> {
+  const bytes=Uint8Array.from(atob(reference.base64),c=>c.charCodeAt(0));
+  let lastError='Reference background generation failed';
+  for(const model of ['@cf/black-forest-labs/flux-2-klein-9b','@cf/black-forest-labs/flux-2-klein-4b']) {
+    try {
+      const form=new FormData();
+      form.append('prompt',`${variation ? 'Generate a new text-free background from the measured spatial description below.' : 'Use the input poster ONLY as a composition and material reference.'} Erase/remove ALL text, letters, numbers, branding, watermark and logos; reconstruct those surfaces cleanly. Preserve subject scale and placement, horizon, wood/paper/glass surfaces, depth and text-safe negative space. ${variation ? `Create a fresh background variation: ${variation}. Change scenery and atmosphere only; preserve the same light/dark text zones and foreground silhouette placement. Follow this variation instead of copying the original scenery or exact colors.` : 'Preserve the original scene, lighting and colors.'} Do not generate any writing. ${prompt}`);
+      if(!variation)form.append('input_image_0',new Blob([bytes],{type:reference.mime}),'reference');
+      form.append('width',ratio==='ig'?'832':'768');
+      form.append('height',ratio==='ig'?'1040':'1360');
+      const request=new Response(form);
+      const raw:unknown=await env.AI.run(model as never,{multipart:{body:request.body!,contentType:request.headers.get('content-type')!}} as never);
+      const encoded=raw && typeof raw==='object' && 'image' in raw ? (raw as {image:unknown}).image : raw;
+      const base64=typeof encoded==='string'?encoded:encoded instanceof Uint8Array?toBase64(encoded):encoded instanceof ArrayBuffer?toBase64(new Uint8Array(encoded)):'';
+      if(!base64) throw new Error('Empty reference image response');
+      return {dataUrl:dataUrl(base64,imageMime(base64))};
+    } catch(error) {lastError=error instanceof Error?error.message:String(error);}
+  }
+  return {dataUrl:null,error:lastError};
 }
 
 /**
@@ -141,6 +167,7 @@ export async function renderSlides(
   env: Env,
   html: string,
   selectors: Array<{ id: string; name: string }>,
+  inspection?: ContentInspection[],
 ): Promise<RenderResult> {
   const started = Date.now();
   const browser = await puppeteer.launch(env.BROWSER);
@@ -150,10 +177,16 @@ export async function renderSlides(
     await page.setViewport({ width: 1080, height: 1920, deviceScaleFactor: 1 });
     await page.setContent(html, { waitUntil: "load", timeout: 60_000 });
     await page.evaluate("Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 8000))])");
-    await page.evaluate("window.__attAutoFit && window.__attAutoFit()");
+    if (!inspection || inspection.some(i=>i.classicAutoFit)) await page.evaluate("window.__attAutoFit && window.__attAutoFit()");
+    const fitIssues = inspection ? await page.evaluate(`(${KAJIAN_TITLE_FIT_SCRIPT})(${JSON.stringify(inspection)})`) as string[] : [];
+    const issues = inspection ? [...fitIssues,...await page.evaluate(`(${VISION_INSPECTION_SCRIPT})(${JSON.stringify(inspection)})`) as string[]] : [];
+    if (inspection && await page.evaluate(`Array.from(document.images).some(i=>!i.complete||!i.naturalWidth)||Array.from(document.fonts).some(f=>f.status==='error')`)) {
+      issues.push('A required background, logo or font failed to load');
+    }
     await page.evaluate("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))");
 
     const shots: Shot[] = [];
+    const previews: Shot[] = [];
     for (const target of selectors) {
       const element = await page.$(target.id);
       if (!element) throw new Error(`Slide ${target.id} not found in page`);
@@ -165,8 +198,12 @@ export async function renderSlides(
             ? new Uint8Array(raw)
             : new Uint8Array(raw as ArrayBufferLike);
       shots.push({ name: target.name, bytes });
+      if (inspection) {
+        const preview = await element.screenshot({type:'jpeg',quality:70});
+        previews.push({name:target.name,bytes:new Uint8Array(preview as Uint8Array)});
+      }
     }
-    return { shots, browserMs: Date.now() - started };
+    return { shots, previews, issues, browserMs: Date.now() - started };
   } finally {
     await browser.close().catch(() => undefined);
   }

@@ -1,3 +1,6 @@
+import type { ReferenceComposition } from './vision-ai';
+import type { VisualAttempt } from './vision-workflow';
+
 export type SlideRole = "cover" | "dalil" | "poin" | "quote" | "cta";
 export type SlidePlacement =
   | "bottom-left"
@@ -287,6 +290,9 @@ export interface JobInput {
 }
 
 export interface JobState {
+  referenceComposition?: ReferenceComposition;
+  visionReview?: VisualAttempt[];
+  renderTemplate?: string;
   id: string;
   chatId: number;
   kind: "topic" | "link" | "kajian";

@@ -1,4 +1,3 @@
-import { AUTO_FIT_SCRIPT } from "./autofit";
 import type { BuildInput } from "./slides";
 import { esc } from "./text";
 import type { KajianPoster, KajianStyleId, Ratio } from "./types";
@@ -68,6 +67,17 @@ export interface KajianVisionDesign {
   googleFonts: string[];
   html: string;
   css: string;
+}
+
+const BACKGROUND_VARIATIONS = [
+  'Cool morning mist over a quiet meadow, pale blue sky fading to a deep green lower landscape',
+  'Soft sage garden at dawn, pale neutral sky and subtle foliage kept low in the scene',
+  'Overcast olive countryside with a softly textured light sky and dark grass below the original horizon',
+  'Muted warm sunrise over a field, restrained cream highlights above and deep forest-green shadows below',
+] as const;
+
+export function pickKajianBackground(): string {
+  return BACKGROUND_VARIATIONS[Math.floor(Math.random()*BACKGROUND_VARIATIONS.length)]!;
 }
 
 export function kajianReferenceAssetPath(style: KajianStyleId): string {
@@ -146,6 +156,7 @@ export function validateKajianDesign(design: KajianVisionDesign, poster: KajianP
   if (UNSAFE_CODE_RE.test(design.html) || UNSAFE_CODE_RE.test(design.css)) {
     throw new Error("Unsafe markup or external URL detected inside design HTML/CSS");
   }
+  if (/\bid\s*=\s*['"]kajian-poster['"]/i.test(design.html)) throw new Error('Return only inner canvas markup; do not duplicate the kajian-poster root');
 
   const combined = `${design.html}\n${design.css}`;
   if (!combined.includes("{{BG_URL}}")) {
@@ -170,6 +181,9 @@ export function validateKajianDesign(design: KajianVisionDesign, poster: KajianP
 
   const plain = stripTagsToText(design.html);
   const plainLower = plain.toLowerCase();
+  if (!plain.includes('Call Center') || !plain.includes('Rekening Infaq')) throw new Error('Use the exact footer labels Call Center and Rekening Infaq');
+  if (!/\bdata-infaq-label\b/.test(design.html)) throw new Error('Mark the Rekening Infaq label with data-infaq-label');
+  if (!/\bdata-kajian-title\b/.test(design.html)) throw new Error('Mark the main title with data-kajian-title');
   const plainDigits = plain.replace(/\D+/g, "");
 
   const titleWords = poster.title
@@ -231,17 +245,14 @@ export function validateKajianDesign(design: KajianVisionDesign, poster: KajianP
   }
 }
 
-/** Minimal clean safety-net design used only if all Gemini Vision retries fail. */
+/** Local capacity fallback; rendered source content is still checked before delivery. */
 export function buildFallbackKajianDesign(poster: KajianPoster, ratio: Ratio): KajianVisionDesign {
-  const bank = poster.infaq?.bank?.trim() || DEFAULT_INFAQ.bank;
+  const usesDefaultAccount=!poster.infaq?.account?.trim();
+  const bank = poster.infaq?.bank?.trim() || (usesDefaultAccount?DEFAULT_INFAQ.bank:'');
   const account = poster.infaq?.account?.trim() || DEFAULT_INFAQ.account;
-  const isDefaultVenue =
-    !poster.venue ||
-    poster.venue.toLowerCase().includes("at-tadzkirah") ||
-    poster.venue.toLowerCase().includes("tadzkirah");
   const holder =
     poster.infaq?.holder?.trim() ||
-    (account === DEFAULT_INFAQ.account || isDefaultVenue ? DEFAULT_INFAQ.holder : "");
+    (usesDefaultAccount ? DEFAULT_INFAQ.holder : "");
   const contact = poster.contact?.trim() || DEFAULT_CONTACT;
 
   const html = `
@@ -253,9 +264,13 @@ export function buildFallbackKajianDesign(poster: KajianPoster, ratio: Ratio): K
       <div class="fb-logos-box">{{BRAND_LOGOS}}</div>
     </header>
     <main class="fb-hero">
+      ${poster.scheduleTag ? `<div class="fb-sub2">${esc(poster.scheduleTag)}</div>` : ""}
       ${poster.kicker ? `<div class="fb-kicker">${esc(poster.kicker)}</div>` : ""}
-      <h1 class="fb-title">${esc(poster.title)}</h1>
+      <h1 class="fb-title" data-kajian-title>${esc(poster.title)}</h1>
       ${poster.kitab ? `<div class="fb-sub">Kitab: ${esc(poster.kitab.title)}</div>` : poster.subtitle ? `<div class="fb-sub">${esc(poster.subtitle)}</div>` : ""}
+      ${poster.kitab && poster.subtitle ? `<div class="fb-sub2">${esc(poster.subtitle)}</div>` : ""}
+      ${poster.kitab?.author ? `<div class="fb-sub2">${esc(poster.kitab.author)}</div>` : ""}
+      ${poster.dalil ? `<div class="fb-sub2">${poster.dalil.text ? esc(poster.dalil.text)+' ' : ''}${esc(poster.dalil.ref)}</div>` : ""}
       <div class="fb-speaker-wrap">
         <div class="fb-bersama">Bersama</div>
         <div class="fb-speaker">${esc(poster.speaker)}</div>
@@ -277,10 +292,13 @@ export function buildFallbackKajianDesign(poster: KajianPoster, ratio: Ratio): K
         </div>
       </div>
       <div class="fb-foot">
-        <div><strong>Infaq ${esc(bank)} ${esc(account)}</strong>${holder ? ` · ${esc(holder)}` : ""}</div>
+        <div><span data-infaq-label>Rekening Infaq</span> <strong>${esc(bank)} ${esc(account)}</strong>${holder ? ` · ${esc(holder)}` : ""}</div>
         <div>Call Center: <strong>${esc(contact)}</strong></div>
         <div>{{SOCIAL_ROW}}</div>
       </div>
+      ${poster.infaq?.note ? `<div class="fb-sub2">${esc(poster.infaq.note)}</div>` : ""}
+      ${poster.organizer ? `<div class="fb-sub2">${esc(poster.organizer)}</div>` : ""}
+      ${poster.footerNote ? `<div class="fb-sub2">${esc(poster.footerNote)}</div>` : ""}
     </section>
   </div>`;
 
@@ -385,11 +403,12 @@ export function assembleKajianHtml(input: {
 <head>
 <meta charset="utf-8" />
 ${gfontsLink}
-<style>${fontCss}\n${BASE_KAJIAN_CSS}\n${renderedCss}</style>
+<style>${fontCss}\n${BASE_KAJIAN_CSS}\n${renderedCss}
+#kajian-poster [data-infaq-label]{background:#166534!important;color:#fff!important;padding:6px 12px;border-radius:6px;display:inline-block}
+</style>
 </head>
 <body>
   <section id="kajian-poster" class="kj-canvas kj-${input.ratio}">${renderedHtml}</section>
-<script>${AUTO_FIT_SCRIPT}</script>
 </body>
 </html>`;
 

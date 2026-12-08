@@ -1,4 +1,3 @@
-import { AUTO_FIT_SCRIPT } from "./autofit";
 import { buildGoogleFontsLink } from "./kajian";
 import { BRAND, type BuildInput } from "./slides";
 import { esc } from "./text";
@@ -122,18 +121,6 @@ function footerSocialMarkup(pageLabel?: string): string {
   return `<div class="dv-foot"><span class="dv-foot-soc">${icons}<span>@at-tadzkirahtv</span></span>${pageLabel ? `<span class="dv-foot-page">${esc(pageLabel)}</span>` : ""}</div>`;
 }
 
-function panoramicLayer(index: number, total: number, height: number): string {
-  const tileW = height * 2;
-  const totalW = Math.max(tileW, total * 1080);
-  const numTiles = Math.ceil((totalW + 200) / tileW);
-  const tiles = Array.from({ length: numTiles }, (_, t) => {
-    const flip = t % 2 === 1 ? " dv-tile-flip" : "";
-    return `<div class="dv-tile${flip}" style="width:${tileW}px"></div>`;
-  }).join("");
-  const offsetX = index * 1080;
-  return `<div class="dv-pano" aria-hidden="true"><div class="dv-strip" style="transform:translateX(-${offsetX}px)">${tiles}</div></div>`;
-}
-
 function ctaSlideHtml(index: number, total: number, ratio: Ratio, iconUrl: string, bgLayer: string, lightCls: string): string {
   const handles = `<div class="dv-cta-handles">
     <span class="dv-cta-soc"><span class="dv-cta-ic">${ICON_IG}</span><span>${esc(BRAND.handles.instagram)}</span></span>
@@ -161,11 +148,6 @@ body{font-family:'Jakarta',system-ui,sans-serif;-webkit-font-smoothing:antialias
 .dv-ig{width:1080px;height:1350px}
 .dv-tiktok{width:1080px;height:1920px}
 .dv-bg{position:absolute;inset:0;background-size:cover;background-position:center;z-index:0}
-.dv-pano{position:absolute;inset:0;overflow:hidden;z-index:0;pointer-events:none}
-.dv-strip{position:absolute;top:0;left:0;height:100%;display:flex;z-index:0;will-change:transform}
-.dv-tile{flex:0 0 auto;height:100%;background-image:var(--pano-bg);background-size:cover;background-position:center}
-.dv-tile+.dv-tile{margin-left:-1px}
-.dv-tile-flip{transform:scaleX(-1)}
 .dv-arab{font-family:'AmiriQuran',serif;direction:rtl;unicode-bidi:isolate}
 .dv-head{position:relative;z-index:4;display:flex;align-items:center;gap:12px}
 .dv-head-logo{height:32px;width:auto;display:block;filter:var(--dv-logo-filter,brightness(0) invert(1))}
@@ -212,13 +194,11 @@ export function assembleDakwahVisionHtml(input: {
 @font-face{font-family:'Caveat';src:url('${input.fonts.hand}') format('woff2');font-weight:400 700;font-display:block}
 @font-face{font-family:'Signature';src:url('${input.fonts.signature}') format('woff2');font-weight:400;font-display:block}`;
 
-  const size = BRAND.sizes[input.ratio];
   const isCarousel = input.draft.format === "carousel" && input.design.slidesHtml.length > 1;
   const totalSlides = isCarousel ? input.design.slidesHtml.length + 1 : 1;
   const lightCls = input.design.lightMode ? " dv-light" : "";
   const headerHtml = headerBrandMarkup(input.logos.icon);
 
-  const panoRootVar = isCarousel ? `:root{--pano-bg:url('${input.bgDataUrl}')}` : "";
   const renderedCss = input.design.css.replaceAll("{{BG_URL}}", input.bgDataUrl);
   const gfontsLink = buildGoogleFontsLink(input.design.googleFonts);
 
@@ -227,9 +207,7 @@ export function assembleDakwahVisionHtml(input: {
 
   for (let i = 0; i < input.design.slidesHtml.length; i++) {
     const slideId = `${input.ratio}-${i}`;
-    const bgLayer = isCarousel
-      ? panoramicLayer(i, totalSlides, size.height)
-      : `<div class="dv-bg" style="background-image:url('${input.bgDataUrl}')"></div>`;
+    const bgLayer = `<div class="dv-bg" style="background-image:url('${input.bgDataUrl}')"></div>`;
     const pageLabel = isCarousel ? `${i + 1} / ${totalSlides}` : undefined;
     const bodyHtml = input.design.slidesHtml[i]!
       .replaceAll("{{BG_LAYER}}", bgLayer)
@@ -247,7 +225,7 @@ export function assembleDakwahVisionHtml(input: {
 
   if (isCarousel) {
     const ctaIdx = input.design.slidesHtml.length;
-    const ctaBg = panoramicLayer(ctaIdx, totalSlides, size.height);
+    const ctaBg = `<div class="dv-bg" style="background-image:url('${input.bgDataUrl}')"></div>`;
     sections.push(ctaSlideHtml(ctaIdx, totalSlides, input.ratio, input.logos.icon, ctaBg, lightCls));
     targets.push({
       id: `[data-slide="${input.ratio}-${ctaIdx}"]`,
@@ -260,11 +238,10 @@ export function assembleDakwahVisionHtml(input: {
 <head>
 <meta charset="utf-8" />
 ${gfontsLink}
-<style>${fontCss}\n${panoRootVar}\n${BASE_DAKWAH_VISION_CSS}\n${renderedCss}</style>
+<style>${fontCss}\n${BASE_DAKWAH_VISION_CSS}\n${renderedCss}</style>
 </head>
 <body>
 ${sections.join("\n")}
-<script>${AUTO_FIT_SCRIPT}</script>
 </body>
 </html>`;
 

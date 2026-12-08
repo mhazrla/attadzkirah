@@ -73,6 +73,12 @@ export async function deleteMessage(env: Env, chatId: number, messageId: number)
   }
 }
 
+export async function editMessageReplyMarkup(env:Env,chatId:number,messageId:number,buttons:InlineButton[][]=[]):Promise<void>{
+  try{
+    await tg(env,'editMessageReplyMarkup',{chat_id:chatId,message_id:messageId,reply_markup:{inline_keyboard:buttons}});
+  }catch(error){if(!/message is not modified/i.test(error instanceof Error?error.message:String(error)))throw error;}
+}
+
 export async function answerCallbackQuery(
   env: Env,
   id: string,

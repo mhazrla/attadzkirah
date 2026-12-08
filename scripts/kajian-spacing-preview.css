@@ -1,0 +1,34 @@
+/* Spacing experiment for the saved Mist Serif layout, on a 1080px canvas. */
+#kajian-poster{--layout-ink:#103f4b}
+#kajian-poster::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(180deg,rgba(241,244,235,.65),rgba(241,244,235,.35) 45%,transparent 65%)}
+#kajian-poster[data-layout-tone="dark"]{--layout-ink:#f7f3e9}
+#kajian-poster[data-layout-tone="dark"]::before{background:linear-gradient(180deg,rgba(4,18,24,.6),rgba(4,18,24,.34) 50%,transparent 70%)}
+#kajian-poster .header-left{top:48px;left:72px;font-size:20px;color:var(--layout-ink)}
+#kajian-poster .header-center{top:48px}
+#kajian-poster .header-right{top:44px;right:72px;width:260px}
+#kajian-poster .tag-pill{font-size:18px}
+#kajian-poster .kj-logo-img{height:48px;max-height:48px}
+#kajian-poster [data-kajian-title]{color:var(--layout-ink);line-height:1.1;letter-spacing:normal;word-spacing:.075em;font-weight:700}
+#kajian-poster .speaker-block{top:48%;left:6.7%;width:86.6%}
+#kajian-poster .speaker-label{font-size:23px;margin-bottom:8px;color:var(--layout-ink)}
+#kajian-poster .speaker-name{font-size:48px;font-weight:700;gap:12px;color:var(--layout-ink)}
+#kajian-poster .kj-arab{font-size:32px}
+#kajian-poster .info-grid{top:65%;left:72px;right:72px;gap:40px}
+#kajian-poster .info-left,#kajian-poster .info-right{flex:1;min-width:0;max-width:none}
+#kajian-poster .info-date,#kajian-poster .info-venue{font-size:35px;font-weight:700;line-height:1.2;margin-bottom:10px}
+#kajian-poster .info-time{font-size:28px;line-height:1.3}
+#kajian-poster .info-address{font-size:22px;line-height:1.4}
+#kajian-poster .info-subtext{font-size:19px}
+#kajian-poster .footer-bar{bottom:64px;left:72px;right:72px;gap:28px;align-items:flex-end;padding-top:24px;border-top:1px solid rgba(255,255,255,.25)}
+#kajian-poster .footer-left{flex:1.1}
+#kajian-poster .footer-center{flex:1}
+#kajian-poster .footer-right{flex:1.25}
+#kajian-poster .contact-label{font-size:18px;letter-spacing:0;text-transform:none;margin-bottom:6px}
+#kajian-poster .contact-number{font-size:26px}
+#kajian-poster .infaq-details{font-size:24px;line-height:1.35}
+#kajian-poster .infaq-holder{font-size:17px;line-height:1.3}
+#kajian-poster [data-infaq-label]{font-size:15px;text-transform:none;margin-bottom:8px}
+#kajian-poster .kj-soc{flex-wrap:wrap;gap:8px}
+#kajian-poster .soc-ic{width:28px;height:28px}
+#kajian-poster .soc-ic svg{width:16px;height:16px}
+#kajian-poster .kj-handle{font-size:21px;margin-left:0;flex-basis:100%;margin-top:4px}

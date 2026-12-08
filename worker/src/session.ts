@@ -1,5 +1,6 @@
 import type { Env } from "./env";
 import { runJob, type JobPatch } from "./pipeline";
+import {acquireInteraction,finishInteraction,INTERACTION_KEY,type InteractionLease} from './interaction-lock';
 import type {
   AutopostConfig,
   ContentFocus,
@@ -61,10 +62,22 @@ export class JobDO {
     }
 
     switch (body.op) {
+      case 'interaction_acquire': {
+        if(typeof body.requestId!=='string'||!body.requestId||body.requestId.length>128)return Response.json({error:'bad requestId'},{status:400});
+        return Response.json(await acquireInteraction(this.state.storage,{requestId:body.requestId,source:typeof body.source==='string'?body.source.slice(0,128):undefined,label:String(body.label??'Sedang diproses…').slice(0,100)}));
+      }
+      case 'interaction_finish':
+        return Response.json({ok:await finishInteraction(this.state.storage,String(body.token),body.success===true)});
+      case 'interaction_status': {
+        const lease=await this.state.storage.get<InteractionLease>(INTERACTION_KEY);
+        return Response.json(lease&&lease.expiresAt>Date.now()?lease:null);
+      }
       case "start": {
+        const interaction=await this.state.storage.get<InteractionLease>(INTERACTION_KEY);
+        if(interaction&&interaction.expiresAt>Date.now()&&interaction.token!==body.interactionToken)return Response.json({error:'busy'},{status:409});
         const current = await this.state.storage.get<JobState>(KEY);
         const now = Date.now();
-        const isStale = current ? now - current.updatedAt > 4 * 60_000 : false;
+        const isStale = current ? now - current.updatedAt > 10 * 60_000 : false;
         if (
           current &&
           !isStale &&

@@ -1,17 +1,21 @@
 import { asset, assetBase64, dataUrl, mimeOf, toBase64, type Env } from "./env";
 import { designDakwahFromReference, designKajianFromReference, draftCarousel, draftKajian } from "./gemini";
 import { verifyDraft } from "./dalil";
-import { assembleDakwahVisionHtml } from "./dakwah-vision";
+import { analyzeReferenceComposition, describeReferencePlate, reviewReferenceRender, type ReferenceComposition } from './vision-ai';
+import { runReferenceWorkflow } from './vision-workflow';
+import { referenceAnchors, kajianTitleFit } from './vision-inspection';
+import {isAIUnavailable,localDakwahDraft,localKajianPoster,withAIAvailabilityFallback} from './capacity-fallback';
+import { assembleDakwahVisionHtml, type DakwahVisionDesign } from "./dakwah-vision";
 import {
   assembleKajianHtml,
   buildFallbackKajianDesign,
-  KAJIAN_STOCK_BG,
   KAJIAN_STYLE_LABELS,
   kajianReferenceAssetPath,
   pickKajianStyle,
+  pickKajianBackground,
   type KajianVisionDesign,
 } from "./kajian";
-import { generateBackground, renderSlides } from "./render";
+import { generateBackground, generateReferenceBackground, renderSlides, type Shot } from "./render";
 import { BRAND, buildPage } from "./slides";
 import {
   dakwahReferenceAssetPath,
@@ -26,6 +30,9 @@ import { sendAlbum, sendDocumentBytes, sendMessage, editMessageText, downloadFil
 import type { ClassicStyleId, CustomStyle, Draft, JobState, KajianPoster, KajianStyleId, Ratio, Slide, StyleId } from "./types";
 
 export interface JobPatch {
+  renderTemplate?: string;
+  referenceComposition?: JobState['referenceComposition'];
+  visionReview?: JobState['visionReview'];
   status?: JobState["status"];
   draft?: Draft;
   kajian?: KajianPoster;
@@ -460,15 +467,6 @@ export function buildKajianMarkdown(poster: KajianPoster): string {
     .join("\n");
 }
 
-async function stockKajianBg(env: Env, style: KajianStyleId): Promise<string | undefined> {
-  try {
-    const res = await assetBase64(env, KAJIAN_STOCK_BG[style]);
-    return dataUrl(res.base64, "image/jpeg");
-  } catch {
-    return undefined;
-  }
-}
-
 async function runKajianJob(
   env: Env,
   job: JobState,
@@ -484,87 +482,72 @@ async function runKajianJob(
   await patch({ status: "drafting", error: undefined, resolvedKajianStyle });
 
   let poster: KajianPoster;
+  let localMode=false;
   if (job.reuseDraft && job.kajian) {
     poster = job.kajian;
     await patch({ status: "rendering" });
   } else {
     await status("Extracting kajian details...");
-    poster = await draftKajian(env, job.text, job.kajianCategory ?? "auto");
+    const drafted=await withAIAvailabilityFallback(
+      ()=>draftKajian(env, job.text, job.kajianCategory ?? 'auto'),
+      async()=>localKajianPoster(job.text),
+    );
+    poster=drafted.value;
+    localMode=drafted.fallback;
     await patch({ kajian: poster, status: "rendering" });
   }
 
   const styleLabel = KAJIAN_STYLE_LABELS[resolvedKajianStyle];
   const ratio: Ratio = job.targetRatio === "tiktok" ? "tiktok" : "ig";
   const ratioLabel = ratio === "tiktok" ? "TikTok 9:16" : "Instagram 4:5";
-  await status(`Studying reference style "${styleLabel}" with Gemini Vision (${ratioLabel})...`);
-
-  const refAsset = await assetBytes(env, kajianReferenceAssetPath(resolvedKajianStyle));
-
-  let design: KajianVisionDesign;
-  let usedFallbackDesign = false;
-  try {
-    design = await designKajianFromReference(
-      env,
-      poster,
-      { base64: refAsset.base64, mime: refAsset.mime },
-      ratio,
-      { hasUserPhoto: Boolean(job.referenceFileId) },
-    );
-  } catch (error) {
-    console.warn("gemini vision design failed, using clean fallback", error);
-    design = buildFallbackKajianDesign(poster, ratio);
-    usedFallbackDesign = true;
-  }
-
-  await status(`Rendering background & typography in ${styleLabel} (${ratioLabel})...`);
-
-  let usedUploadedBg = false;
-  let usedStockBg = false;
-  let bgError: string | undefined;
-  let resolvedBgUrl: string | undefined;
-
-  if (job.referenceFileId) {
-    try {
-      const uploaded = await downloadFile(env, job.referenceFileId);
-      resolvedBgUrl = dataUrl(uploaded.base64, uploaded.mime);
-      usedUploadedBg = true;
-    } catch (error) {
-      bgError = error instanceof Error ? error.message : String(error);
-    }
-  }
-
-  if (!resolvedBgUrl) {
-    const bg = await generateBackground(env, design.bgPrompt, {
-      width: 768,
-      height: ratio === "tiktok" ? 1344 : 960,
-    });
-    if (bg.dataUrl) resolvedBgUrl = bg.dataUrl;
-    else bgError = bg.error;
-  }
-
-  if (!resolvedBgUrl) {
-    resolvedBgUrl = await stockKajianBg(env, resolvedKajianStyle);
-    usedStockBg = Boolean(resolvedBgUrl);
-  }
-
-  const kjAssets = await kajianLogos(env);
-  const assembled = assembleKajianHtml({
-    poster,
-    design,
-    ratio,
-    bgDataUrl: resolvedBgUrl ?? "",
-    fonts: await fonts(env),
-    partnerLogos: kjAssets.partners,
-    bismillahIcon: kjAssets.bismillah,
-  });
-
-  let shots;
-  try {
-    shots = (await renderSlides(env, assembled.html, [assembled.selector])).shots;
-  } catch (error) {
-    console.error("kajian render failed, retrying once", error);
-    shots = (await renderSlides(env, assembled.html, [assembled.selector])).shots;
-  }
+  const reference = await assetBytes(env, kajianReferenceAssetPath(resolvedKajianStyle));
+  const uploaded = job.referenceFileId ? await downloadFile(env, job.referenceFileId) : undefined;
+  const backgroundVariation = uploaded ? undefined : pickKajianBackground();
+  const branding = await kajianLogos(env);
+  const fontAssets = await fonts(env);
+  const values = [poster.tag,poster.scheduleTag,poster.kicker,poster.title,poster.subtitle,poster.speaker,poster.speakerHonorific,poster.kitab?.title,poster.kitab?.author,poster.dalil?.text,poster.dalil?.ref,poster.date,poster.hijriDate,poster.time,poster.venue,poster.address,poster.contact,poster.infaq?.bank,poster.infaq?.account,poster.infaq?.holder,poster.infaq?.note,poster.organizer,poster.footerNote,'Call Center','Rekening Infaq'].filter((v):v is string=>Boolean(v));
+  const renderLocal=async()=>{
+    localMode=true;
+    await status('Mode cadangan: AI sedang terbatas. Memakai layout dan background lokal...');
+    const bg=uploaded?dataUrl(uploaded.base64,uploaded.mime):dataUrl((await assetBase64(env,`/a/kajian-bg/bg-${1+Math.floor(Math.random()*5)}.jpg`)).base64,'image/jpeg');
+    const assembled=assembleKajianHtml({poster,design:buildFallbackKajianDesign(poster,ratio),ratio,bgDataUrl:bg,fonts:fontAssets,partnerLogos:branding.partners,bismillahIcon:branding.bismillah});
+    const rendered=await renderSlides(env,assembled.html,[assembled.selector],[{selector:assembled.selector.id,values}]);
+    if(rendered.issues.length)throw new Error(`Mode cadangan: teks belum muat. Pendekkan isi poster. ${rendered.issues.join('; ')}`);
+    await patch({renderTemplate:'local-kajian',notes:['Mode cadangan: layout bawaan dan background lokal, tanpa evaluasi AI.']});
+    return rendered.shots;
+  };
+  let plate: {prompt:string;url:string}|undefined;
+  const reviews: NonNullable<JobState['visionReview']> = [];
+  let measured: ReferenceComposition;
+  const renderVision = async () => (await runReferenceWorkflow<ReferenceComposition,KajianVisionDesign>({
+    analyze: async () => {
+      await status(`Analyzing reference composition: ${styleLabel}...`);
+      const composition = await analyzeReferenceComposition(env,reference);
+      measured=composition;
+      await patch({referenceComposition:composition});
+      return composition;
+    },
+    compose: async (composition,revision) => {
+      await status(revision ? `Repairing reference composition (${revision.feedback.attempt}/2)...` : `Reconstructing reference typography and layout (${ratioLabel})...`);
+      return designKajianFromReference(env,poster,reference,ratio,{composition,revision,hasUserPhoto:Boolean(uploaded),backgroundVariation});
+    },
+    render: async design => {
+      await status(`Rendering reference composition (${ratioLabel})...`);
+      if (!uploaded && plate?.prompt!==design.bgPrompt) {
+        const bg = await generateReferenceBackground(env,reference,describeReferencePlate(measured),ratio,backgroundVariation);
+        if (!bg.dataUrl) throw new Error(`Reference background unavailable: ${bg.error}`);
+        plate = {prompt:design.bgPrompt,url:bg.dataUrl};
+      }
+      const assembled=assembleKajianHtml({poster,design,ratio,bgDataUrl:uploaded?dataUrl(uploaded.base64,uploaded.mime):plate!.url,fonts:fontAssets,partnerLogos:branding.partners,bismillahIcon:branding.bismillah});
+      return renderSlides(env,assembled.html,[assembled.selector],[{selector:assembled.selector.id,values,titleFit:kajianTitleFit(measured),anchors:referenceAnchors(measured,{headline:poster.title,speaker:poster.speaker,time:poster.date,venue:poster.venue})}]);
+    },
+    review: async (composition,rendered) => {
+      await status('Comparing rendered poster with the original reference...');
+      return reviewReferenceRender(env,reference,composition,rendered,poster,{backgroundVariation,fitTitle:true});
+    },
+    onAttempt: async attempt => {reviews.push(attempt);await patch({visionReview:[...reviews]});},
+  })).rendered.shots;
+  const shots=localMode?await renderLocal():(await withAIAvailabilityFallback(renderVision,renderLocal)).value;
 
   await sendAlbum(env, job.chatId, shots);
 
@@ -592,14 +575,8 @@ async function runKajianJob(
     "",
     `Title: ${poster.title}`,
     `Speaker: ${poster.speaker}`,
-    `Style: ${styleLabel}${usedFallbackDesign ? " (fallback layout)" : " (AI Vision)"}`,
-    usedUploadedBg
-      ? "Background: uploaded photo"
-      : usedStockBg
-        ? "Background: bundled mosque photo (Flux quota reached)"
-        : !resolvedBgUrl && bgError
-          ? `Note: Background unavailable (${bgError})`
-          : "Background: AI photo",
+    localMode?'Style: Mode cadangan (layout bawaan; evaluasi AI tidak tersedia)':`Style: ${styleLabel} (AI Vision, ${reviews.length} reviewed render(s))`,
+    uploaded ? 'Background: uploaded photo' : localMode?'Background: foto lokal':'Background: reference-guided image',
   ].filter(Boolean).join("\n");
 
   await status(summary);
@@ -625,6 +602,7 @@ export async function runJob(
 ): Promise<void> {
   const started = Date.now();
   const status = async (text: string) => {
+    await patch({updatedAt:Date.now()});
     if (job.messageId) {
       await editMessageText(env, job.chatId, job.messageId, text).catch(() => undefined);
     } else {
@@ -660,6 +638,7 @@ export async function runJob(
     }
 
     let verified: Draft;
+    let localMode=false;
     let notes: string[];
 
     if (job.reuseDraft && job.draft) {
@@ -676,8 +655,8 @@ export async function runJob(
           : "Drafting the script...",
       );
 
-      const draft = await draftCarousel(env, {
-        kind: job.kind,
+      const drafted = await withAIAvailabilityFallback(()=>draftCarousel(env, {
+        kind: job.kind==='link'?'link':'topic',
         text: job.text,
         style: `${STYLE_LABELS[resolvedStyle]}: ${STYLE_PROMPTS[resolvedStyle]}`,
         customDesign: customStyle?.design,
@@ -685,14 +664,15 @@ export async function runJob(
         format: job.format ?? "auto",
         contentFocus: job.contentFocus ?? "auto",
         count: job.count ?? 0,
-      });
-      // Release the reference image bytes immediately after drafting.
-      referenceImage = undefined;
+      }),async()=>localDakwahDraft(job.text));
+      const draft=drafted.value;
+      localMode=drafted.fallback;
+      // Keep the source image available for reference reconstruction and visual review.
 
       await status("Checking citations against the Qur'an corpus...");
       const checked = await verifyDraft(env, draft);
       verified = checked.draft;
-      notes = checked.notes;
+      notes = localMode?['Mode cadangan: AI penulis terbatas; menggunakan teks kiriman Anda secara langsung.',...checked.notes]:checked.notes;
       await patch({ draft: verified, notes, status: "rendering" });
     }
 
@@ -708,55 +688,70 @@ export async function runJob(
     let htmlToRender = "";
     let targets: Array<{ id: string; name: string }> = [];
     let bgNotes: string[] = [];
+    let reviewedShots: Shot[] | undefined;
 
-    if (isVisionStyleId(resolvedStyle) && !customStyle && !job.referenceFileId) {
-      await status(`Studying reference style "${styleLabel}" with Gemini Vision (${ratioLabel})...`);
+    if (!localMode && (isVisionStyleId(resolvedStyle) || referenceImage || customStyle)) {
       try {
-        const refAsset = await assetBytes(env, dakwahReferenceAssetPath(resolvedStyle));
-        const visionDesign = await designDakwahFromReference(
-          env,
-          verified,
-          { base64: refAsset.base64, mime: refAsset.mime },
-          ratio,
-        );
-        await status(`Rendering background & typography in ${styleLabel} (${ratioLabel})...`);
-        const isCarousel = verified.format === "carousel" && verified.slides.length > 1;
-        const bg = await generateBackground(
-          env,
-          isCarousel
-            ? `${visionDesign.bgPrompt}, wide seamless panoramic horizontal composition spanning left to right`
-            : visionDesign.bgPrompt,
-          isCarousel
-            ? { width: 1536, height: 768 }
-            : { width: 768, height: ratio === "tiktok" ? 1344 : 960 },
-        );
-        const bgUrl = bg.dataUrl ?? (await stockDakwahBg(env, visionDesign.lightMode ? "warm-white" : "dark-photo"));
-        if (bg.error) bgNotes.push(`Background unavailable (${bg.error})`);
-        const assembled = assembleDakwahVisionHtml({
-          draft: verified,
-          design: visionDesign,
-          ratio,
-          bgDataUrl: bgUrl ?? "",
-          fonts: await fonts(env),
-          logos: await logos(env),
-        });
-        htmlToRender = assembled.html;
-        targets = assembled.targets;
-      } catch (error) {
-        const msg = error instanceof Error ? error.message : String(error);
-        console.warn("dakwah vision design failed, falling back to classic style", msg);
-        bgNotes.push(`AI Vision layout fallback (${msg})`);
+      const reference = referenceImage ?? (customStyle ? await downloadFile(env,customStyle.fileId) : await assetBytes(env,dakwahReferenceAssetPath(resolvedStyle as import('./types').VisionStyleId)));
+      const fontAssets=await fonts(env),brandAssets=await logos(env);
+      const contentSlides=verified.format==='carousel'?verified.slides.filter(s=>s.role!=='cta'):verified.slides.slice(0,1);
+      let plate: {prompt:string;url:string}|undefined;
+      const reviews: NonNullable<JobState['visionReview']> = [];
+      let measured: ReferenceComposition;
+      const reviewed=await runReferenceWorkflow<ReferenceComposition,DakwahVisionDesign>({
+        analyze:async()=>{
+          await status(`Analyzing reference composition: ${styleLabel}...`);
+          const composition=await analyzeReferenceComposition(env,reference);
+          measured=composition;
+          await patch({referenceComposition:composition});
+          return composition;
+        },
+        compose:async(composition,revision)=>{
+          await status(revision?`Repairing reference composition (${revision.feedback.attempt}/2)...`:`Reconstructing reference typography and layout (${ratioLabel})...`);
+          return designDakwahFromReference(env,verified,reference,ratio,{composition,revision});
+        },
+        render:async design=>{
+          await status(`Rendering reference composition (${ratioLabel})...`);
+          if(plate?.prompt!==design.bgPrompt) {
+            const bg=await generateReferenceBackground(env,reference,design.bgPrompt,ratio);
+            if(!bg.dataUrl) throw new Error(`Reference background unavailable: ${bg.error}`);
+            plate={prompt:design.bgPrompt,url:bg.dataUrl};
+          }
+          const assembled=assembleDakwahVisionHtml({draft:verified,design,ratio,bgDataUrl:plate.url,fonts:fontAssets,logos:brandAssets});
+          const expected=assembled.targets.map((target,i)=>{
+            const s=contentSlides[i];
+            return {selector:target.id,values:s?[s.headline,s.accent,s.sub,s.body,s.arabic,s.translation,s.citation?.ref,s.citation?.status].filter((v):v is string=>Boolean(v)):[BRAND.name],anchors:s?referenceAnchors(measured,{headline:s.headline,body:s.body||s.translation||s.sub}):[]};
+          });
+          return renderSlides(env,assembled.html,assembled.targets,expected);
+        },
+        review:async(composition,rendered)=>{
+          await status('Comparing every rendered slide with the original reference...');
+          return reviewReferenceRender(env,reference,composition,rendered,verified);
+        },
+        onAttempt:async attempt=>{reviews.push(attempt);await patch({visionReview:[...reviews]});},
+      });
+      reviewedShots=reviewed.rendered.shots;
+      bgNotes.push(`Reference composition accepted after ${reviews.length} reviewed render(s)`);
+      } catch(error) {
+        if(!isAIUnavailable(error))throw error;
+        localMode=true;
+        bgNotes.push('Mode cadangan: AI desain/gambar/evaluasi terbatas; memakai layout Mist dan foto lokal.');
       }
     }
 
-    if (!htmlToRender) {
+    if (!reviewedShots) {
       await status(`Rendering ${countLabel} in ${styleLabel} (${ratioLabel})...`);
-      const fallbackStyle: StyleId = isVisionStyleId(resolvedStyle) ? "scriptmix" : resolvedStyle;
-      const bgs = await generateSlideBackgrounds(env, verified, fallbackStyle);
+      const fallbackStyle: StyleId = localMode?'mist':resolvedStyle;
+      if(localMode){
+        await patch({renderTemplate:'local-mist',notes:[...notes,...bgNotes]});
+        await status('Mode cadangan: merender teks dengan layout Mist dan foto lokal...');
+      }
+      const localBg=localMode?await stockDakwahBg(env,'mist-top'):undefined;
+      const bgs:GeneratedBackgrounds = localMode?{cover:localBg,dalil:localBg,perSlide:verified.slides.map(()=>localBg),generated:0,total:0,errors:[]}:await generateSlideBackgrounds(env, verified, fallbackStyle);
       bgNotes = [...bgNotes, ...bgs.errors.map((e) => `Background unavailable (${e})`)];
 
       const page = buildPage({
-        draft: verified,
+        draft: localMode?{...verified,design:undefined}:verified,
         style: fallbackStyle,
         backgrounds: {
           cover: bgs.cover,
@@ -773,12 +768,19 @@ export async function runJob(
       });
     }
 
-    let shots;
-    try {
-      shots = (await renderSlides(env, htmlToRender, targets)).shots;
-    } catch (error) {
-      console.error("render failed, retrying once", error);
-      shots = (await renderSlides(env, htmlToRender, targets)).shots;
+    let shots=reviewedShots;
+    if(!shots) {
+      const expected=localMode?targets.map((target,i)=>({selector:target.id,classicAutoFit:true,values:[verified.slides[i]?.headline,verified.slides[i]?.accent,verified.slides[i]?.sub,verified.slides[i]?.body,verified.slides[i]?.arabic,verified.slides[i]?.translation,verified.slides[i]?.citation?.ref,verified.slides[i]?.citation?.status].filter((v):v is string=>Boolean(v))})):undefined;
+      try {
+        const rendered=await renderSlides(env,htmlToRender,targets,expected);
+        if(rendered.issues.length)throw new Error(`Mode cadangan: teks belum muat. Pendekkan isi poster. ${rendered.issues.join('; ')}`);
+        shots=rendered.shots;
+      }
+      catch(error) {
+        if(localMode)throw error;
+        console.error('render failed, retrying once',error);
+        shots=(await renderSlides(env,htmlToRender,targets)).shots;
+      }
     }
 
     await sendAlbum(env, job.chatId, shots);
@@ -815,7 +817,7 @@ export async function runJob(
       "",
       `Topic: ${verified.topic}`,
       `Format: ${verified.format}`,
-      `Style: ${verified.design ? `Custom reference (${verified.design.lockup})` : STYLE_LABELS[resolvedStyle]}`,
+      localMode?'Style: Mode cadangan — Mist (layout bawaan, foto lokal)':`Style: ${styleLabel}`,
       notes.length + bgNotes.length > 0
         ? `Notes: ${notes.length + bgNotes.length} (see the .md file)`
         : "All Qur'an citations verified against the local corpus.",
