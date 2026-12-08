@@ -126,6 +126,13 @@ async function main(): Promise<void> {
     await readFile(join(publicDir, "quran", "002.json"), "utf8"),
   ) as { ayahs: Array<{ n: number; ar: string; id: string }> };
   const canonical = ayah.ayahs.find((a) => a.n === 261)!;
+  const malformedSurah=quran('Al-Baqarah dakwah ayat 261',261);
+  malformedSurah.citation!.ref='QS. Al-Baqarah: 261';
+  const recoveredSurah=await verifyDraft(env,draftWith([malformedSurah]));
+  equal('verify: recover an invalid structured surah from a valid matching reference',recoveredSurah.draft.slides[0]?.citation?.verified,true);
+  const conflictingAyah={...malformedSurah,citation:{...malformedSurah.citation!,ref:'QS. Al-Baqarah: 262'}};
+  const conflicting=await verifyDraft(env,draftWith([conflictingAyah]));
+  check('verify: do not guess when the structured ayah conflicts with the reference',!conflicting.draft.slides[0]?.citation?.verified);
 
   for (const [i, slide] of good.draft.slides.entries()) {
     check(`verify: slide ${i + 1} is still dalil`, slide.role === "dalil", slide.role);

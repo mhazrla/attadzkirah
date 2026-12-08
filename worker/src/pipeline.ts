@@ -678,7 +678,7 @@ export async function runJob(
       await status("Checking citations against the Qur'an corpus...");
       const checked = await verifyDraft(env, draft);
       verified = checked.draft;
-      notes = localMode?[`Mode cadangan: AI penulis terbatas (${writerFailure}; ${keyCount} key terdaftar); menggunakan teks kiriman Anda secara langsung.`,...checked.notes]:checked.notes;
+      notes = [...(localMode?[`Mode cadangan: AI penulis terbatas (${writerFailure}; ${keyCount} key terdaftar); menggunakan teks kiriman Anda secara langsung.`]:[]),...(draft.webSearchUsed===false?['Draft disusun tanpa Google Search; pemeriksaan dalil tetap dijalankan.']:[]),...checked.notes];
       await patch({ draft: verified, notes, status: "rendering" });
     }
 
@@ -831,6 +831,7 @@ export async function runJob(
       localMode?`Style: Mode cadangan — ${STYLE_LABELS[LOCAL_DAKWAH_STYLE]} (layout bawaan, foto lokal)`:`Style: ${styleLabel}`,
       localMode?`Gemini: ${keyCount} key terdaftar${writerFailure?` — ${writerFailure}`:''}`:'',
       verified.captionOrigin==='unavailable'?'Caption: belum tersedia; AI penulis gagal.':'',
+      verified.webSearchUsed===false?'Pencarian web: tidak digunakan; pemeriksaan dalil tetap dijalankan.':'',
       notes.length + bgNotes.length > 0
         ? `Notes: ${notes.length + bgNotes.length} (see the .md file)`
         : "All Qur'an citations verified against the local corpus.",

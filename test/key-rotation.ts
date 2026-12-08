@@ -25,6 +25,30 @@ try{
   assert.ok(used.includes('extra-valid'),'The transport actually uses supplemental keys after the original pool');
 
   calls=0;
+  globalThis.fetch=async(_url,init)=>{
+    calls++;
+    return JSON.parse(String(init?.body)).tools?Response.json({error:{message:'Quota exceeded'}},{status:429}):success();
+  };
+  const capabilityEnv=env(['search-quota-key']);
+  await sendWithRotation('capabilities',capabilityEnv,{tools:[{googleSearch:{}}]});
+  assert.equal((await sendWithRotation('capabilities',capabilityEnv,{})).res.status,200,'A Search quota must not disable text generation on the same key and model');
+
+  calls=0;
+  globalThis.fetch=async(_url,init)=>{
+    calls++;
+    if(JSON.parse(String(init?.body)).tools)return Response.json({error:{message:'Quota exceeded'}},{status:429});
+    return Response.json({candidates:[{content:{parts:[{text:JSON.stringify({topic:'Example topic',format:'single',slides:[{role:'cover',headline:'Example headline'}],caption_ig:'A complete caption with useful text beyond the title.',caption_tiktok:'A useful caption.',hashtags:[]})}]}}]});
+  };
+  const withoutSearch=await draftCarousel({...env(['grounding-only-limit']),AI_MODEL:'search-limited-model',AI_FALLBACK_MODEL:'search-limited-model'},{kind:'topic',text:'Example topic',style:'sepia',format:'single',count:1});
+  assert.equal(calls,2,'Search quota must retry the same model without Search before falling back locally');
+  assert.equal(withoutSearch.webSearchUsed,false);
+  assert.ok(withoutSearch.caption_ig.length>withoutSearch.topic.length);
+  calls=0;
+  globalThis.fetch=async(_url,init)=>{calls++;assert.ok(JSON.parse(String(init?.body)).tools,'Link jobs must not pretend to read a source without URL context');return Response.json({error:{message:'Quota exceeded'}},{status:429});};
+  await assert.rejects(draftCarousel({...env(['link-context-key']),AI_MODEL:'link-context-model',AI_FALLBACK_MODEL:'link-context-model'},{kind:'link',text:'https://example.test/article',style:'sepia',format:'single',count:1}),/429/);
+  assert.equal(calls,1);
+
+  calls=0;
   globalThis.fetch=async()=>{calls++;return Response.json({error:{message:'Quota exceeded'}},{status:429,headers:{'retry-after':'120'}});};
   await sendWithRotation('cooling',env(['cooling-key']),{});
   now+=61_000;
@@ -59,7 +83,7 @@ try{
   globalThis.fetch=async()=>{calls++;return Response.json({error:{message:'Quota exceeded'}},{status:429});};
   const draftEnv={...env(['draft-a','draft-b']),AI_MODEL:'draft-model',AI_FALLBACK_MODEL:'draft-backup'};
   await assert.rejects(draftCarousel(draftEnv,{kind:'topic',text:'Topic',style:'mist',format:'single',count:1}),/429|quota/i);
-  assert.equal(calls,4,'Exhausted models are not retried across repeated grounding passes');
+  assert.equal(calls,8,'Each model/key is tried once for Search and once for plain text, without duplicate grounded retries');
   const originalTimer=globalThis.setTimeout;
   const delays:number[]=[];
   globalThis.setTimeout=((fn:any,delay?:number,...args:any[])=>{delays.push(Number(delay));return originalTimer(fn,delay,...args);}) as typeof setTimeout;

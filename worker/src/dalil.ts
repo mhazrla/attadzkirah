@@ -164,8 +164,16 @@ export async function verifyDraft(env: Env, draft: Draft): Promise<VerifyResult>
     const citation = slide.citation;
 
     if (citation.type === "quran") {
-      const parsed = quranCitation(citation);
-      const surah = parsed ? resolveSurah(index, parsed.surah) : null;
+      let parsed = quranCitation(citation);
+      let surah = parsed ? resolveSurah(index, parsed.surah) : null;
+      if(!surah){
+        const reference=parseQuranRef(citation.ref??'');
+        const recovered=reference&&(!parsed||reference.ayah===parsed.ayah)?resolveSurah(index,reference.surah):null;
+        if(reference&&recovered){
+          parsed=reference;surah=recovered;
+          notes.push(`Normalized invalid structured surah using the matching reference: ${citation.ref}`);
+        }
+      }
       if (!parsed || !surah) {
         slides.push(degrade(slide, `Qur'an reference not found: "${citation.ref}"`, notes));
         continue;

@@ -183,6 +183,13 @@ scoped to the saved Mist Serif layout; they do not change production presets.
   actual keys. Keys from the same Google Cloud project share project quotas.
   Optional `GEMINI_API_KEYS_EXTRA` is merged with the original secret and
   deduplicated, allowing additional keys without replacing the original pool.
+  Quota health is also scoped by request capability: a Google Search failure
+  does not mark the same key unavailable for ordinary text or Vision calls.
+  Topic drafting retries without Search after grounded requests are exhausted;
+  existing citation/content checks still apply. The result records whether
+  Search was used. Link drafting keeps its source-reading tools and does not
+  silently generate from an unread URL. A successful model-list check confirms
+  key authentication, not inference or Search quota.
   The draft runs at temperature 0.4 with minimal reasoning: at higher
   temperatures the model tended to recite scripture verbatim, which the API
   rejects with an empty `RECITATION` response.

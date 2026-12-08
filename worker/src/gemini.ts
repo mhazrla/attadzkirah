@@ -337,15 +337,24 @@ export async function draftCarousel(env: Env, request: DraftRequest): Promise<Dr
   let lastError = "unknown error";
   let retryHint: string | undefined;
   for (const model of models) {
+    let searchUnavailable=false;
     for (const useSearch of searchPasses) {
+      if(useSearch&&searchUnavailable||!useSearch&&request.kind==='link')continue;
       try {
         const raw = await call(env, model, request, useSearch, retryHint);
-        return normalize(raw, request);
+        return {...normalize(raw, request),captionOrigin:'ai',webSearchUsed:useSearch};
       } catch (error) {
         lastError = error instanceof Error ? error.message : String(error);
         retryHint = error instanceof DraftError ? lastError : undefined;
         console.error("gemini draft failed", { model, useSearch, error: lastError });
-        if (/\bHTTP (?:429|503)\b|request timed out|HTTP 403[^\n]*(?:quota|rate|limit|exhausted)/i.test(lastError)) break;
+        if (/\bHTTP (?:429|503)\b|request timed out|HTTP 403[^\n]*(?:quota|rate|limit|exhausted)/i.test(lastError)){
+          if(useSearch&&request.kind!=='link'){
+            searchUnavailable=true;
+            retryHint=undefined;
+            continue;
+          }
+          break;
+        }
       }
     }
   }
@@ -549,6 +558,7 @@ async function call(
     `${focusLine}\n` +
     `CAPTION REQUIREMENT: Both caption_ig and caption_tiktok must include a grounded explanation (tafsir, syarah, or faedah) from a named Ulama Salaf or Ustadz Ahlus Sunnah/Salaf (with rahimahullah/hafizhahullah and kitab/source when known) explaining the dalil cited in the post.\n` +
     `${styleLine}\n` +
+    (!useSearch?'This attempt does not use Google Search. Do not invent literal scholar quotations, book/page references or claims about a web source. Prefer reliably identifiable Qur\'an citations so the local corpus can verify the Arabic and translation. Preserve the requested content focus; if a quotation cannot be reliably identified, omit that quotation rather than invent it.\n':'')+
     `BRAND: At-Tadzkirah TV. Instagram @attadzkirahtvofficial, TikTok @at_tadzkirahtv, YouTube @at-tadzkirahtv.` +
     (retryHint ? `\n\nPREVIOUS ATTEMPT WAS REJECTED: ${retryHint}. Fix this strictly in your JSON output.` : "");
 
@@ -661,15 +671,18 @@ export async function sendWithRotation(
 
   const now = Date.now();
   const deadline=now+timeoutMs;
-  const unavailable=modelCooldown.get(model);
+  const requestTools=(body as {tools?:unknown[]}|null)?.tools;
+  const capability=Array.isArray(requestTools)&&requestTools.length?[...new Set(requestTools.flatMap(t=>t&&typeof t==='object'?Object.keys(t):[]))].sort().join('+')||'text':'text';
+  const modelId=`${model}\u0000${capability}`;
+  const unavailable=modelCooldown.get(modelId);
   if(unavailable&&unavailable.until>now)return {res:new Response(null,{status:503}),data:unavailable.data};
   const start = keyCursor % keys.length;
   keyCursor = (keyCursor + 1) % keys.length;
 
   const rotated = [...keys.slice(start), ...keys.slice(0, start)];
-  const cooldownId=(key:string)=>`${model}\u0000${key}`;
+  const cooldownId=(key:string)=>`${modelId}\u0000${key}`;
   const order = rotated.filter((k) => (keyCooldown.get(cooldownId(k)) ?? 0) <= now);
-  if(!order.length)return {res:new Response(null,{status:429}),data:{error:{message:'All configured keys are cooling down for this model'}}};
+  if(!order.length)return {res:new Response(null,{status:429}),data:{error:{message:`All configured keys are cooling down for ${model} (${capability})`}}};
 
   let lastRes: Response | undefined;
   let lastData: GeminiResponse = {};
@@ -690,8 +703,8 @@ export async function sendWithRotation(
 
       const msg = data.error?.message ?? "";
       if (res.status === 503) {
-        console.warn("gemini model 503 high demand", { model, attempt: i + 1 });
-        modelCooldown.set(model,{until:Date.now()+15_000,data});
+        console.warn("gemini model 503 high demand", { model, capability,attempt: i + 1 });
+        modelCooldown.set(modelId,{until:Date.now()+15_000,data});
         return {res,data};
       }
 
@@ -706,10 +719,10 @@ export async function sendWithRotation(
         const advisedDelay=Math.max(0,...[headerDelay,...retryDelays].filter(Number.isFinite));
         const cooldown=advisedDelay>0?Math.max(1000,advisedDelay):60_000;
         keyCooldown.set(cooldownId(key), Date.now() + cooldown);
-        console.warn("gemini key rate-limited, rotating", { model, status: res.status, attempt: i + 1 });
+        console.warn("gemini key rate-limited, rotating", { model,capability,status: res.status, attempt: i + 1 });
         continue;
       }
-      console.info('gemini request completed',{model,attempt:i+1,keySlot:keys.indexOf(key)+1,elapsedMs:Date.now()-now,status:res.status});
+      console.info('gemini request completed',{model,capability,attempt:i+1,keySlot:keys.indexOf(key)+1,elapsedMs:Date.now()-now,status:res.status});
       return { res, data };
     } catch (error) {
       const isAbort = controller.signal.aborted || error instanceof Error && (error.name === "AbortError" || /aborted/i.test(error.message));
