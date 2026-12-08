@@ -49,5 +49,14 @@ try{
   const draftEnv={...env(['draft-a','draft-b']),AI_MODEL:'draft-model',AI_FALLBACK_MODEL:'draft-backup'};
   await assert.rejects(draftCarousel(draftEnv,{kind:'topic',text:'Topic',style:'mist',format:'single',count:1}),/429|quota/i);
   assert.equal(calls,4,'Exhausted models are not retried across repeated grounding passes');
+  const originalTimer=globalThis.setTimeout;
+  const delays:number[]=[];
+  globalThis.setTimeout=((fn:any,delay?:number,...args:any[])=>{delays.push(Number(delay));return originalTimer(fn,delay,...args);}) as typeof setTimeout;
+  try{
+    globalThis.fetch=async()=>success();
+    await sendWithRotation('default-budget',env(['default-budget-key']),{});
+    await sendWithRotation('vision-budget',env(['vision-budget-key']),{},90_000);
+    assert.deepEqual(delays,[15_000,15_000],'Both default requests and old Vision overrides must respect the 15-second cap');
+  }finally{globalThis.setTimeout=originalTimer;}
   console.log('Key pool, cooldown, overload and total-deadline checks passed.');
 }finally{globalThis.fetch=originalFetch;Date.now=originalNow;}

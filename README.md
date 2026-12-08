@@ -81,8 +81,10 @@ still receive the bounded repairs before the final rejection.
 `VISION_MODEL` optionally selects the composition/designer model;
 `VISION_REVIEW_MODEL` can select a separate reviewer. Without an override, Vision
 prefers `AI_FALLBACK_MODEL` (or the built-in stronger model) before the ordinary
-text model. Each model gets a shared 90-second Vision request budget across
-its eligible keys; normal drafting uses 30 seconds across its key pool. This workflow uses additional AI/render calls and
+text model. All Gemini calls, including Vision, have a 15-second maximum
+budget across the eligible key pool for each model request. A timeout switches
+to the next model or local fallback. A full poster still includes multiple AI
+and rendering stages. This workflow uses additional AI/render calls and
 can take longer than the original single design pass.
 
 The last job retains the measured reference and per-render review feedback as

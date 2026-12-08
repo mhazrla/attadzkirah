@@ -24,7 +24,7 @@ import type {
 const API = "https://generativelanguage.googleapis.com/v1beta/models";
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 const FALLBACK_MODEL = "gemini-3.6-flash";
-const PER_REQUEST_TIMEOUT_MS = 30_000;
+const PER_REQUEST_TIMEOUT_MS = 15_000;
 
 const SYSTEM = `You are the senior art director and content editor for At-Tadzkirah TV, an Indonesian da'wah account that follows the understanding of the Salaf and publishes on Instagram and TikTok.
 
@@ -313,10 +313,10 @@ export async function visionJson<T>(env: Env, system: string, parts: VisionPart[
         systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts}],
         generationConfig:{temperature:.2,maxOutputTokens:24576,responseMimeType:'application/json',responseSchema:schema,thinkingConfig:{thinkingLevel:'high'}},
       };
-      let {res,data}=await sendWithRotation(model,env,body,90_000);
+      let {res,data}=await sendWithRotation(model,env,body);
       if (res.status===400 && /thinking/i.test(data.error?.message??'')) {
         delete (body.generationConfig as Record<string,unknown>).thinkingConfig;
-        ({res,data}=await sendWithRotation(model,env,body,90_000));
+        ({res,data}=await sendWithRotation(model,env,body));
       }
       if (!res.ok) throw new DraftError(`${model}: HTTP ${res.status} ${data.error?.message??''}`);
       const value=(data.candidates?.[0]?.content?.parts??[]).filter(p=>!(p as {thought?:boolean}).thought).map(p=>p.text??'').join('');
@@ -647,6 +647,7 @@ export async function sendWithRotation(
   body: unknown,
   timeoutMs: number = PER_REQUEST_TIMEOUT_MS,
 ): Promise<{ res: Response; data: GeminiResponse }> {
+  timeoutMs=Math.min(timeoutMs,PER_REQUEST_TIMEOUT_MS);
   const keys = parseApiKeys(env.GEMINI_API_KEY);
   if (keys.length === 0) throw new Error("GEMINI_API_KEY is not configured");
 
@@ -1501,10 +1502,10 @@ export async function designKajianFromReference(
             thinkingConfig: { thinkingLevel: "high" },
           },
         };
-        let { res, data } = await sendWithRotation(model, env, body, 90_000);
+        let { res, data } = await sendWithRotation(model, env, body);
         if (res.status === 400 && /thinking/i.test(data.error?.message ?? "")) {
           delete (body.generationConfig as Record<string, unknown>).thinkingConfig;
-          ({ res, data } = await sendWithRotation(model, env, body, 90_000));
+          ({ res, data } = await sendWithRotation(model, env, body));
         }
         if (!res.ok) {
           throw new Error(`${model}: HTTP ${res.status} ${data.error?.message ?? ""}`.trim());
@@ -1629,10 +1630,10 @@ export async function designDakwahFromReference(
             thinkingConfig: { thinkingLevel: "high" },
           },
         };
-        let { res, data } = await sendWithRotation(model, env, body, 90_000);
+        let { res, data } = await sendWithRotation(model, env, body);
         if (res.status === 400 && /thinking/i.test(data.error?.message ?? "")) {
           delete (body.generationConfig as Record<string, unknown>).thinkingConfig;
-          ({ res, data } = await sendWithRotation(model, env, body, 90_000));
+          ({ res, data } = await sendWithRotation(model, env, body));
         }
         if (!res.ok) {
           throw new Error(`${model}: HTTP ${res.status} ${data.error?.message ?? ""}`.trim());
