@@ -17,7 +17,7 @@ import { assembleKajianHtml, buildFallbackKajianDesign, buildGoogleFontsLink, KA
 import { parseHfTokens } from "../worker/src/render";
 import { buildPage } from "../worker/src/slides";
 import { formatAutopostSchedule, parseAutopostSchedule, shouldRunAutopost } from "../worker/src/schedule";
-import { CLASSIC_STYLE_IDS, STYLE_IDS, VISION_STYLE_IDS } from "../worker/src/styles";
+import { CLASSIC_STYLE_IDS, STYLE_IDS, VISION_STYLE_IDS,isStyleId } from "../worker/src/styles";
 import { clean, esc } from "../worker/src/text";
 import type { Env } from "../worker/src/env";
 import type { Draft, Slide } from "../worker/src/types";
@@ -579,13 +579,14 @@ async function main(): Promise<void> {
     logos,
   });
   check("buildPage: perSlide applies background to poin slide", perSlidePage.html.includes("data:image/png;base64,POIN"));
-  equal("styles: 14 classic + 19 vision = 33 styles registered", STYLE_IDS.length, 33);
-  equal("styles: 14 classic styles", CLASSIC_STYLE_IDS.length, 14);
+  equal("styles: 13 classic + 19 vision = 32 styles registered", STYLE_IDS.length, 32);
+  equal("styles: 13 classic styles", CLASSIC_STYLE_IDS.length, 13);
+  check("styles: retired Mist is not selectable", !isStyleId('mist'));
   equal("styles: 19 vision reference styles", VISION_STYLE_IDS.length, 19);
 
   const dakwahJpgs = (await readdir(join(publicDir, "styles"))).filter((f) => f.endsWith(".jpg"));
   equal(
-    "styles: exact 33 JPEGs on disk (15 removed styles deleted, 19 refs added)",
+    "styles: exact 32 active JPEGs on disk",
     dakwahJpgs.slice().sort(),
     STYLE_IDS.map((id) => `${id}.jpg`).sort(),
   );

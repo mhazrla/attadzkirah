@@ -151,6 +151,7 @@ export interface Slide {
 }
 
 export interface Draft {
+  captionOrigin?: 'ai'|'user'|'unavailable';
   topic: string;
   angle: string;
   format: PostFormat;

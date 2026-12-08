@@ -1,5 +1,15 @@
-import type {Draft,KajianPoster} from './types';
+import type {ClassicStyleId,Draft,KajianPoster} from './types';
 import {VisionRejectedError} from './vision-workflow';
+
+export const LOCAL_DAKWAH_STYLE:ClassicStyleId='sepia';
+
+export function aiFailureLabel(error:unknown):string{
+  const message=error instanceof Error?error.message:String(error);
+  if(/timed out|timeout/i.test(message))return 'timeout AI';
+  if(/503/i.test(message))return 'model AI sedang padat';
+  if(/429|quota|cooling down|rate.?limit/i.test(message))return 'kuota/rate limit AI';
+  return 'AI sedang tidak tersedia';
+}
 
 export function isAIUnavailable(error: unknown): boolean {
   if(error instanceof VisionRejectedError)return false;
@@ -19,7 +29,7 @@ export function localDakwahDraft(text: string): Draft {
   const lines=input.split(/\r?\n/);
   const headline=lines[0]!.length<=100?lines.shift()!:'Catatan Dakwah';
   const body=lines.join('\n').trim()||undefined;
-  return {topic:headline,angle:'Teks kiriman pengguna',format:'single',slides:[{role:'cover',headline,body}],caption_ig:input,caption_tiktok:input,hashtags:[]};
+  return {topic:headline,angle:'Teks kiriman pengguna',format:'single',slides:[{role:'cover',headline,body}],caption_ig:body?input:'',caption_tiktok:body?input:'',captionOrigin:body?'user':'unavailable',hashtags:[]};
 }
 
 export function localKajianPoster(text: string): KajianPoster {

@@ -1,5 +1,5 @@
 ﻿import { asset, type Env } from "./env";
-import { analyzeReferenceStyle, generateRandomTopic } from "./gemini";
+import { analyzeReferenceStyle, generateRandomTopic,geminiKeyPoolStatus } from "./gemini";
 import {
   isKajianStyleId,
   KAJIAN_STYLE_DESCRIPTIONS,
@@ -1409,7 +1409,7 @@ async function handleCallbackAction(env:Env,chatId:number,data:string,interactio
   }
 
   if (action === "style" && a) {
-    const style: StyleChoice = a === "random" ? "random" : isStyleId(a) ? a : STYLE_IDS[0]!;
+    const style: StyleChoice = a === 'mist'?'sepia':a === "random" ? "random" : isStyleId(a) ? a : STYLE_IDS[0]!;
     await Promise.all([saveStylePref(env, chatId, style), saveRefPref(env, chatId, null)]);
     const label = style === "random" ? "Random" : STYLE_LABELS[style];
 
@@ -1492,6 +1492,12 @@ export default {
       if (!allowed || internal.includes("..")) return new Response("not found", { status: 404 });
       const target = new URL(internal + url.search, url.origin);
       return env.ASSETS.fetch(new Request(target.toString(), request));
+    }
+
+    if(url.pathname==='/diagnostics/ai'){
+      const authorization=request.headers.get('authorization')??'';
+      if(!env.WEBHOOK_SECRET||!(await safeEqual(authorization,`Bearer ${env.WEBHOOK_SECRET}`)))return new Response('forbidden',{status:403});
+      return Response.json(geminiKeyPoolStatus(env),{headers:{'cache-control':'no-store'}});
     }
 
     if (url.pathname === "/health") {

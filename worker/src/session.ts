@@ -1,6 +1,7 @@
 import type { Env } from "./env";
 import { runJob, type JobPatch } from "./pipeline";
 import {acquireInteraction,finishInteraction,INTERACTION_KEY,type InteractionLease} from './interaction-lock';
+import {LOCAL_DAKWAH_STYLE} from './capacity-fallback';
 import type {
   AutopostConfig,
   ContentFocus,
@@ -87,7 +88,7 @@ export class JobDO {
         ) {
           return Response.json({ error: "busy" }, { status: 409 });
         }
-        const styleRaw = String(body.style ?? "random");
+        const styleRaw = body.style==='mist'?LOCAL_DAKWAH_STYLE:String(body.style ?? "random");
         const style = styleRaw === "random" ? "random" : (styleRaw as StyleId);
         const formatRaw = String(body.format ?? "auto");
         const format: PostFormat | "auto" =
@@ -149,7 +150,7 @@ export class JobDO {
       }
 
       case "style": {
-        const style = body.style;
+        const style = body.style==='mist'?LOCAL_DAKWAH_STYLE:body.style;
         if (typeof style !== "string") {
           return Response.json({ error: "bad style" }, { status: 400 });
         }

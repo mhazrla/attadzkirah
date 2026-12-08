@@ -71,6 +71,12 @@ const click=(id:string,data:string,messageId=44,chatId=1)=>worker.fetch(new Requ
   body:JSON.stringify({callback_query:{id,data,message:{message_id:messageId,chat:{id:chatId},reply_markup:{inline_keyboard:[[{text:'Random Topic',callback_data:data}]]}}}}),
 }),env);
 try{
+  const denied=await worker.fetch(new Request('https://worker.test/diagnostics/ai'),env);
+  assert.equal(denied.status,403,'AI configuration diagnostics require admin authentication');
+  const diagnostics=await worker.fetch(new Request('https://worker.test/diagnostics/ai',{headers:{authorization:'Bearer test-secret'}}),env);
+  const pool=await diagnostics.json() as {configuredKeys:number};
+  assert.equal(pool.configuredKeys,1);
+  assert.ok(!JSON.stringify(pool).includes('test-key'),'Diagnostics must never expose key values');
   const firstClick=click('first','w:top:random');
   await startedAI;
   assert.ok(telegram.some(call=>call.method==='editMessageReplyMarkup'&&call.body.reply_markup.inline_keyboard[0]?.[0]?.callback_data==='ui:busy'),'Loading state is visible before the AI responds');

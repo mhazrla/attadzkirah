@@ -304,6 +304,10 @@ function visionModelChain(env: Env): string[] {
   return [primary,fallback].filter((m,i,a)=>Boolean(m)&&a.indexOf(m)===i);
 }
 
+export function geminiKeyPoolStatus(env:Env){
+  return {configuredKeys:parseApiKeys(env.GEMINI_API_KEY).length,requestTimeoutMs:PER_REQUEST_TIMEOUT_MS,textModels:modelChain(env),visionModels:visionModelChain(env)};
+}
+
 /** Shared multimodal transport: existing key rotation and model fallback, validated JSON. */
 export async function visionJson<T>(env: Env, system: string, parts: VisionPart[], schema: unknown, validate: (raw:unknown)=>T): Promise<T> {
   let lastError = 'Vision returned no result';

@@ -603,7 +603,6 @@ export const CLASSIC_STYLE_IDS: ClassicStyleId[] = [
   "glitch",
   "sliced",
   "frosted",
-  "mist",
   "cardstock",
   "distressed",
   "spotlight",

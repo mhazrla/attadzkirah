@@ -15,6 +15,9 @@ const draft=localDakwahDraft('Menjaga Hati\n\nRaw wording supplied by the user.'
 assert.equal(draft.slides[0]!.headline,'Menjaga Hati');
 assert.equal(draft.slides[0]!.body,'Raw wording supplied by the user.');
 assert.ok(draft.slides.every(s=>!s.citation&&!s.arabic),'No invented attribution or scripture when the writer is unavailable');
+const topicOnly=localDakwahDraft('Topik tanpa isi lengkap');
+assert.equal(topicOnly.caption_ig,'','A bare topic must not be presented as a generated caption');
+assert.equal(topicOnly.captionOrigin,'unavailable');
 assert.throws(()=>localDakwahDraft('https://example.test/article'),/isi|teks|link/i);
 const poster=localKajianPoster('Tema: Menjaga Hati\nPemateri: Ustadz Contoh\nTanggal: 8 Desember 2026\nWaktu: Ba’da Maghrib\nTempat: Masjid Contoh\nAlamat: Bekasi\nKontak: 0812345678\nBank: BSI\nRekening: 12345\nAtas nama: Panitia');
 assert.equal(poster.title,'Menjaga Hati');
@@ -99,7 +102,7 @@ try{
   state={...reused};
   await runJob(env,reused,async patch=>(state={...state,...patch}));
   assert.equal(state.status,'done',state.error);
-  assert.equal(state.renderTemplate,'local-mist');
+  assert.equal(state.renderTemplate,'local-sepia');
   assert.equal(sent.length,4,'Image inference quota falls back to local assets after a valid Vision design');
   assert.equal(aiCalls,2,'Only the bounded image model chain is attempted before switching to local rendering');
   const reported={...reused,draft:{...draft,format:'carousel' as const,slides:[
@@ -111,5 +114,15 @@ try{
   await runJob(env,reported,async patch=>(state={...state,...patch}));
   assert.equal(state.status,'done',state.error);
   await writeFile('preview/capacity/reported-clipping.html',renderedHtml.at(-1)!);
+  const bareTopic=job('topic','Topik tanpa isi lengkap');
+  state={...bareTopic};
+  const before=statuses.length;
+  await runJob(env,bareTopic,async patch=>(state={...state,...patch}));
+  assert.equal(state.status,'done',state.error);
+  assert.equal(state.draft.captionOrigin,'unavailable');
+  assert.ok(statuses.slice(before).some(text=>text.includes('Caption belum tersedia')));
+  assert.ok(!statuses.slice(before).some(text=>text.startsWith('Instagram caption')),'No title-only fake caption message');
+  assert.ok(statuses.slice(before).some(text=>text.includes('1 key terdaftar')),'Show the actual runtime key count in fallback status');
+  assert.ok(!renderedHtml.at(-1)!.includes('s-mist'),'Retired Mist must not be used by the fallback');
   console.log('Capacity outage pipeline checks passed; all Telegram and browser calls were mocked.');
 }finally{globalThis.fetch=originalFetch;(puppeteer as any).launch=originalLaunch;}

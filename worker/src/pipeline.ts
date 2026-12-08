@@ -1,10 +1,10 @@
 import { asset, assetBase64, dataUrl, mimeOf, toBase64, type Env } from "./env";
-import { designDakwahFromReference, designKajianFromReference, draftCarousel, draftKajian } from "./gemini";
+import { designDakwahFromReference, designKajianFromReference, draftCarousel, draftKajian,parseApiKeys } from "./gemini";
 import { verifyDraft } from "./dalil";
 import { analyzeReferenceComposition, describeReferencePlate, reviewReferenceRender, type ReferenceComposition } from './vision-ai';
 import { runReferenceWorkflow } from './vision-workflow';
 import { referenceAnchors, kajianTitleFit } from './vision-inspection';
-import {isAIUnavailable,localDakwahDraft,localKajianPoster,withAIAvailabilityFallback} from './capacity-fallback';
+import {isAIUnavailable,localDakwahDraft,localKajianPoster,withAIAvailabilityFallback,LOCAL_DAKWAH_STYLE,aiFailureLabel} from './capacity-fallback';
 import { assembleDakwahVisionHtml, type DakwahVisionDesign } from "./dakwah-vision";
 import {
   assembleKajianHtml,
@@ -617,7 +617,8 @@ export async function runJob(
       return;
     }
 
-    const resolvedStyle = job.style === "random" ? pickStyle(job.resolvedStyle) : job.style;
+    const requestedStyle=job.style==='mist'?LOCAL_DAKWAH_STYLE:job.style;
+    const resolvedStyle = requestedStyle === "random" ? pickStyle(job.resolvedStyle) : requestedStyle;
     await patch({ status: "drafting", error: undefined, resolvedStyle });
 
     let referenceImage: { base64: string; mime: string } | undefined;
@@ -639,6 +640,8 @@ export async function runJob(
 
     let verified: Draft;
     let localMode=false;
+    let writerFailure:string|undefined;
+    const keyCount=parseApiKeys(env.GEMINI_API_KEY).length;
     let notes: string[];
 
     if (job.reuseDraft && job.draft) {
@@ -647,6 +650,9 @@ export async function runJob(
           ? { ...job.draft, design: undefined }
           : { ...job.draft, design: customStyle?.design ?? job.draft.design };
       notes = job.notes ?? [];
+      if(!verified.captionOrigin&&notes.some(note=>note.startsWith('Mode cadangan: AI penulis'))&&verified.caption_ig.trim()===verified.topic.trim()){
+        verified={...verified,caption_ig:'',caption_tiktok:'',captionOrigin:'unavailable'};
+      }
       await patch({ draft: verified, notes, status: "rendering" });
     } else {
       await status(
@@ -664,7 +670,7 @@ export async function runJob(
         format: job.format ?? "auto",
         contentFocus: job.contentFocus ?? "auto",
         count: job.count ?? 0,
-      }),async()=>localDakwahDraft(job.text));
+      }),async(error)=>{writerFailure=aiFailureLabel(error);return localDakwahDraft(job.text);});
       const draft=drafted.value;
       localMode=drafted.fallback;
       // Keep the source image available for reference reconstruction and visual review.
@@ -672,7 +678,7 @@ export async function runJob(
       await status("Checking citations against the Qur'an corpus...");
       const checked = await verifyDraft(env, draft);
       verified = checked.draft;
-      notes = localMode?['Mode cadangan: AI penulis terbatas; menggunakan teks kiriman Anda secara langsung.',...checked.notes]:checked.notes;
+      notes = localMode?[`Mode cadangan: AI penulis terbatas (${writerFailure}; ${keyCount} key terdaftar); menggunakan teks kiriman Anda secara langsung.`,...checked.notes]:checked.notes;
       await patch({ draft: verified, notes, status: "rendering" });
     }
 
@@ -735,18 +741,18 @@ export async function runJob(
       } catch(error) {
         if(!isAIUnavailable(error))throw error;
         localMode=true;
-        bgNotes.push('Mode cadangan: AI desain/gambar/evaluasi terbatas; memakai layout Mist dan foto lokal.');
+        bgNotes.push(`Mode cadangan: AI desain/gambar/evaluasi terbatas; memakai layout ${STYLE_LABELS[LOCAL_DAKWAH_STYLE]} dan foto lokal.`);
       }
     }
 
     if (!reviewedShots) {
       await status(`Rendering ${countLabel} in ${styleLabel} (${ratioLabel})...`);
-      const fallbackStyle: StyleId = localMode?'mist':resolvedStyle;
+      const fallbackStyle: StyleId = localMode?LOCAL_DAKWAH_STYLE:resolvedStyle;
       if(localMode){
-        await patch({renderTemplate:'local-mist',notes:[...notes,...bgNotes]});
-        await status('Mode cadangan: merender teks dengan layout Mist dan foto lokal...');
+        await patch({renderTemplate:`local-${LOCAL_DAKWAH_STYLE}`,notes:[...notes,...bgNotes]});
+        await status(`Mode cadangan: merender teks dengan layout ${STYLE_LABELS[LOCAL_DAKWAH_STYLE]} dan foto lokal...`);
       }
-      const localBg=localMode?await stockDakwahBg(env,'mist-top'):undefined;
+      const localBg=localMode?await stockDakwahBg(env,PRESET_DESIGNS[LOCAL_DAKWAH_STYLE].archetype):undefined;
       const bgs:GeneratedBackgrounds = localMode?{cover:localBg,dalil:localBg,perSlide:verified.slides.map(()=>localBg),generated:0,total:0,errors:[]}:await generateSlideBackgrounds(env, verified, fallbackStyle);
       bgNotes = [...bgNotes, ...bgs.errors.map((e) => `Background unavailable (${e})`)];
 
@@ -785,12 +791,17 @@ export async function runJob(
 
     await sendAlbum(env, job.chatId, shots);
 
+    const caption=ratio==='ig'?verified.caption_ig:verified.caption_tiktok;
+    const captionLabel=ratio==='ig'?'Instagram':'TikTok';
+    if(!caption.trim())await sendMessage(env,job.chatId,`Caption belum tersedia: AI penulis tidak berhasil membuatnya${writerFailure?` (${writerFailure})`:''}. Poster tetap dikirim memakai teks Anda. Gemini: ${keyCount} key terdaftar.`);
     if (ratio === "ig") {
+      if(caption.trim()){
       await sendMessage(
         env,
         job.chatId,
-        `Instagram caption (${BRAND.handles.instagram}):\n\n${verified.caption_ig}`,
+        `${captionLabel} caption${verified.captionOrigin==='user'?' dari teks kiriman':''} (${BRAND.handles.instagram}):\n\n${caption}`,
       );
+      }
       const markdown = buildMarkdown(verified, [...notes, ...bgNotes]);
       await sendDocumentBytes(
         env,
@@ -800,11 +811,11 @@ export async function runJob(
         "text/markdown",
         "Full script, citations and prompts",
       );
-    } else {
+    } else if(caption.trim()) {
       await sendMessage(
         env,
         job.chatId,
-        `TikTok caption (${BRAND.handles.tiktok}):\n\n${verified.caption_tiktok}`,
+        `${captionLabel} caption${verified.captionOrigin==='user'?' dari teks kiriman':''} (${BRAND.handles.tiktok}):\n\n${caption}`,
       );
     }
 
@@ -817,7 +828,9 @@ export async function runJob(
       "",
       `Topic: ${verified.topic}`,
       `Format: ${verified.format}`,
-      localMode?'Style: Mode cadangan — Mist (layout bawaan, foto lokal)':`Style: ${styleLabel}`,
+      localMode?`Style: Mode cadangan — ${STYLE_LABELS[LOCAL_DAKWAH_STYLE]} (layout bawaan, foto lokal)`:`Style: ${styleLabel}`,
+      localMode?`Gemini: ${keyCount} key terdaftar${writerFailure?` — ${writerFailure}`:''}`:'',
+      verified.captionOrigin==='unavailable'?'Caption: belum tersedia; AI penulis gagal.':'',
       notes.length + bgNotes.length > 0
         ? `Notes: ${notes.length + bgNotes.length} (see the .md file)`
         : "All Qur'an citations verified against the local corpus.",

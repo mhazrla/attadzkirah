@@ -101,14 +101,18 @@ under `preview/reference-live/`. It incurs the normal service usage. Local tests
 
 Rate limits (`429`), provider overload (`503`), request timeouts and Workers AI
 daily allocation errors switch to a labeled **Mode cadangan**. Dakwah uses the
-built-in Mist layout and a local photo; kajian uses its built-in fallback layout,
+built-in Warm Sepia layout and a local photo; kajian uses its built-in fallback layout,
 all four brand logos and a local photo (or the user's uploaded photo). This
 route skips image inference and Vision review. Existing drafts retain their
 text. Rejected/malformed designs, invalid credentials and clipping do not count
 as capacity failures and are not hidden by this route.
 
 If the text writer is also unavailable, dakwah uses the supplied text verbatim
-as a single poster, with no invented quotations or sources. A link alone needs
+as a single poster, with no invented quotations or sources. If the input is
+only a topic, it does not produce a title-only caption: the bot reports that
+the caption is unavailable. Longer supplied copy is labeled as user text.
+Fallback status includes the configured Gemini key count and writer failure
+category. A link alone needs
 its article text pasted instead. Kajian can extract labeled fields locally:
 
 ```text
@@ -126,6 +130,10 @@ and `Catatan` fields are supported. Browser Rendering, static assets and
 Telegram still need to be available; the fallback removes AI inference needs,
 not those separate service dependencies. Test outage routing with `npm test`
 and its actual local HTML with `python test/capacity-browser.py` afterwards.
+
+`GET /diagnostics/ai` reports the deployed key count, model names and request
+timeout when authenticated with `Authorization: Bearer <WEBHOOK_SECRET>`.
+It never returns key values; unauthenticated calls receive 403.
 
 ### Button processing state
 
@@ -240,7 +248,6 @@ verbatim.
 | `glitch` | Dark charcoal scene, cyan/magenta chromatic aberration split, subtle scanline grain |
 | `sliced` | Low-key dramatic photo, sliced Bebas condensed uppercase, amber key-phrase highlight |
 | `frosted` | Bright daylight photo, white-stroked Bebas caps over a light frosted lower panel |
-| `mist` | Pale sky fading into monochrome mist at bottom, large dark Caveat handwritten script |
 | `cardstock` | Warm editorial backdrop, tilted kraft paper card sheet, classic Fraunces serif |
 | `distressed` | Moody golden-hour scene, metallic gold Bebas caps + overlapping white Caveat script |
 | `spotlight` | Pitch-black canvas, high-contrast B&W macro upper-right, white Bebas + kraft footer pill |
