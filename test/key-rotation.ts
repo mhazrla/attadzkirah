@@ -24,6 +24,32 @@ try{
   assert.equal((await sendWithRotation('supplemental-pool',{GEMINI_API_KEY:'base-exhausted',GEMINI_API_KEYS_EXTRA:'extra-valid'} as Env,{})).res.status,200);
   assert.ok(used.includes('extra-valid'),'The transport actually uses supplemental keys after the original pool');
 
+  const {JobDO}=await import('../worker/src/session');
+  let isolatedRequests=0,inGeminiInvocation=false;
+  const isolatedEnv={...env(Array.from({length:16},(_,i)=>'isolated-'+i))} as Env;
+  isolatedEnv.JOBS={idFromName:(name:string)=>name,get:()=>({fetch:async(url:string,init:RequestInit)=>{
+    isolatedRequests++;
+    assert.ok(!/"isolated-\d+"/.test(String(init.body)),'Internal requests carry key slots, never API key values');
+    inGeminiInvocation=true;
+    try{return await new JobDO({} as any,isolatedEnv).fetch(new Request(url,init));}
+    finally{inGeminiInvocation=false;}
+  }})} as unknown as Env['JOBS'];
+  let isolatedExternal=0;
+  globalThis.fetch=async(_url,init)=>{
+    assert.ok(inGeminiInvocation,'Key retries must run in a separate Durable Object invocation, leaving the job request budget for rendering and Telegram');
+    isolatedExternal++;
+    return new Headers(init?.headers).get('x-goog-api-key')==='isolated-15'?success():Response.json({error:{message:'Quota exceeded'}},{status:429});
+  };
+  assert.equal((await sendWithRotation('isolated-model',isolatedEnv,{})).res.status,200);
+  assert.equal(isolatedRequests,isolatedExternal);
+  assert.ok(isolatedRequests>0);
+  globalThis.fetch=async()=>{throw new Error('An invalid key slot must not reach Google');};
+  const badSlot=await new JobDO({} as any,isolatedEnv).fetch(new Request('https://do/gemini_request',{method:'POST',body:JSON.stringify({op:'gemini_request',model:'test',keySlot:99})}));
+  assert.equal(badSlot.status,400);
+  globalThis.fetch=async(_url,init)=>new Promise((_resolve,reject)=>init?.signal?.addEventListener('abort',()=>reject(new DOMException('Aborted','AbortError')),{once:true}));
+  const timedOut=await new JobDO({} as any,isolatedEnv).fetch(new Request('https://do/gemini_request',{method:'POST',body:JSON.stringify({op:'gemini_request',model:'test',keySlot:0,timeoutMs:1})}));
+  assert.equal(timedOut.status,504,'The isolated request must retain a bounded upstream deadline');
+
   calls=0;
   globalThis.fetch=async(_url,init)=>{
     calls++;

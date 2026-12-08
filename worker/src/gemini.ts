@@ -640,7 +640,7 @@ export function configuredGeminiKeys(env:Env):string[]{
   return [...new Set([...parseApiKeys(env.GEMINI_API_KEY),...parseApiKeys(env.GEMINI_API_KEYS_EXTRA)])];
 }
 
-function sendWithKey(
+export function sendWithKey(
   model: string,
   apiKey: string,
   body: unknown,
@@ -696,8 +696,15 @@ export async function sendWithRotation(
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), remaining);
     try {
-      const res = await sendWithKey(model, key, body, controller.signal);
+      // Each key attempt gets its own external-fetch budget; the poster alarm
+      // keeps its budget available for rendering and Telegram delivery.
+      const res = env.JOBS
+        ? await env.JOBS.get(env.JOBS.idFromName(`gemini:${model}:${keys.indexOf(key)}`)).fetch('https://do/gemini_request',{
+          method:'POST',body:JSON.stringify({op:'gemini_request',model,keySlot:keys.indexOf(key),body,timeoutMs:remaining}),signal:controller.signal,
+        })
+        : await sendWithKey(model, key, body, controller.signal);
       const data = (await res.json()) as GeminiResponse;
+      if(res.status===504&&/timed out/i.test(data.error?.message??''))throw new DOMException('Gemini request timed out','AbortError');
       lastRes = res;
       lastData = data;
 

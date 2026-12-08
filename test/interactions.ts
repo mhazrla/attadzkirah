@@ -77,6 +77,12 @@ try{
   const pool=await diagnostics.json() as {configuredKeys:number};
   assert.equal(pool.configuredKeys,1);
   assert.ok(!JSON.stringify(pool).includes('test-key'),'Diagnostics must never expose key values');
+  assert.equal((await worker.fetch(new Request('https://worker.test/diagnostics/job?chatId=1'),env)).status,403);
+  const jobDiagnostics=await worker.fetch(new Request('https://worker.test/diagnostics/job?chatId=1',{headers:{authorization:'Bearer test-secret'}}),env);
+  assert.equal(jobDiagnostics.status,200,'Authenticated job diagnostics must report current state without running the job');
+  assert.equal((await jobDiagnostics.json() as any).job,null);
+  assert.equal((await worker.fetch(new Request('https://worker.test/diagnostics/transport',{method:'POST'}),env)).status,403);
+  assert.equal((await worker.fetch(new Request('https://worker.test/diagnostics/transport',{headers:{authorization:'Bearer test-secret'}}),env)).status,405);
   const firstClick=click('first','w:top:random');
   await startedAI;
   assert.ok(telegram.some(call=>call.method==='editMessageReplyMarkup'&&call.body.reply_markup.inline_keyboard[0]?.[0]?.callback_data==='ui:busy'),'Loading state is visible before the AI responds');

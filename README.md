@@ -411,6 +411,16 @@ deck rather than a greeting.
 
 ## Limits
 
+- Gemini key attempts run in separate Durable Object invocations so rotating
+  the key pool cannot exhaust the poster alarm's external subrequest limit.
+  The 15-second deadline remains shared across attempts for each model request.
+- Private diagnostics use `Authorization: Bearer <WEBHOOK_SECRET>` and return
+  `Cache-Control: no-store`. `GET /diagnostics/job?chatId=...` reports job,
+  wizard, and interaction status without rerunning anything or exposing keys.
+  `POST /diagnostics/transport` checks 52 upstream requests against an invalid
+  Gemini model to verify request isolation without generating content or
+  contacting Telegram. Upstream 400/404 responses are expected for that probe.
+
 - Hadith and kitab text is not checked against a corpus, only its metadata.
 - One job per chat at a time. A new job is refused while one is running; once
   it finishes, the next job replaces it.

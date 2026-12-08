@@ -1,5 +1,5 @@
 ﻿import { asset, type Env } from "./env";
-import { analyzeReferenceStyle, generateRandomTopic,geminiKeyPoolStatus } from "./gemini";
+import { analyzeReferenceStyle, generateRandomTopic,geminiKeyPoolStatus,sendWithRotation } from "./gemini";
 import {
   isKajianStyleId,
   KAJIAN_STYLE_DESCRIPTIONS,
@@ -1494,9 +1494,27 @@ export default {
       return env.ASSETS.fetch(new Request(target.toString(), request));
     }
 
-    if(url.pathname==='/diagnostics/ai'){
+    if(['/diagnostics/ai','/diagnostics/job','/diagnostics/transport'].includes(url.pathname)){
       const authorization=request.headers.get('authorization')??'';
       if(!env.WEBHOOK_SECRET||!(await safeEqual(authorization,`Bearer ${env.WEBHOOK_SECRET}`)))return new Response('forbidden',{status:403});
+      if(url.pathname==='/diagnostics/transport'){
+        if(request.method!=='POST')return new Response('method not allowed',{status:405});
+        // An invalid model exercises transport without generating content or sending Telegram messages.
+        const statuses:number[]=[];
+        for(let i=0;i<52;i++){
+          const {res}=await sendWithRotation('attadzkirah-transport-probe-does-not-exist',env,{});
+          statuses.push(res.status);
+          if(res.status===429||res.status===503)break;
+        }
+        return Response.json({completed:statuses.length,statuses},{headers:{'cache-control':'no-store'}});
+      }
+      if(url.pathname==='/diagnostics/job'){
+        const chatId=Number(url.searchParams.get('chatId')??env.OWNER_CHAT_ID?.split(',')[0]);
+        if(!Number.isSafeInteger(chatId)||chatId===0)return new Response('invalid chatId',{status:400});
+        const [job,wizard,interactionResponse]=await Promise.all([readJob(env,chatId),readWizard(env,chatId),jobStub(env,chatId).fetch('https://do/interaction_status',{method:'POST',body:JSON.stringify({op:'interaction_status'})})]);
+        const interaction=await interactionResponse.json() as {label:string;expiresAt:number}|null;
+        return Response.json({job:job?{id:job.id,status:job.status,kind:job.kind,style:job.resolvedStyle??job.style,contentFocus:job.contentFocus,createdAt:job.createdAt,updatedAt:job.updatedAt,error:job.error,messageId:job.messageId,hasDraft:!!job.draft}:null,wizard:wizard?{step:wizard.step,updatedAt:wizard.updatedAt}:null,interaction:interaction?{label:interaction.label,expiresAt:interaction.expiresAt}:null},{headers:{'cache-control':'no-store'}});
+      }
       return Response.json(geminiKeyPoolStatus(env),{headers:{'cache-control':'no-store'}});
     }
 

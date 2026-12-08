@@ -2,6 +2,7 @@ import type { Env } from "./env";
 import { runJob, type JobPatch } from "./pipeline";
 import {acquireInteraction,finishInteraction,INTERACTION_KEY,type InteractionLease} from './interaction-lock';
 import {LOCAL_DAKWAH_STYLE} from './capacity-fallback';
+import {configuredGeminiKeys,sendWithKey} from './gemini';
 import type {
   AutopostConfig,
   ContentFocus,
@@ -63,6 +64,21 @@ export class JobDO {
     }
 
     switch (body.op) {
+      case 'gemini_request': {
+        const key=Number.isInteger(body.keySlot)?configuredGeminiKeys(this.env)[Number(body.keySlot)]:undefined;
+        if(!key||typeof body.model!=='string'||! /^[\w.-]{1,120}$/.test(body.model))return Response.json({error:{message:'Invalid Gemini request'}},{status:400});
+        const timeout=Math.min(15_000,Math.max(1,Number(body.timeoutMs)||15_000));
+        const controller=new AbortController();
+        const timer=setTimeout(()=>controller.abort(),timeout);
+        try{
+          const response=await sendWithKey(body.model,key,body.body,controller.signal);
+          // Consume the upstream response before clearing its deadline.
+          return new Response(await response.arrayBuffer(),{status:response.status,headers:response.headers});
+        }catch(error){
+          if(controller.signal.aborted)return Response.json({error:{message:'Gemini request timed out'}},{status:504});
+          throw error;
+        }finally{clearTimeout(timer);}
+      }
       case 'interaction_acquire': {
         if(typeof body.requestId!=='string'||!body.requestId||body.requestId.length>128)return Response.json({error:'bad requestId'},{status:400});
         return Response.json(await acquireInteraction(this.state.storage,{requestId:body.requestId,source:typeof body.source==='string'?body.source.slice(0,128):undefined,label:String(body.label??'Sedang diproses…').slice(0,100)}));
