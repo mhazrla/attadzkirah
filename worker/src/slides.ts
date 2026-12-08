@@ -193,10 +193,16 @@ function headlineHtml(slide: Slide, design: DesignSpec): string {
 function citationHtml(citation: Citation | undefined): string {
   if (!citation?.ref) return "";
   const statusBadge =
-    citation.type === "hadith" && citation.status
+    citation.status
       ? `<span class="cite-status">${esc(citation.status)}</span>`
       : "";
   return `<div class="cite-row"><span class="citation">${esc(citation.ref)}</span>${statusBadge}</div>`;
+}
+
+export function classicContentValues(slide:Slide,topic:string,total:number):string[]{
+  if(slide.role==='cta'&&total>1)return [BRAND.name];
+  const headline=slide.role==='dalil'&&/^dalil$/i.test(slide.headline.trim())?topic:slide.headline;
+  return [headline,slide.accent,slide.sub,slide.body,slide.arabic,slide.translation,slide.citation?.ref,slide.citation?.status].filter((v):v is string=>Boolean(v));
 }
 
 function fxLayer(): string {

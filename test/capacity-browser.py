@@ -7,6 +7,10 @@ ROOT=pathlib.Path(__file__).resolve().parent.parent
 async def main():
     inspect=(ROOT/'preview/vision-inspection.js').read_text()
     samples=[('dakwah','[data-slide="ig-1"]',['Menjaga Hati','Kalimat asli dari pengguna.']),
+             ('reported-clipping','[data-slide="ig-1"]',['YANG DISIBUKKAN','Dunia','Mutiara Salaf','Referensi contoh pengujian']),
+             ('reported-clipping','[data-slide="tk-1"]',['YANG DISIBUKKAN','Dunia','Mutiara Salaf','Referensi contoh pengujian']),
+             ('reported-clipping','[data-slide="ig-2"]',['Catatan Pengujian','Contoh isi yang harus tetap terlihat.','Mutiara Salaf','Sumber contoh pengujian']),
+             ('reported-clipping','[data-slide="ig-3"]',['At-Tadzkirah TV']),
              ('kajian','#kajian-poster',['Menjaga Hati','Ustadz Contoh','8 Desember 2026','Ba’da Maghrib','Masjid Contoh','Call Center','Rekening Infaq'])]
     async with async_playwright() as p:
         browser=await p.chromium.launch(channel='chrome',headless=True)
@@ -21,10 +25,12 @@ async def main():
             await page.evaluate('document.fonts.ready.then(()=>true)')
             await page.evaluate('window.__attAutoFit&&window.__attAutoFit()')
             issues=await page.evaluate('('+inspect+')',[{'selector':selector,'values':values}])
+            output=name+'-'+selector.split('"')[1] if 'data-slide' in selector else name
+            if issues:await page.locator(selector).screenshot(path=str(ROOT/f'preview/capacity/{output}-failed.png'))
             assert not issues,(name,issues)
             if name=='kajian':assert await page.locator('.kj-logo-img').count()==4
-            await page.locator(selector).screenshot(path=str(ROOT/f'preview/capacity/{name}.png'))
+            await page.locator(selector).screenshot(path=str(ROOT/f'preview/capacity/{output}.png'))
         await browser.close()
-    print('Both capacity fallback pages render visible source content without clipping or remote calls.')
+    print(f'{len(samples)} capacity fallback pages render visible source content without clipping or remote calls.')
 
 asyncio.run(main())

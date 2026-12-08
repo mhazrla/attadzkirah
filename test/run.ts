@@ -546,9 +546,9 @@ async function main(): Promise<void> {
       !quoteWithArabic.html.includes("Allah menyamakan orang yang berghibah"),
   );
   check(
-    "buildPage: status badge only renders for hadith, not quran/kitab",
-    !page.html.includes('<span class="cite-status">') &&
-      !quoteWithArabic.html.includes('<span class="cite-status">') &&
+    "buildPage: supplied status badges render for quran, kitab and hadith",
+    page.html.includes('<span class="cite-status">Ayat Al-Qur') &&
+      quoteWithArabic.html.includes('<span class="cite-status">Mutiara Salaf</span>') &&
       buildPage({
         draft: draftWith([
           {

@@ -16,7 +16,7 @@ import {
   type KajianVisionDesign,
 } from "./kajian";
 import { generateBackground, generateReferenceBackground, renderSlides, type Shot } from "./render";
-import { BRAND, buildPage } from "./slides";
+import { BRAND, buildPage,classicContentValues } from "./slides";
 import {
   dakwahReferenceAssetPath,
   isVisionStyleId,
@@ -770,7 +770,7 @@ export async function runJob(
 
     let shots=reviewedShots;
     if(!shots) {
-      const expected=localMode?targets.map((target,i)=>({selector:target.id,classicAutoFit:true,values:[verified.slides[i]?.headline,verified.slides[i]?.accent,verified.slides[i]?.sub,verified.slides[i]?.body,verified.slides[i]?.arabic,verified.slides[i]?.translation,verified.slides[i]?.citation?.ref,verified.slides[i]?.citation?.status].filter((v):v is string=>Boolean(v))})):undefined;
+      const expected=localMode?targets.map((target,i)=>({selector:target.id,classicAutoFit:true,values:classicContentValues(verified.slides[i]!,verified.topic,verified.slides.length)})):undefined;
       try {
         const rendered=await renderSlides(env,htmlToRender,targets,expected);
         if(rendered.issues.length)throw new Error(`Mode cadangan: teks belum muat. Pendekkan isi poster. ${rendered.issues.join('; ')}`);

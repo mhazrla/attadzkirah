@@ -8,7 +8,7 @@
     "check:pilots": "python scripts/check-pilots.py",
     "preview": "npx --prefix worker tsx scripts/preview.ts",
     "shots": "python scripts/shot.py",
-    "test": "npx --prefix worker tsx test/run.ts && npx --prefix worker tsx test/vision.ts && npx --prefix worker tsx test/capacity.ts && npx --prefix worker tsx test/interactions.ts",
+    "test": "npx --prefix worker tsx test/run.ts && npx --prefix worker tsx test/vision.ts && npx --prefix worker tsx test/capacity.ts && npx --prefix worker tsx test/interactions.ts && npx --prefix worker tsx test/key-rotation.ts",
     "test:vision-browser": "python test/vision-browser.py",
     "typecheck": "npx --prefix worker tsc --noEmit -p worker",
     "deploy": "npm --prefix worker run deploy"

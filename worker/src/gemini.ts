@@ -25,8 +25,6 @@ const API = "https://generativelanguage.googleapis.com/v1beta/models";
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 const FALLBACK_MODEL = "gemini-3.6-flash";
 const PER_REQUEST_TIMEOUT_MS = 30_000;
-const MAX_KEY_ATTEMPTS = 6;
-const MAX_TIMEOUT_ATTEMPTS = 2;
 
 const SYSTEM = `You are the senior art director and content editor for At-Tadzkirah TV, an Indonesian da'wah account that follows the understanding of the Salaf and publishes on Instagram and TikTok.
 
@@ -284,7 +282,7 @@ interface GeminiResponse {
     content?: { parts?: Array<{ text?: string }> };
     finishReason?: string;
   }>;
-  error?: { message?: string };
+  error?: { message?: string; details?: Array<{retryDelay?:string}> };
 }
 
 export class DraftError extends Error {}
@@ -343,12 +341,7 @@ export async function draftCarousel(env: Env, request: DraftRequest): Promise<Dr
         lastError = error instanceof Error ? error.message : String(error);
         retryHint = error instanceof DraftError ? lastError : undefined;
         console.error("gemini draft failed", { model, useSearch, error: lastError });
-        // If the model itself returned 503 (high demand) and another fallback model exists,
-        // skip useSearch=false on the overloaded model and fall back immediately.
-        if (/\bHTTP 503\b/i.test(lastError)) {
-          if (models.length > 1) break;
-          await new Promise((r) => setTimeout(r, 2500));
-        }
+        if (/\bHTTP (?:429|503)\b|request timed out|HTTP 403[^\n]*(?:quota|rate|limit|exhausted)/i.test(lastError)) break;
       }
     }
   }
@@ -608,6 +601,7 @@ async function call(
 }
 
 const keyCooldown = new Map<string, number>();
+const modelCooldown = new Map<string,{until:number;data:GeminiResponse}>();
 let keyCursor = 0;
 
 /** Parse GEMINI_API_KEY as a JSON array or comma/newline-separated list of keys. */
@@ -617,15 +611,15 @@ export function parseApiKeys(raw: string | undefined): string[] {
   if (trimmed.startsWith("[")) {
     try {
       const parsed = JSON.parse(trimmed);
-      if (Array.isArray(parsed)) return parsed.map((k) => String(k).trim()).filter(Boolean);
+      if (Array.isArray(parsed)) return [...new Set(parsed.map((k) => String(k).trim()).filter(Boolean))];
     } catch {
       // Fall through to delimiter split.
     }
   }
-  return trimmed
+  return [...new Set(trimmed
     .split(/[\n,;]+/)
     .map((k) => k.trim())
-    .filter(Boolean);
+    .filter(Boolean))];
 }
 
 function sendWithKey(
@@ -647,7 +641,7 @@ function sendWithKey(
  * (429/503/quota), or per-request timeout so transient failures never surface
  * as raw "The operation was aborted" errors.
  */
-async function sendWithRotation(
+export async function sendWithRotation(
   model: string,
   env: Env,
   body: unknown,
@@ -657,24 +651,28 @@ async function sendWithRotation(
   if (keys.length === 0) throw new Error("GEMINI_API_KEY is not configured");
 
   const now = Date.now();
+  const deadline=now+timeoutMs;
+  const unavailable=modelCooldown.get(model);
+  if(unavailable&&unavailable.until>now)return {res:new Response(null,{status:503}),data:unavailable.data};
   const start = keyCursor % keys.length;
   keyCursor = (keyCursor + 1) % keys.length;
 
   const rotated = [...keys.slice(start), ...keys.slice(0, start)];
-  const ready = rotated.filter((k) => (keyCooldown.get(k) ?? 0) <= now);
-  const cooling = rotated.filter((k) => (keyCooldown.get(k) ?? 0) > now);
-  const order = [...ready, ...cooling].slice(0, MAX_KEY_ATTEMPTS);
+  const cooldownId=(key:string)=>`${model}\u0000${key}`;
+  const order = rotated.filter((k) => (keyCooldown.get(cooldownId(k)) ?? 0) <= now);
+  if(!order.length)return {res:new Response(null,{status:429}),data:{error:{message:'All configured keys are cooling down for this model'}}};
 
   let lastRes: Response | undefined;
   let lastData: GeminiResponse = {};
   let lastNetworkError = "";
-  let consecutive503 = 0;
-  let timeoutCount = 0;
 
   for (let i = 0; i < order.length; i++) {
     const key = order[i]!;
+    const remaining=deadline-Date.now();
+    if(remaining<=0)break;
+    keyCursor=(keys.indexOf(key)+1)%keys.length;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const timer = setTimeout(() => controller.abort(), remaining);
     try {
       const res = await sendWithKey(model, key, body, controller.signal);
       const data = (await res.json()) as GeminiResponse;
@@ -683,12 +681,9 @@ async function sendWithRotation(
 
       const msg = data.error?.message ?? "";
       if (res.status === 503) {
-        consecutive503++;
         console.warn("gemini model 503 high demand", { model, attempt: i + 1 });
-        // 503 is a model-level capacity spike; rotate up to 3 keys with brief backoff.
-        if (consecutive503 >= 3) break;
-        await new Promise((r) => setTimeout(r, 1500));
-        continue;
+        modelCooldown.set(model,{until:Date.now()+15_000,data});
+        return {res,data};
       }
 
       const isKeyLimit =
@@ -696,21 +691,26 @@ async function sendWithRotation(
         (res.status === 403 && /quota|rate|limit|exhausted/i.test(msg));
 
       if (isKeyLimit) {
-        keyCooldown.set(key, Date.now() + 60_000);
+        const header=res.headers.get('retry-after');
+        const headerDelay=header?(Number.isFinite(Number(header))?Number(header)*1000:Date.parse(header)-Date.now()):0;
+        const retryDelays=(data.error?.details??[]).map(d=>Number(d.retryDelay?.match(/^(\d+(?:\.\d+)?)s$/)?.[1]??0)*1000);
+        const advisedDelay=Math.max(0,...[headerDelay,...retryDelays].filter(Number.isFinite));
+        const cooldown=advisedDelay>0?Math.max(1000,advisedDelay):60_000;
+        keyCooldown.set(cooldownId(key), Date.now() + cooldown);
         console.warn("gemini key rate-limited, rotating", { model, status: res.status, attempt: i + 1 });
         continue;
       }
+      console.info('gemini request completed',{model,attempt:i+1,keySlot:keys.indexOf(key)+1,elapsedMs:Date.now()-now,status:res.status});
       return { res, data };
     } catch (error) {
-      const isAbort = error instanceof Error && (error.name === "AbortError" || /aborted/i.test(error.message));
+      const isAbort = controller.signal.aborted || error instanceof Error && (error.name === "AbortError" || /aborted/i.test(error.message));
       lastNetworkError = isAbort
         ? `${model}: request timed out after ${timeoutMs / 1000}s`
         : error instanceof Error
           ? error.message
           : String(error);
       console.warn("gemini key attempt failed, rotating", { model, attempt: i + 1, error: lastNetworkError });
-      timeoutCount++;
-      if (timeoutCount >= MAX_TIMEOUT_ATTEMPTS) break;
+      if(isAbort)throw new Error(lastNetworkError);
     } finally {
       clearTimeout(timer);
     }

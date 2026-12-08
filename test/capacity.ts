@@ -54,7 +54,7 @@ globalThis.fetch=async(url,init)=>{
     const file=init.body.get('document') as File|null;
     if(file?.name.endsWith('.png'))sent.push(file.name);
   }else if(typeof init?.body==='string')statuses.push(JSON.parse(init.body).text||'');
-  return Response.json({ok:true,result:{message_id:1}});
+  return Response.json({ok:true,result:target.endsWith('/sendMediaGroup')?[{message_id:1},{message_id:2},{message_id:3}]:{message_id:1}});
 };
 const env={GEMINI_API_KEY:'test-key',TELEGRAM_BOT_TOKEN:'test',AI_MODEL:'capacity-test',AI_FALLBACK_MODEL:'capacity-test',VISION_MODEL:'capacity-test',
   AI:{run:async()=>{aiCalls++;throw new Error('4006: used up your daily free allocation');}},
@@ -93,6 +93,7 @@ try{
   assert.equal(sent.length,3,'Existing draft survives an unavailable Vision service');
   assert.equal(aiCalls,0);
 
+  env.GEMINI_API_KEY='test-image-key';
   responses.push(JSON.parse(await readFile('test/fixtures/kajian-vision-composition.json','utf8')),
     {bgPrompt:'Text-free scenery',googleFonts:[],lightMode:true,css:'.dv-slide{color:white}',slidesHtml:['{{BG_LAYER}}{{HEADER_BRAND}}<h1>Menjaga Hati</h1><p>Raw wording supplied by the user.</p>{{FOOTER_SOCIAL}}']});
   state={...reused};
@@ -101,5 +102,14 @@ try{
   assert.equal(state.renderTemplate,'local-mist');
   assert.equal(sent.length,4,'Image inference quota falls back to local assets after a valid Vision design');
   assert.equal(aiCalls,2,'Only the bounded image model chain is attempted before switching to local rendering');
+  const reported={...reused,draft:{...draft,format:'carousel' as const,slides:[
+    {role:'cover' as const,headline:'YANG DISIBUKKAN',accent:'Dunia',body:'Teks contoh untuk mereproduksi masalah layout.',citation:{type:'kitab' as const,ref:'Referensi contoh pengujian',status:'Mutiara Salaf'}},
+    {role:'quote' as const,headline:'Catatan Pengujian',body:'Contoh isi yang harus tetap terlihat.',citation:{type:'kitab' as const,ref:'Sumber contoh pengujian',status:'Mutiara Salaf'}},
+    {role:'cta' as const,headline:'Ajakan penutup dari draft',body:'Teks penutup pada draft'},
+  ]}};
+  state={...reported};
+  await runJob(env,reported,async patch=>(state={...state,...patch}));
+  assert.equal(state.status,'done',state.error);
+  await writeFile('preview/capacity/reported-clipping.html',renderedHtml.at(-1)!);
   console.log('Capacity outage pipeline checks passed; all Telegram and browser calls were mocked.');
 }finally{globalThis.fetch=originalFetch;(puppeteer as any).launch=originalLaunch;}

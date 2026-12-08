@@ -81,8 +81,8 @@ still receive the bounded repairs before the final rejection.
 `VISION_MODEL` optionally selects the composition/designer model;
 `VISION_REVIEW_MODEL` can select a separate reviewer. Without an override, Vision
 prefers `AI_FALLBACK_MODEL` (or the built-in stronger model) before the ordinary
-text model. Vision requests have a 90-second timeout; normal drafting retains
-its 30-second request timeout. This workflow uses additional AI/render calls and
+text model. Each model gets a shared 90-second Vision request budget across
+its eligible keys; normal drafting uses 30 seconds across its key pool. This workflow uses additional AI/render calls and
 can take longer than the original single design pass.
 
 The last job retains the measured reference and per-render review feedback as
@@ -163,7 +163,14 @@ scoped to the saved Mist Serif layout; they do not change production presets.
 
 - Text: `gemini-3.5-flash-lite` with `gemini-3.6-flash` as fallback. `GEMINI_API_KEY`
   accepts a single key, a comma-separated list, or a JSON array of keys for
-  automatic round-robin rotation and 60s cooldown on `429`/`503`/quota errors.
+  automatic round-robin rotation. Keys in cooldown are skipped, without a
+  six-key attempt cap; all eligible keys can be reached within the shared
+  request deadline. `429`/quota cooldown is scoped to key and model, follows
+  `Retry-After` or Google `RetryInfo`, and defaults to 60 seconds. `503` switches
+  models immediately, with a 15-second model cooldown. Capacity errors skip
+  redundant grounding retries. Cooldowns are held in the current worker
+  instance's memory. Timing logs contain model, key slot and duration, never
+  actual keys. Keys from the same Google Cloud project share project quotas.
   The draft runs at temperature 0.4 with minimal reasoning: at higher
   temperatures the model tended to recite scripture verbatim, which the API
   rejects with an empty `RECITATION` response.

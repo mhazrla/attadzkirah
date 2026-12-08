@@ -150,6 +150,27 @@ export const AUTO_FIT_SCRIPT = `
   };
 
   /** Mode 1: Classic Dakwah templates using [data-box] & [data-fit]. */
+  const textClips = (root, scope) => {
+    const bounds = root.getBoundingClientRect();
+    const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (!node.textContent.trim() || isChrome(node.parentElement) || !isVisible(node.parentElement)) continue;
+      const range = document.createRange(); range.selectNodeContents(node);
+      for (const r of Array.from(range.getClientRects())) {
+        if (r.left < bounds.left - 2 || r.right > bounds.right + 2 || r.top < bounds.top - 2 || r.bottom > bounds.bottom + 2) return true;
+        let parent = node.parentElement;
+        while (parent && parent !== root) {
+          const cs = getComputedStyle(parent), p = parent.getBoundingClientRect();
+          if ((/hidden|clip|auto|scroll/.test(cs.overflowX) && (r.left < p.left - 2 || r.right > p.right + 2)) ||
+              (/hidden|clip|auto|scroll/.test(cs.overflowY) && (r.top < p.top - 2 || r.bottom > p.bottom + 2))) return true;
+          parent = parent.parentElement;
+        }
+      }
+    }
+    return false;
+  };
+
   const fitClassicDakwah = () => {
     document.querySelectorAll('section.slide').forEach((slide) => {
       if (slide.classList.contains('tv-cta-clean')) return;
@@ -171,6 +192,7 @@ export const AUTO_FIT_SCRIPT = `
         slide.classList.contains('tv-pullquote-bar') ||
         slide.classList.contains('tv-hero');
       const targetFill = isEditorial ? 0.78 : 0.64;
+      const itemClips = (el) => el.scrollWidth > el.clientWidth + 2 || textClips(box, el) || textClips(slide, el);
 
       const capFor = (el) => {
         const orig = px(el.dataset.afOrigFs || getComputedStyle(el).fontSize);
@@ -201,7 +223,7 @@ export const AUTO_FIT_SCRIPT = `
 
         const overflowed =
           box.scrollHeight > box.clientHeight + 1 ||
-          items.some((el) => el.scrollWidth > el.clientWidth + 2);
+          items.some(itemClips);
         if (overflowed) {
           for (let i = 0; i < items.length; i++) {
             items[i].style.fontSize = snapshot[i] + 'px';
@@ -213,9 +235,10 @@ export const AUTO_FIT_SCRIPT = `
 
       // Shrink phase: guarantee zero clipping
       let shrinkGuard = 0;
-      while (box.scrollHeight > box.clientHeight + 2 && shrinkGuard < 180) {
+      while ((box.scrollHeight > box.clientHeight + 2 || items.some(itemClips)) && shrinkGuard < 180) {
         let changed = false;
-        for (const el of items) {
+        const targets = box.scrollHeight > box.clientHeight + 2 ? items : items.filter(itemClips);
+        for (const el of targets) {
           const size = px(getComputedStyle(el).fontSize);
           const min = px(el.dataset.min || '18');
           if (size > min) {
