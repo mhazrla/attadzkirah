@@ -305,7 +305,7 @@ function visionModelChain(env: Env): string[] {
 }
 
 export function geminiKeyPoolStatus(env:Env){
-  return {configuredKeys:parseApiKeys(env.GEMINI_API_KEY).length,requestTimeoutMs:PER_REQUEST_TIMEOUT_MS,textModels:modelChain(env),visionModels:visionModelChain(env)};
+  return {configuredKeys:configuredGeminiKeys(env).length,requestTimeoutMs:PER_REQUEST_TIMEOUT_MS,textModels:modelChain(env),visionModels:visionModelChain(env)};
 }
 
 /** Shared multimodal transport: existing key rotation and model fallback, validated JSON. */
@@ -427,7 +427,7 @@ export async function generateRandomTopic(
   recentTopics: string[] = [],
   format: "single" | "carousel" | "auto" = "auto",
 ): Promise<string> {
-  const keys = parseApiKeys(env.GEMINI_API_KEY);
+  const keys = configuredGeminiKeys(env);
   if (keys.length === 0) return pickFallbackRandomTopic(recentTopics);
 
   const domain =
@@ -626,6 +626,10 @@ export function parseApiKeys(raw: string | undefined): string[] {
     .filter(Boolean))];
 }
 
+export function configuredGeminiKeys(env:Env):string[]{
+  return [...new Set([...parseApiKeys(env.GEMINI_API_KEY),...parseApiKeys(env.GEMINI_API_KEYS_EXTRA)])];
+}
+
 function sendWithKey(
   model: string,
   apiKey: string,
@@ -652,7 +656,7 @@ export async function sendWithRotation(
   timeoutMs: number = PER_REQUEST_TIMEOUT_MS,
 ): Promise<{ res: Response; data: GeminiResponse }> {
   timeoutMs=Math.min(timeoutMs,PER_REQUEST_TIMEOUT_MS);
-  const keys = parseApiKeys(env.GEMINI_API_KEY);
+  const keys = configuredGeminiKeys(env);
   if (keys.length === 0) throw new Error("GEMINI_API_KEY is not configured");
 
   const now = Date.now();

@@ -181,6 +181,8 @@ scoped to the saved Mist Serif layout; they do not change production presets.
   redundant grounding retries. Cooldowns are held in the current worker
   instance's memory. Timing logs contain model, key slot and duration, never
   actual keys. Keys from the same Google Cloud project share project quotas.
+  Optional `GEMINI_API_KEYS_EXTRA` is merged with the original secret and
+  deduplicated, allowing additional keys without replacing the original pool.
   The draft runs at temperature 0.4 with minimal reasoning: at higher
   temperatures the model tended to recite scripture verbatim, which the API
   rejects with an empty `RECITATION` response.

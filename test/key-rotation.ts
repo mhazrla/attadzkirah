@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
-import {parseApiKeys,sendWithRotation,draftCarousel} from '../worker/src/gemini';
+import {parseApiKeys,configuredGeminiKeys,geminiKeyPoolStatus,sendWithRotation,draftCarousel} from '../worker/src/gemini';
 import type {Env} from '../worker/src/env';
 
 assert.deepEqual(parseApiKeys('["a","a","b"]'),['a','b']);
+const mergedEnv={GEMINI_API_KEY:'["old-a","old-b"]',GEMINI_API_KEYS_EXTRA:'["old-b","new-a","new-b"]'} as Env;
+assert.deepEqual(configuredGeminiKeys(mergedEnv),['old-a','old-b','new-a','new-b']);
+assert.equal(geminiKeyPoolStatus(mergedEnv).configuredKeys,4);
 const originalFetch=globalThis.fetch,originalNow=Date.now;
 let now=100_000,calls=0;
 Date.now=()=>now;
@@ -12,6 +15,14 @@ try{
   globalThis.fetch=async()=>{calls++;return calls<=7?Response.json({error:{message:'Quota exceeded'}},{status:429}):success();};
   assert.equal((await sendWithRotation('pool',env(Array.from({length:8},(_,i)=>'key'+i)),{})).res.status,200);
   assert.equal(calls,8,'A healthy key beyond the first six must be reachable');
+
+  const used:string[]=[];
+  globalThis.fetch=async(_url,init)=>{
+    const key=new Headers(init?.headers).get('x-goog-api-key')!;used.push(key);
+    return key==='extra-valid'?success():Response.json({error:{message:'Quota exceeded'}},{status:429});
+  };
+  assert.equal((await sendWithRotation('supplemental-pool',{GEMINI_API_KEY:'base-exhausted',GEMINI_API_KEYS_EXTRA:'extra-valid'} as Env,{})).res.status,200);
+  assert.ok(used.includes('extra-valid'),'The transport actually uses supplemental keys after the original pool');
 
   calls=0;
   globalThis.fetch=async()=>{calls++;return Response.json({error:{message:'Quota exceeded'}},{status:429,headers:{'retry-after':'120'}});};

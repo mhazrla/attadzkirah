@@ -1,5 +1,5 @@
 import { asset, assetBase64, dataUrl, mimeOf, toBase64, type Env } from "./env";
-import { designDakwahFromReference, designKajianFromReference, draftCarousel, draftKajian,parseApiKeys } from "./gemini";
+import { designDakwahFromReference, designKajianFromReference, draftCarousel, draftKajian,configuredGeminiKeys } from "./gemini";
 import { verifyDraft } from "./dalil";
 import { analyzeReferenceComposition, describeReferencePlate, reviewReferenceRender, type ReferenceComposition } from './vision-ai';
 import { runReferenceWorkflow } from './vision-workflow';
@@ -641,7 +641,7 @@ export async function runJob(
     let verified: Draft;
     let localMode=false;
     let writerFailure:string|undefined;
-    const keyCount=parseApiKeys(env.GEMINI_API_KEY).length;
+    const keyCount=configuredGeminiKeys(env).length;
     let notes: string[];
 
     if (job.reuseDraft && job.draft) {

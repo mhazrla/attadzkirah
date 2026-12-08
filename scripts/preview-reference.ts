@@ -20,7 +20,7 @@ await rm(new URL('error.json',out),{force:true});
 const local=await readFile(new URL('../worker/.dev.vars',import.meta.url),'utf8');
 const secrets:Record<string,string>={};
 for(const line of local.split(/\r?\n/)) {
-  const match=line.match(/^\s*(GEMINI_API_KEY|AI_MODEL|AI_FALLBACK_MODEL)\s*=\s*(.+)\s*$/);
+  const match=line.match(/^\s*(GEMINI_API_KEY|GEMINI_API_KEYS_EXTRA|AI_MODEL|AI_FALLBACK_MODEL)\s*=\s*(.+)\s*$/);
   if(!match)continue;
   let value=match[2]!.trim();
   if(value.startsWith('"')&&value.endsWith('"'))value=JSON.parse(value);
