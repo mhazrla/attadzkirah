@@ -14,11 +14,12 @@ import { FALLBACK_RANDOM_TOPICS, hasCorruptArabic, KAJIAN_DEFAULTS, normalizeDes
 import { assembleDakwahVisionHtml, validateDakwahDesign, type DakwahVisionDesign } from "../worker/src/dakwah-vision";
 import { inferHijriDate } from "../worker/src/hijri";
 import { assembleKajianHtml, buildFallbackKajianDesign, buildGoogleFontsLink, KAJIAN_STYLE_IDS, sanitizeVisionCss, validateKajianDesign } from "../worker/src/kajian";
-import { parseHfTokens } from "../worker/src/render";
+import { parseHfTokens, estimateImageNeurons } from "../worker/src/render";
+import { formatAiImageUsageLine } from "../worker/src/pipeline";
 import { buildPage } from "../worker/src/slides";
 import { formatAutopostSchedule, parseAutopostSchedule, shouldRunAutopost } from "../worker/src/schedule";
 import { CLASSIC_STYLE_IDS, STYLE_IDS, VISION_STYLE_IDS,isStyleId } from "../worker/src/styles";
-import { clean, esc } from "../worker/src/text";
+import { clean, cleanUthmaniMarks, esc } from "../worker/src/text";
 import type { Env } from "../worker/src/env";
 import type { Draft, Slide } from "../worker/src/types";
 
@@ -1096,7 +1097,7 @@ async function main(): Promise<void> {
   );
   const validIgUstadz =
     "Beban pekerjaan seharian sering terbawa sampai ke rumah dan membuat nada bicara ikut meninggi.\n\n" +
-    "Dalam hadis sahih tentang menahan amarah, Ustadz Firanda Andirja hafizhahullah menerangkan bahwa kekuatan sejati seorang mukmin tampak saat ia mampu menahan emosinya kepada keluarga terdekat.\n\n" +
+    "Dalam hadis sahih tentang menahan amarah, Ustadz Firanda Andirja hafizhahullah menerangkan: \"Kekuatan sejati seorang mukmin tampak saat ia mampu menahan emosinya kepada keluarga terdekat.\" (Sumber: Syarah Hadits Arba'in — https://bekalislam.firanda.com)\n\n" +
     "#adab #keluarga #attadzkirahtv";
   const validTtUstadz =
     "Kuat itu saat sanggup menahan marah. Penjelasan Ustadz Firanda Andirja hafizhahullah tentang akhlak di rumah. #adab #attadzkirahtv";
@@ -1115,6 +1116,14 @@ async function main(): Promise<void> {
   check(
     "captionCommentary: rejects caption_ig too short or missing explanation cue",
     throwsCaption(dalilSlideForCaption, "Syaikh as-Sa'di rahimahullah.", validTtScholar),
+  );
+  check(
+    "captionCommentary: rejects caption_ig missing kitab or link source",
+    throwsCaption(
+      dalilSlideForCaption,
+      "Malam terasa panjang saat pikiran penuh kekhawatiran. Syaikh Abdurrahman as-Sa'di rahimahullah menjelaskan bahwa hati seorang hamba menjadi tenang dengan mengingat Allah dan menjaga shalatnya setiap hari bersama keluarga.",
+      validTtScholar,
+    ),
   );
   check(
     "captionCommentary: rejects caption_tiktok missing scholar attribution",
@@ -1153,6 +1162,32 @@ async function main(): Promise<void> {
     css: `@import url('https://fonts.googleapis.com/css2?family=Anton&display=swap');\n${validDvDesign.css}`,
   };
   check("dakwahVision: accepts CSS with Google Fonts @import after sanitization", !throwsDv(dvWithGfontImport, dvContentSlides));
+
+  // --- Arabic Uthmani mark hygiene (U+06ED / non-iqlab U+06E2) -----------
+  equal(
+    "cleanUthmaniMarks: strips spurious small low meem (U+06ED) on tanwin",
+    cleanUthmaniMarks("هَوْنًۭا وَقَالُوا سَلَٰمًۭا"),
+    "هَوْنًا وَقَالُوا سَلَٰمًا",
+  );
+  equal(
+    "cleanUthmaniMarks: strips non-iqlab U+06E2 while keeping real iqlab before ba",
+    cleanUthmaniMarks("ظُلُمَٰتٍۢ لَّا مِنۢ بَعْدِ سَمِيعًۢا بَصِيرًا"),
+    "ظُلُمَٰتٍ لَّا مِنۢ بَعْدِ سَمِيعًۢا بَصِيرًا",
+  );
+  const furqan63 = await verifyDraft(env, draftWith([quran("Al-Furqan", 63)], "single"));
+  check(
+    "verify: Al-Furqan 63 has zero spurious U+06ED small low meem",
+    Boolean(furqan63.draft.slides[0]?.arabic && !furqan63.draft.slides[0].arabic.includes("\u06ED")),
+    furqan63.draft.slides[0]?.arabic,
+  );
+
+  // --- AI image neuron estimation & usage summary ------------------------
+  check("render: estimateImageNeurons flux-1-schnell is positive", estimateImageNeurons("@cf/black-forest-labs/flux-1-schnell", 768, 960, false, 4) > 30);
+  check("render: estimateImageNeurons flux-2-klein-9b > flux-2-klein-4b", estimateImageNeurons("@cf/black-forest-labs/flux-2-klein-9b", 832, 1040, true) > estimateImageNeurons("@cf/black-forest-labs/flux-2-klein-4b", 832, 1040, true));
+  const usageNormal = await formatAiImageUsageLine(env, { cfNeurons: 1546, cfCalls: 1, hfCalls: 0, exhausted: false });
+  check("pipeline: formatAiImageUsageLine shows used & remaining neurons", usageNormal.includes("1.546") && usageNormal.includes("8.454") && usageNormal.includes("10.000"), usageNormal);
+  const usageExhausted = await formatAiImageUsageLine(env, { cfNeurons: 0, cfCalls: 0, hfCalls: 1, exhausted: true });
+  check("pipeline: formatAiImageUsageLine shows exhausted & HF fallback", usageExhausted.includes("sisa 0 neuron") && usageExhausted.includes("HF fallback: 1x"), usageExhausted);
 
   // --- report --------------------------------------------------------------
   if (failures.length) {

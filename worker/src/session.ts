@@ -27,6 +27,20 @@ const DB_STYLES_KEY = "customStyles";
 const PRESETS_KEY = "kajianPresets";
 const AUTOPOST_KEY = "autopost";
 const RECENT_TOPICS_KEY = "recentRandomTopics";
+const AI_USAGE_KEY = "aiImageUsage";
+export const DAILY_CF_NEURON_LIMIT = 10_000;
+
+export interface AiImageUsageState {
+  dateUtc: string;
+  cfNeuronsUsed: number;
+  cfCalls: number;
+  hfCalls: number;
+  exhausted: boolean;
+}
+
+function utcDayKey(now = Date.now()): string {
+  return new Date(now).toISOString().slice(0, 10);
+}
 
 export interface WizardState {
   step:
@@ -337,6 +351,38 @@ export class JobDO {
         const next = [topic, ...current.filter((t) => t.toLowerCase() !== topic.toLowerCase())].slice(0, 20);
         await this.state.storage.put(RECENT_TOPICS_KEY, next);
         return Response.json(next);
+      }
+
+      case "ai_usage_get": {
+        const today = utcDayKey();
+        const stored = await this.state.storage.get<AiImageUsageState>(AI_USAGE_KEY);
+        const state: AiImageUsageState =
+          stored && stored.dateUtc === today
+            ? stored
+            : { dateUtc: today, cfNeuronsUsed: 0, cfCalls: 0, hfCalls: 0, exhausted: false };
+        return Response.json(state);
+      }
+
+      case "ai_usage_add": {
+        const today = utcDayKey();
+        const stored = await this.state.storage.get<AiImageUsageState>(AI_USAGE_KEY);
+        const state: AiImageUsageState =
+          stored && stored.dateUtc === today
+            ? { ...stored }
+            : { dateUtc: today, cfNeuronsUsed: 0, cfCalls: 0, hfCalls: 0, exhausted: false };
+        const neurons = Math.max(0, Math.round(Number(body.neurons ?? 0) || 0));
+        if (body.provider === "cf") {
+          state.cfCalls += 1;
+          state.cfNeuronsUsed += neurons;
+        } else if (body.provider === "hf") {
+          state.hfCalls += 1;
+        }
+        if (body.exhausted === true) {
+          state.exhausted = true;
+          state.cfNeuronsUsed = Math.max(state.cfNeuronsUsed, DAILY_CF_NEURON_LIMIT);
+        }
+        await this.state.storage.put(AI_USAGE_KEY, state);
+        return Response.json(state);
       }
 
       default:

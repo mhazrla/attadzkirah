@@ -15,7 +15,8 @@ import {
   pickKajianBackground,
   type KajianVisionDesign,
 } from "./kajian";
-import { generateBackground, generateReferenceBackground, renderSlides, type Shot } from "./render";
+import { generateBackground, generateReferenceBackground, renderSlides, type BackgroundResult, type Shot } from "./render";
+import { DAILY_CF_NEURON_LIMIT, type AiImageUsageState } from "./session";
 import { BRAND, buildPage,classicContentValues } from "./slides";
 import {
   dakwahReferenceAssetPath,
@@ -205,10 +206,80 @@ async function stockDakwahBg(env: Env, archetype: string): Promise<string | unde
 }
 
 /** Generate conceptual AI backgrounds (or one seamless panoramic scene for editorial carousels). */
+interface JobImageStats {
+  cfNeurons: number;
+  cfCalls: number;
+  hfCalls: number;
+  exhausted: boolean;
+}
+
+async function recordAiImageUsage(
+  env: Env,
+  bg: Pick<BackgroundResult, "usage" | "cfExhausted">,
+  jobStats: JobImageStats,
+): Promise<void> {
+  if (bg.usage?.provider === "cf") {
+    jobStats.cfCalls += 1;
+    jobStats.cfNeurons += bg.usage.neurons;
+  } else if (bg.usage?.provider === "hf") {
+    jobStats.hfCalls += 1;
+  }
+  if (bg.cfExhausted) jobStats.exhausted = true;
+
+  if (!bg.usage && !bg.cfExhausted) return;
+  try {
+    if (!env.JOBS) return;
+    const db = env.JOBS.get(env.JOBS.idFromName("global-styles"));
+    await db.fetch("https://do/ai_usage_add", {
+      method: "POST",
+      body: JSON.stringify({
+        op: "ai_usage_add",
+        provider: bg.usage?.provider,
+        neurons: bg.usage?.neurons ?? 0,
+        exhausted: bg.cfExhausted === true,
+      }),
+    });
+  } catch {
+    // Ignore DO tracking failures (e.g. mocked env in unit tests)
+  }
+}
+
+export async function formatAiImageUsageLine(env: Env, jobStats: JobImageStats): Promise<string> {
+  let state: AiImageUsageState | null = null;
+  try {
+    if (env.JOBS) {
+      const db = env.JOBS.get(env.JOBS.idFromName("global-styles"));
+      const res = await db.fetch("https://do/ai_usage_get", {
+        method: "POST",
+        body: JSON.stringify({ op: "ai_usage_get" }),
+      });
+      if (res.ok) state = (await res.json()) as AiImageUsageState;
+    }
+  } catch {
+    state = null;
+  }
+
+  const limit = DAILY_CF_NEURON_LIMIT;
+  const used = state ? Math.max(state.cfNeuronsUsed, jobStats.cfNeurons) : jobStats.cfNeurons;
+  const exhausted = Boolean(state?.exhausted || jobStats.exhausted || used >= limit);
+  const clampedUsed = exhausted ? limit : Math.min(limit, used);
+  const remaining = Math.max(0, limit - clampedUsed);
+  const fmt = (n: number) => n.toLocaleString("id-ID");
+  const jobNote = jobStats.cfNeurons > 0 ? ` (+${fmt(jobStats.cfNeurons)} job ini)` : "";
+  const hfTotal = state ? Math.max(state.hfCalls, jobStats.hfCalls) : jobStats.hfCalls;
+  const hfNote = hfTotal > 0 ? ` | HF fallback: ${hfTotal}x` : "";
+
+  if (exhausted) {
+    return `AI Gambar: habis ${fmt(limit)} / ${fmt(limit)} neuron${jobNote} | sisa 0 neuron (reset 00:00 UTC)${hfNote}`;
+  }
+  return `AI Gambar: terpakai ~${fmt(clampedUsed)} / ${fmt(limit)} neuron${jobNote} | sisa ~${fmt(remaining)} neuron (reset 00:00 UTC)${hfNote}`;
+}
+
 async function generateSlideBackgrounds(
   env: Env,
   draft: Draft,
   style: StyleId,
+  jobStats: JobImageStats = { cfNeurons: 0, cfCalls: 0, hfCalls: 0, exhausted: false },
 ): Promise<GeneratedBackgrounds> {
   const customMood = draft.design?.bgDirection;
   const archetype =
@@ -251,10 +322,11 @@ async function generateSlideBackgrounds(
 
   const generatedByIndex = new Map<number, { dataUrl: string | null; error?: string }>();
   const fetched = await Promise.all(
-    targetIndices.map(async (idx) => ({
-      idx,
-      res: await generateBackground(env, slidePrompt(draft.slides[idx]!, style, customMood)),
-    })),
+    targetIndices.map(async (idx) => {
+      const res = await generateBackground(env, slidePrompt(draft.slides[idx]!, style, customMood));
+      await recordAiImageUsage(env, res, jobStats);
+      return { idx, res };
+    }),
   );
   for (const { idx, res } of fetched) generatedByIndex.set(idx, res);
 
@@ -518,6 +590,7 @@ async function runKajianJob(
   };
   let plate: {prompt:string;url:string}|undefined;
   const reviews: NonNullable<JobState['visionReview']> = [];
+  const jobImageStats: JobImageStats = { cfNeurons: 0, cfCalls: 0, hfCalls: 0, exhausted: false };
   let measured: ReferenceComposition;
   const renderVision = async () => (await runReferenceWorkflow<ReferenceComposition,KajianVisionDesign>({
     analyze: async () => {
@@ -535,6 +608,7 @@ async function runKajianJob(
       await status(`Rendering reference composition (${ratioLabel})...`);
       if (!uploaded && plate?.prompt!==design.bgPrompt) {
         const bg = await generateReferenceBackground(env,reference,describeReferencePlate(measured),ratio,backgroundVariation);
+        await recordAiImageUsage(env, bg, jobImageStats);
         if (!bg.dataUrl) throw new Error(`Reference background unavailable: ${bg.error}`);
         plate = {prompt:design.bgPrompt,url:bg.dataUrl};
       }
@@ -570,6 +644,7 @@ async function runKajianJob(
     );
   }
 
+  const imageUsageLine = await formatAiImageUsageLine(env, jobImageStats);
   const summary = [
     `Done. Kajian poster (${ratioLabel}), ${Math.round((Date.now() - started) / 1000)}s.`,
     "",
@@ -577,6 +652,7 @@ async function runKajianJob(
     `Speaker: ${poster.speaker}`,
     localMode?'Style: Mode cadangan (layout bawaan; evaluasi AI tidak tersedia)':`Style: ${styleLabel} (AI Vision, ${reviews.length} reviewed render(s))`,
     uploaded ? 'Background: uploaded photo' : localMode?'Background: foto lokal':'Background: reference-guided image',
+    imageUsageLine,
   ].filter(Boolean).join("\n");
 
   await status(summary);
@@ -695,6 +771,7 @@ export async function runJob(
     let targets: Array<{ id: string; name: string }> = [];
     let bgNotes: string[] = [];
     let reviewedShots: Shot[] | undefined;
+    const jobImageStats: JobImageStats = { cfNeurons: 0, cfCalls: 0, hfCalls: 0, exhausted: false };
 
     if (!localMode && (isVisionStyleId(resolvedStyle) || referenceImage || customStyle)) {
       try {
@@ -720,6 +797,7 @@ export async function runJob(
           await status(`Rendering reference composition (${ratioLabel})...`);
           if(plate?.prompt!==design.bgPrompt) {
             const bg=await generateReferenceBackground(env,reference,design.bgPrompt,ratio);
+            await recordAiImageUsage(env, bg, jobImageStats);
             if(!bg.dataUrl) throw new Error(`Reference background unavailable: ${bg.error}`);
             plate={prompt:design.bgPrompt,url:bg.dataUrl};
           }
@@ -753,7 +831,7 @@ export async function runJob(
         await status(`Mode cadangan: merender teks dengan layout ${STYLE_LABELS[LOCAL_DAKWAH_STYLE]} dan foto lokal...`);
       }
       const localBg=localMode?await stockDakwahBg(env,PRESET_DESIGNS[LOCAL_DAKWAH_STYLE].archetype):undefined;
-      const bgs:GeneratedBackgrounds = localMode?{cover:localBg,dalil:localBg,perSlide:verified.slides.map(()=>localBg),generated:0,total:0,errors:[]}:await generateSlideBackgrounds(env, verified, fallbackStyle);
+      const bgs:GeneratedBackgrounds = localMode?{cover:localBg,dalil:localBg,perSlide:verified.slides.map(()=>localBg),generated:0,total:0,errors:[]}:await generateSlideBackgrounds(env, verified, fallbackStyle, jobImageStats);
       bgNotes = [...bgNotes, ...bgs.errors.map((e) => `Background unavailable (${e})`)];
 
       const page = buildPage({
@@ -823,6 +901,7 @@ export async function runJob(
       verified.format === "single"
         ? `1 image (${ratioLabel})`
         : `${verified.slides.length} slides (${ratioLabel})`;
+    const imageUsageLine = await formatAiImageUsageLine(env, jobImageStats);
     const summary = [
       `Done. ${doneLabel}, ${Math.round((Date.now() - started) / 1000)}s.`,
       "",
@@ -832,6 +911,7 @@ export async function runJob(
       localMode?`Gemini: ${keyCount} key terdaftar${writerFailure?` — ${writerFailure}`:''}`:'',
       verified.captionOrigin==='unavailable'?'Caption: belum tersedia; AI penulis gagal.':'',
       verified.webSearchUsed===false?'Pencarian web: tidak digunakan; pemeriksaan dalil tetap dijalankan.':'',
+      imageUsageLine,
       notes.length + bgNotes.length > 0
         ? `Notes: ${notes.length + bgNotes.length} (see the .md file)`
         : "All Qur'an citations verified against the local corpus.",

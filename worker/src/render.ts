@@ -19,13 +19,45 @@ function imageMime(base64: string): string {
   return "image/png";
 }
 
+export interface ImageUsage {
+  provider: "cf" | "hf";
+  model: string;
+  neurons: number;
+}
+
 export interface BackgroundResult {
   dataUrl: string | null;
   error?: string;
+  usage?: ImageUsage;
+  cfExhausted?: boolean;
 }
 
 const HF_FLUX_URL =
   "https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell";
+
+/** Estimate Cloudflare Workers AI neuron cost from published per-model pricing. */
+export function estimateImageNeurons(
+  model: string,
+  width: number,
+  height: number,
+  hasInputImage: boolean,
+  steps = 4,
+): number {
+  if (model.includes("flux-2-klein-9b")) {
+    const outMp = Math.max(1, Math.ceil((width * height) / 1_000_000));
+    return Math.round(outMp * 1363.64 + (hasInputImage ? 181.82 : 0));
+  }
+  if (model.includes("flux-2-klein-4b")) {
+    const tiles = Math.max(1, Math.ceil((width * height) / (512 * 512)));
+    return Math.round(tiles * 26.05 + (hasInputImage ? tiles * 5.37 : 0));
+  }
+  const tiles = Math.max(1, Math.ceil((width * height) / (512 * 512)));
+  return Math.round(tiles * 4.8 + steps * 9.6);
+}
+
+function isCfNeuronExhausted(errMsg: string): boolean {
+  return /\b4006\b|used up[^.\n]*allocation|daily free allocation/i.test(errMsg);
+}
 
 export function parseHfTokens(raw?: string): string[] {
   const trimmed = (raw ?? "").trim();
@@ -80,7 +112,10 @@ async function generateWithHuggingFace(
         lastError = "HF returned empty image";
         continue;
       }
-      return { dataUrl: dataUrl(toBase64(bytes), mime) };
+      return {
+        dataUrl: dataUrl(toBase64(bytes), mime),
+        usage: { provider: "hf", model: "FLUX.1-schnell", neurons: 0 },
+      };
     } catch (error) {
       lastError = error instanceof Error ? error.message : String(error);
     }
@@ -116,19 +151,29 @@ export async function generateBackground(
       if (typeof candidate === "string") base64 = candidate;
       else if (candidate instanceof Uint8Array) base64 = toBase64(candidate);
     }
-    if (base64) return { dataUrl: dataUrl(base64, imageMime(base64)) };
+    if (base64) {
+      return {
+        dataUrl: dataUrl(base64, imageMime(base64)),
+        usage: {
+          provider: "cf",
+          model,
+          neurons: estimateImageNeurons(model, width, height, false, 4),
+        },
+      };
+    }
     cfError = "Empty image response";
   } catch (error) {
     cfError = error instanceof Error ? error.message : String(error);
   }
 
+  const cfExhausted = isCfNeuronExhausted(cfError);
   if (env.HF_TOKEN?.trim()) {
     const hf = await generateWithHuggingFace(env.HF_TOKEN, prompt, width, height);
-    if (hf.dataUrl) return hf;
-    return { dataUrl: null, error: `${cfError}; ${hf.error ?? "HF failed"}` };
+    if (hf.dataUrl) return { ...hf, cfExhausted };
+    return { dataUrl: null, error: `${cfError}; ${hf.error ?? "HF failed"}`, cfExhausted };
   }
 
-  return { dataUrl: null, error: cfError };
+  return { dataUrl: null, error: cfError, cfExhausted };
 }
 
 export interface RenderResult {
@@ -140,28 +185,37 @@ export interface RenderResult {
 
 export async function generateReferenceBackground(env: Env, reference: VisionImage, prompt: string, ratio: Ratio, variation?: string): Promise<BackgroundResult> {
   const bytes=Uint8Array.from(atob(reference.base64),c=>c.charCodeAt(0));
+  const refW = ratio === "ig" ? 832 : 768;
+  const refH = ratio === "ig" ? 1040 : 1360;
   let lastError='Reference background generation failed';
+  let cfExhausted = false;
   for(const model of ['@cf/black-forest-labs/flux-2-klein-9b','@cf/black-forest-labs/flux-2-klein-4b']) {
     try {
       const form=new FormData();
       form.append('prompt',`${variation ? 'Generate a new text-free background from the measured spatial description below.' : 'Use the input poster ONLY as a composition and material reference.'} Erase/remove ALL text, letters, numbers, branding, watermark and logos; reconstruct those surfaces cleanly. Preserve subject scale and placement, horizon, wood/paper/glass surfaces, depth and text-safe negative space. ${variation ? `Create a fresh background variation: ${variation}. Change scenery and atmosphere only; preserve the same light/dark text zones and foreground silhouette placement. Follow this variation instead of copying the original scenery or exact colors.` : 'Preserve the original scene, lighting and colors.'} Do not generate any writing. ${prompt}`);
       if(!variation)form.append('input_image_0',new Blob([bytes],{type:reference.mime}),'reference');
-      form.append('width',ratio==='ig'?'832':'768');
-      form.append('height',ratio==='ig'?'1040':'1360');
+      form.append('width',String(refW));
+      form.append('height',String(refH));
       const request=new Response(form);
       const raw:unknown=await env.AI.run(model as never,{multipart:{body:request.body!,contentType:request.headers.get('content-type')!}} as never);
       const encoded=raw && typeof raw==='object' && 'image' in raw ? (raw as {image:unknown}).image : raw;
       const base64=typeof encoded==='string'?encoded:encoded instanceof Uint8Array?toBase64(encoded):encoded instanceof ArrayBuffer?toBase64(new Uint8Array(encoded)):'';
       if(!base64) throw new Error('Empty reference image response');
-      return {dataUrl:dataUrl(base64,imageMime(base64))};
-    } catch(error) {lastError=error instanceof Error?error.message:String(error);}
+      return {
+        dataUrl:dataUrl(base64,imageMime(base64)),
+        usage:{provider:'cf',model,neurons:estimateImageNeurons(model,refW,refH,!variation)},
+      };
+    } catch(error) {
+      lastError=error instanceof Error?error.message:String(error);
+      if (isCfNeuronExhausted(lastError)) cfExhausted = true;
+    }
   }
   if (env.HF_TOKEN?.trim()) {
     const hf = await generateWithHuggingFace(env.HF_TOKEN, prompt, 768, ratio === "ig" ? 960 : 1344);
-    if (hf.dataUrl) return hf;
-    return { dataUrl: null, error: `${lastError}; ${hf.error ?? "HF failed"}` };
+    if (hf.dataUrl) return { ...hf, cfExhausted };
+    return { dataUrl: null, error: `${lastError}; ${hf.error ?? "HF failed"}`, cfExhausted };
   }
-  return {dataUrl:null,error:lastError};
+  return {dataUrl:null,error:lastError,cfExhausted};
 }
 
 /**

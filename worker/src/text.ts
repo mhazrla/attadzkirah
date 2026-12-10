@@ -44,6 +44,17 @@ export function clampWords(text: string, max: number): string {
 
 const HAS_ARABIC_SCRIPT = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
 
+/**
+ * Strip KFGQPC font-specific Uthmani positioning marks (U+06ED small low meem
+ * on tanwin, and U+06E2 small high meem when not followed by ba for actual iqlab)
+ * so standard Unicode fonts like AmiriQuran never draw spurious small meems.
+ */
+export function cleanUthmaniMarks(text: string): string {
+  return text
+    .replace(/\u06ED/g, "")
+    .replace(/\u06E2(?![\u0627\u0649]?\s*\u0628)/g, "");
+}
+
 /** Reject model-produced Arabic text that leaks Latin transliteration or replacement glyphs. */
 export function hasCorruptArabic(text: string | undefined | null): boolean {
   if (!text) return false;
@@ -73,7 +84,7 @@ export function sanitizeArabic(raw: string | undefined | null): { text?: string;
     );
   }
 
-  cleaned = cleaned.replace(/\s+/g, " ").trim();
+  cleaned = cleanUthmaniMarks(cleaned).replace(/\s+/g, " ").trim();
   if (!cleaned || !HAS_ARABIC_SCRIPT.test(cleaned)) {
     return { text: undefined, corrupted: false };
   }

@@ -1,5 +1,5 @@
 import { assetText, type Env } from "./env";
-import { clean, sanitizeArabic } from "./text";
+import { clean, cleanUthmaniMarks, sanitizeArabic } from "./text";
 import type { Citation, Draft, Slide } from "./types";
 
 interface SurahIndexEntry {
@@ -191,7 +191,7 @@ export async function verifyDraft(env: Env, draft: Draft): Promise<VerifyResult>
       }
       slides.push({
         ...slide,
-        arabic: ayah.ar,
+        arabic: cleanUthmaniMarks(ayah.ar),
         translation: ayah.id,
         citation: {
           type: "quran",
