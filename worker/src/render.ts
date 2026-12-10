@@ -156,6 +156,11 @@ export async function generateReferenceBackground(env: Env, reference: VisionIma
       return {dataUrl:dataUrl(base64,imageMime(base64))};
     } catch(error) {lastError=error instanceof Error?error.message:String(error);}
   }
+  if (env.HF_TOKEN?.trim()) {
+    const hf = await generateWithHuggingFace(env.HF_TOKEN, prompt, 768, ratio === "ig" ? 960 : 1344);
+    if (hf.dataUrl) return hf;
+    return { dataUrl: null, error: `${lastError}; ${hf.error ?? "HF failed"}` };
+  }
   return {dataUrl:null,error:lastError};
 }
 

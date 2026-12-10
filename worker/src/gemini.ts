@@ -24,7 +24,7 @@ import type {
 const API = "https://generativelanguage.googleapis.com/v1beta/models";
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 const FALLBACK_MODEL = "gemini-3.6-flash";
-const PER_REQUEST_TIMEOUT_MS = 15_000;
+const PER_REQUEST_TIMEOUT_MS = 35_000;
 
 const SYSTEM = `You are the senior art director and content editor for At-Tadzkirah TV, an Indonesian da'wah account that follows the understanding of the Salaf and publishes on Instagram and TikTok.
 
@@ -1528,7 +1528,7 @@ export async function designKajianFromReference(
             maxOutputTokens: 16384,
             responseMimeType: "application/json",
             responseSchema: KAJIAN_VISION_SCHEMA,
-            thinkingConfig: { thinkingLevel: "high" },
+            thinkingConfig: { thinkingLevel: options.revision ? "low" : "minimal" },
           },
         };
         let { res, data } = await sendWithRotation(model, env, body);
@@ -1660,7 +1660,7 @@ export async function designDakwahFromReference(
             maxOutputTokens: 24576,
             responseMimeType: "application/json",
             responseSchema: DAKWAH_VISION_SCHEMA,
-            thinkingConfig: { thinkingLevel: "high" },
+            thinkingConfig: { thinkingLevel: options.revision ? "low" : "minimal" },
           },
         };
         let { res, data } = await sendWithRotation(model, env, body);

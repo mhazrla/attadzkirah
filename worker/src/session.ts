@@ -67,7 +67,7 @@ export class JobDO {
       case 'gemini_request': {
         const key=Number.isInteger(body.keySlot)?configuredGeminiKeys(this.env)[Number(body.keySlot)]:undefined;
         if(!key||typeof body.model!=='string'||! /^[\w.-]{1,120}$/.test(body.model))return Response.json({error:{message:'Invalid Gemini request'}},{status:400});
-        const timeout=Math.min(15_000,Math.max(1,Number(body.timeoutMs)||15_000));
+        const timeout=Math.min(35_000,Math.max(1,Number(body.timeoutMs)||35_000));
         const controller=new AbortController();
         const timer=setTimeout(()=>controller.abort(),timeout);
         try{

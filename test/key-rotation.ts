@@ -117,7 +117,7 @@ try{
     globalThis.fetch=async()=>success();
     await sendWithRotation('default-budget',env(['default-budget-key']),{});
     await sendWithRotation('vision-budget',env(['vision-budget-key']),{},90_000);
-    assert.deepEqual(delays,[15_000,15_000],'Both default requests and old Vision overrides must respect the 15-second cap');
+    assert.deepEqual(delays,[35_000,35_000],'Both default requests and old Vision overrides must respect the 35-second cap');
   }finally{globalThis.setTimeout=originalTimer;}
   console.log('Key pool, cooldown, overload and total-deadline checks passed.');
 }finally{globalThis.fetch=originalFetch;Date.now=originalNow;}
