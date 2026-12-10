@@ -35,9 +35,10 @@ export function parseVisualReview(raw: unknown, names: string[]): VisualFrameRev
     for (const key of ['matchesComposition','matchesTypography','readable','contentFits']) {
       if (typeof frame[key] !== 'boolean') throw new Error(`Visual review ${key} must be boolean`);
     }
-    if (!Array.isArray(frame.issues) || frame.issues.some((s: unknown) => typeof s !== 'string' || !s.trim())) {
+    if (!Array.isArray(frame.issues) || frame.issues.some((s: unknown) => typeof s !== 'string')) {
       throw new Error('Visual review issues are invalid');
     }
+    frame.issues = frame.issues.map((s: string) => s.trim()).filter(Boolean);
   }
   return frames as VisualFrameReview[];
 }

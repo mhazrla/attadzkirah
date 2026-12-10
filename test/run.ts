@@ -13,7 +13,7 @@ import { citationLine, parseQuranRef, verifyDraft } from "../worker/src/dalil";
 import { FALLBACK_RANDOM_TOPICS, hasCorruptArabic, KAJIAN_DEFAULTS, normalizeDesign, normalizeKajianPoster, parseApiKeys, sanitizeArabic, splitPlaceholder, validateCaptionCommentary, validateDalilPresence } from "../worker/src/gemini";
 import { assembleDakwahVisionHtml, validateDakwahDesign, type DakwahVisionDesign } from "../worker/src/dakwah-vision";
 import { inferHijriDate } from "../worker/src/hijri";
-import { assembleKajianHtml, buildFallbackKajianDesign, buildGoogleFontsLink, KAJIAN_STYLE_IDS, validateKajianDesign } from "../worker/src/kajian";
+import { assembleKajianHtml, buildFallbackKajianDesign, buildGoogleFontsLink, KAJIAN_STYLE_IDS, sanitizeVisionCss, validateKajianDesign } from "../worker/src/kajian";
 import { parseHfTokens } from "../worker/src/render";
 import { buildPage } from "../worker/src/slides";
 import { formatAutopostSchedule, parseAutopostSchedule, shouldRunAutopost } from "../worker/src/schedule";
@@ -1141,6 +1141,18 @@ async function main(): Promise<void> {
   check("reference layout: Kajian HTML disables automatic typography changes", !builtIg.html.includes("window.__attAutoFit"));
   check("reference layout: Dakwah Vision HTML disables automatic typography changes", !builtDvCarousel.html.includes("window.__attAutoFit"));
   check("autofit: embedded in Classic Dakwah HTML", customPage.html.includes("window.__attAutoFit"));
+
+  // --- CSS @import & comment sanitization ---------------------------------
+  const sanitizedFontCss = sanitizeVisionCss(
+    `/* Source: https://example.com */\n@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@700&display=swap');\n.dv-wrap{color:#fff}`,
+  );
+  equal("sanitizeVisionCss: strips @import & comments", sanitizedFontCss.css, ".dv-wrap{color:#fff}");
+  equal("sanitizeVisionCss: extracts @import font family", sanitizedFontCss.extraFonts, ["Oswald:wght@700"]);
+  const dvWithGfontImport: DakwahVisionDesign = {
+    ...validDvDesign,
+    css: `@import url('https://fonts.googleapis.com/css2?family=Anton&display=swap');\n${validDvDesign.css}`,
+  };
+  check("dakwahVision: accepts CSS with Google Fonts @import after sanitization", !throwsDv(dvWithGfontImport, dvContentSlides));
 
   // --- report --------------------------------------------------------------
   if (failures.length) {

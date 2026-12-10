@@ -4,7 +4,7 @@ import type { ReferenceComposition } from './vision-ai';
 import type { VisionRevision } from './vision-workflow';
 import { toBase64, type Env } from "./env";
 import { inferHijriDate } from "./hijri";
-import { validateKajianDesign, type KajianVisionDesign } from "./kajian";
+import { sanitizeVisionCss, validateKajianDesign, type KajianVisionDesign } from "./kajian";
 import { PRESET_DESIGNS } from "./styles";
 import { clean, hasCorruptArabic, sanitizeArabic } from "./text";
 export { hasCorruptArabic, sanitizeArabic } from "./text";
@@ -1445,12 +1445,13 @@ STRICT RULES:
 3. MANDATORY TEXT FIELDS — NEVER omit or abbreviate ANY provided field:
    - Event category/tag (\`tag\` and \`scheduleTag\` if provided)
    - Main title: use one \`<h1 data-kajian-title>\` at the measured headline anchor with the same width/height as that region. Keep its font family, weight, casing and rotation. Make this a fixed text box, not a flex-centered or bottom-aligned child. Use a unitless line-height. The renderer measures the actual title and chooses the largest fitting font inside that same box, so short titles grow and long ones shrink without moving other content. Do not add hard line breaks unless needed for meaning; allow natural balanced wrapping.
-   - Optional \`kicker\`, \`subtitle\`, \`kitab\` (\`kitab.title\`), and \`dalil\` (if present in JSON)
+   - Optional \`kicker\`, \`subtitle\`, \`kitab\` (\`kitab.title\` and \`kitab.author\` if provided), and \`dalil\` (\`dalil.text\` and \`dalil.ref\` if provided)
    - Speaker: \`speaker\` + Arabic \`speakerHonorific\` inside \`<span class="kj-arab" dir="rtl">...</span>\` (ensure white-space: nowrap so Arabic stays unbroken)
    - Date & Time: \`date\`, \`hijriDate\` (if present), and \`time\`
    - Mosque & Location: \`venue\` and \`address\` (if present)
-   - Infaq: label exactly \`<span data-infaq-label>Rekening Infaq</span>\`, then \`infaq.bank\` + \`infaq.account\` + \`infaq.holder\`. The renderer gives this label a forest-green background and white lettering. Never use Info Donasi.
+   - Infaq: label exactly \`<span data-infaq-label>Rekening Infaq</span>\`, then \`infaq.bank\` + \`infaq.account\` + \`infaq.holder\` (+ \`infaq.note\` if present). The renderer gives this label a forest-green background and white lettering. Never use Info Donasi.
    - Contact: label exactly \`Call Center\`, then \`contact\`. Never use Info & Pertanyaan.
+   - Organizer & Footer Note: render \`organizer\` and \`footerNote\` (if provided in JSON) clearly in the footer/credits area.
 4. Follow the measured reference ratios instead of preset font-size ranges. Keep major zones anchored. Fit different text through phrase-aware line breaks and small local adjustments only; never omit, paraphrase, compress illegibly, hide, or move content to another major zone. Use ordinary DOM text for every supplied field. Do not put content in pseudo-elements, outlines or images. Keep provided Arabic verbatim.
 5. Your HTML is INNER MARKUP for an existing #kajian-poster (1080x1350 or 1080x1920). Never include another element with id kajian-poster. Place h1[data-kajian-title] as a direct canvas child, outside wrappers. Define layout geometry from the reference. The main title uses its measured anchor and area, and is automatically fitted before inspection; every other font stays as designed. If a previous screenshot and feedback are attached, repair that exact design rather than inventing a new layout. bgPrompt describes the text-free plate; keep it stable unless feedback identifies a background mismatch.
 6. SECURITY: NO \`<script>\`, NO \`<iframe>\`, NO inline \`on*=\` handlers, NO \`http://\` or \`https://\` URLs anywhere inside \`html\` or \`css\` (except Google Fonts goes ONLY inside \`googleFonts\` array).
@@ -1497,7 +1498,7 @@ export async function designKajianFromReference(
   let retryHint: string | undefined;
 
   for (const model of models) {
-    for (let pass = 0; pass < 1; pass++) {
+    for (let pass = 0; pass < 2; pass++) {
       try {
         const prompt =
           `Target canvas size: ${dims}.\n` +
@@ -1544,13 +1545,17 @@ export async function designKajianFromReference(
           .map((part) => part.text ?? "")
           .join("");
         const parsed = JSON.parse(text) as Partial<KajianVisionDesign>;
+        const { css: cleanCss, extraFonts } = sanitizeVisionCss(
+          typeof parsed.css === "string" ? parsed.css.trim() : "",
+        );
+        const rawFonts = Array.isArray(parsed.googleFonts)
+          ? parsed.googleFonts.map((f) => String(f).trim()).filter(Boolean)
+          : [];
         const design: KajianVisionDesign = {
           bgPrompt: clean(parsed.bgPrompt),
-          googleFonts: Array.isArray(parsed.googleFonts)
-            ? parsed.googleFonts.map((f) => String(f).trim()).filter(Boolean).slice(0, 4)
-            : [],
+          googleFonts: [...new Set([...rawFonts, ...extraFonts])].slice(0, 4),
           html: typeof parsed.html === "string" ? parsed.html.trim() : "",
-          css: typeof parsed.css === "string" ? parsed.css.trim() : "",
+          css: cleanCss,
         };
         validateKajianDesign(design, poster);
         return design;
@@ -1625,7 +1630,7 @@ export async function designDakwahFromReference(
   let retryHint: string | undefined;
 
   for (const model of models) {
-    for (let pass = 0; pass < 1; pass++) {
+    for (let pass = 0; pass < 2; pass++) {
       try {
         const prompt =
           `Target canvas: ${dims}.\n` +
@@ -1672,13 +1677,17 @@ export async function designDakwahFromReference(
           .map((part) => part.text ?? "")
           .join("");
         const parsed = JSON.parse(text) as Partial<DakwahVisionDesign>;
+        const { css: cleanCss, extraFonts } = sanitizeVisionCss(
+          typeof parsed.css === "string" ? parsed.css.trim() : "",
+        );
+        const rawFonts = Array.isArray(parsed.googleFonts)
+          ? parsed.googleFonts.map((f) => String(f).trim()).filter(Boolean)
+          : [];
         const design: DakwahVisionDesign = {
           bgPrompt: clean(parsed.bgPrompt),
-          googleFonts: Array.isArray(parsed.googleFonts)
-            ? parsed.googleFonts.map((f) => String(f).trim()).filter(Boolean).slice(0, 4)
-            : [],
+          googleFonts: [...new Set([...rawFonts, ...extraFonts])].slice(0, 4),
           lightMode: Boolean(parsed.lightMode),
-          css: typeof parsed.css === "string" ? parsed.css.trim() : "",
+          css: cleanCss,
           slidesHtml: Array.isArray(parsed.slidesHtml)
             ? parsed.slidesHtml.map((s) => String(s).trim())
             : [],

@@ -43,6 +43,7 @@ assert.throws(()=>parseVisualReview({frames:[{name:frame.name,...ok,matchesCompo
 assert.throws(()=>parseVisualReview({frames:[]},[frame.name]),/coverage|frame|review/i);
 assert.throws(()=>parseVisualReview({frames:[{name:'wrong',...ok}]},[frame.name]),/coverage|frame|review/i);
 assert.throws(()=>parseVisualReview({frames:[{name:frame.name,...ok},{name:frame.name,...ok}]},[frame.name]),/coverage|frame|review/i);
+assert.deepEqual(parseVisualReview({frames:[{name:frame.name,...ok,issues:['', '  ']}]},[frame.name])[0]!.issues,[],'Empty issue strings are stripped instead of crashing review');
 let imageCalls=0;
 const imagePrompts:string[]=[];
 const env={AI:{run:async(model:string,input:any)=>{
@@ -65,6 +66,7 @@ const composition={summary:'Headline upper left, quotation below',aspectRatio:.8
 assert.deepEqual(parseComposition(composition),composition);
 const subtitleFirst={...composition,regions:[{...composition.regions[0]!,role:'subtitle',x:10,y:4,width:12,height:4},...composition.regions]};
 assert.equal(kajianTitleFit(subtitleFirst).width,80,'Subtitle must never be selected as the main title area');
+assert.equal(kajianTitleFit({...composition,regions:[{...composition.regions[0]!,role:'main_heading'}]}).width,80,'Fallback heading role resolves cleanly');
 assert.equal(referenceAnchors(subtitleFirst,{headline:'Main title'})[0]!.y,10,'Headline guard must ignore subtitle zones');
 const platePlan=describeReferencePlate({...composition,regions:[...composition.regions,{...composition.regions[0]!,role:'illustration',appearance:'Silhouette holding blue flowers',y:56}]});
 assert.match(platePlan,/Silhouette holding blue flowers/);

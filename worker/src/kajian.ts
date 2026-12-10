@@ -143,6 +143,30 @@ function countOccurrences(haystack: string, needle: string): number {
 }
 
 const UNSAFE_CODE_RE = /<script|<\/script|<iframe|javascript:|expression\s*\(|\bon[a-z]+\s*=|https?:\/\//i;
+const GFONTS_IMPORT_RE = /@import\s+(?:url\(\s*['"]?(https?:\/\/fonts\.googleapis\.com\/css2?\?[^)'"]+)['"]?\s*\)|['"](https?:\/\/fonts\.googleapis\.com\/css2?\?[^'"]+)['"])\s*;?/gi;
+
+/**
+ * Strip harmless CSS comments and Google Fonts `@import` rules (extracting their
+ * font families) so Gemini's habits don't trip the external-URL security check.
+ */
+export function sanitizeVisionCss(rawCss: string): { css: string; extraFonts: string[] } {
+  const extraFonts: string[] = [];
+  let css = rawCss.replace(GFONTS_IMPORT_RE, (_m, u1?: string, u2?: string) => {
+    const rawUrl = u1 || u2 || "";
+    try {
+      const parsed = new URL(rawUrl);
+      for (const fam of parsed.searchParams.getAll("family")) {
+        const cleanFam = fam.trim();
+        if (cleanFam && SAFE_GFONT_RE.test(cleanFam)) extraFonts.push(cleanFam);
+      }
+    } catch {
+      // Ignore malformed import URL
+    }
+    return "";
+  });
+  css = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  return { css: css.trim(), extraFonts };
+}
 
 /**
  * Validate AI-generated Vision HTML/CSS and background prompt before rendering.
@@ -153,9 +177,11 @@ export function validateKajianDesign(design: KajianVisionDesign, poster: KajianP
   if (!design.html?.trim()) throw new Error("html is empty");
   if (!design.css?.trim()) throw new Error("css is empty");
 
-  if (UNSAFE_CODE_RE.test(design.html) || UNSAFE_CODE_RE.test(design.css)) {
+  const sanitizedCss = sanitizeVisionCss(design.css).css;
+  if (UNSAFE_CODE_RE.test(design.html) || UNSAFE_CODE_RE.test(sanitizedCss)) {
     throw new Error("Unsafe markup or external URL detected inside design HTML/CSS");
   }
+  design.css = sanitizedCss;
   if (/\bid\s*=\s*['"]kajian-poster['"]/i.test(design.html)) throw new Error('Return only inner canvas markup; do not duplicate the kajian-poster root');
 
   const combined = `${design.html}\n${design.css}`;

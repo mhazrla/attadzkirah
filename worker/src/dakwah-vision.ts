@@ -1,4 +1,4 @@
-import { buildGoogleFontsLink } from "./kajian";
+import { buildGoogleFontsLink, sanitizeVisionCss } from "./kajian";
 import { BRAND, type BuildInput } from "./slides";
 import { esc } from "./text";
 import type { Draft, Ratio, Slide } from "./types";
@@ -53,9 +53,11 @@ export function validateDakwahDesign(design: DakwahVisionDesign, contentSlides: 
       `Expected ${contentSlides.length} slidesHtml entries, got ${design.slidesHtml?.length ?? 0}`,
     );
   }
-  if (UNSAFE_CODE_RE.test(design.css)) {
+  const sanitizedCss = sanitizeVisionCss(design.css).css;
+  if (UNSAFE_CODE_RE.test(sanitizedCss)) {
     throw new Error("Unsafe CSS rule or external URL detected in css");
   }
+  design.css = sanitizedCss;
 
   for (let i = 0; i < contentSlides.length; i++) {
     const slide = contentSlides[i]!;

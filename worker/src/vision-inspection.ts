@@ -8,8 +8,11 @@ export interface ContentInspection { selector: string; values: string[]; classic
 const HEADLINE_ROLE=/(?:^|[\s_-])(?:headline|title)(?:$|[\s_-])/i;
 
 export function kajianTitleFit(composition: ReferenceComposition) {
-  const region=composition.regions.find(r=>HEADLINE_ROLE.test(r.role));
-  if(!region)throw new Error('Reference headline region is missing');
+  const region =
+    composition.regions.find((r) => HEADLINE_ROLE.test(r.role)) ??
+    composition.regions.find((r) => /(?:heading|judul|utama|header)/i.test(r.role) && !/sub/i.test(r.role)) ??
+    composition.regions.slice().sort((a, b) => b.fontSizePercent - a.fontSizePercent)[0];
+  if (!region) throw new Error("Reference headline region is missing");
   return {width:region.width,height:region.height,x:region.x,y:region.y,rotation:region.rotation,alignment:region.alignment,fontSizePercent:region.fontSizePercent};
 }
 
