@@ -207,7 +207,9 @@ export function validateKajianDesign(design: KajianVisionDesign, poster: KajianP
 
   const plain = stripTagsToText(design.html);
   const plainLower = plain.toLowerCase();
-  if (!plain.includes('Call Center') || !plain.includes('Rekening Infaq')) throw new Error('Use the exact footer labels Call Center and Rekening Infaq');
+  if (!/\bcall center\b/i.test(plain) || !/\brekening infaq\b/i.test(plain)) {
+    throw new Error("Use the exact footer labels Call Center and Rekening Infaq");
+  }
   if (!/\bdata-infaq-label\b/.test(design.html)) throw new Error('Mark the Rekening Infaq label with data-infaq-label');
   if (!/\bdata-kajian-title\b/.test(design.html)) throw new Error('Mark the main title with data-kajian-title');
   const plainDigits = plain.replace(/\D+/g, "");

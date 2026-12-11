@@ -882,6 +882,7 @@ async function main(): Promise<void> {
   check("kajianDesign: fallback TikTok design passes validator", !throwsDesign(fbTk));
   check("kajianDesign: rejects old contact label", throwsDesign({...fbIg,html:fbIg.html.replace('Call Center','Info & Pertanyaan')}));
   check("kajianDesign: rejects old donation label", throwsDesign({...fbIg,html:fbIg.html.replace('Rekening Infaq','Info Donasi')}));
+  check("kajianDesign: accepts uppercase CALL CENTER and REKENING INFAQ", !throwsDesign({...fbIg,html:fbIg.html.replace('Call Center','CALL CENTER').replace('Rekening Infaq','REKENING INFAQ')}));
   check("kajianDesign: rejects duplicate canvas root", throwsDesign({...fbIg,html:`<div id="kajian-poster">${fbIg.html}</div>`}));
   check(
     "kajianDesign: rejects missing {{BRAND_LOGOS}}",

@@ -1555,10 +1555,22 @@ export async function designKajianFromReference(
         const rawFonts = Array.isArray(parsed.googleFonts)
           ? parsed.googleFonts.map((f) => String(f).trim()).filter(Boolean)
           : [];
+        let htmlOut = typeof parsed.html === "string" ? parsed.html.trim() : "";
+        if (!/\bcall center\b/i.test(htmlOut)) {
+          htmlOut = htmlOut.replace(/\b(?:Info\s*&\s*Pertanyaan|Info\s+Kajian|Kontak\s+Kajian|Narahubung)\b/gi, "Call Center");
+        }
+        if (!/\brekening infaq\b/i.test(htmlOut)) {
+          htmlOut = htmlOut.replace(/\b(?:Info\s+Donasi|Infaq\s+Operasional|Donasi\s+Dakwah|Infaq\s+Dakwah)\b/gi, "Rekening Infaq");
+        }
+        if (!/\bdata-infaq-label\b/.test(htmlOut)) {
+          htmlOut = htmlOut.replace(/(<[^>]*>)(\s*Rekening Infaq\b)/i, (_m, tag: string, lbl: string) =>
+            `${tag.slice(0, -1)} data-infaq-label>${lbl}`,
+          );
+        }
         const design: KajianVisionDesign = {
           bgPrompt: clean(parsed.bgPrompt),
           googleFonts: [...new Set([...rawFonts, ...extraFonts])].slice(0, 4),
-          html: typeof parsed.html === "string" ? parsed.html.trim() : "",
+          html: htmlOut,
           css: cleanCss,
         };
         validateKajianDesign(design, poster);
