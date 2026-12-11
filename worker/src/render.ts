@@ -219,6 +219,49 @@ export async function generateReferenceBackground(env: Env, reference: VisionIma
 }
 
 /**
+ * Reuse an idle Cloudflare Browser Rendering session when available, or launch
+ * one with keep_alive and automatic 429 backoff so multi-pass reviews never hit
+ * the 3-browsers/minute rate limit.
+ */
+async function acquireBrowser(env: Env) {
+  try {
+    const sessions = await puppeteer.sessions(env.BROWSER);
+    const idle = sessions.find((s) => !s.connectionId);
+    if (idle) {
+      try {
+        return await puppeteer.connect(env.BROWSER, idle.sessionId);
+      } catch {
+        // Session expired between list and connect; fall through to launch.
+      }
+    }
+  } catch {
+    // sessions() unavailable; fall through to launch.
+  }
+
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await puppeteer.launch(env.BROWSER, { keep_alive: 60_000 });
+    } catch (error) {
+      lastError = error;
+      const msg = error instanceof Error ? error.message : String(error);
+      if (!/429|rate limit/i.test(msg) || attempt === 2) throw error;
+      let waitMs = (attempt + 1) * 12_000;
+      try {
+        const limits = await puppeteer.limits(env.BROWSER);
+        if (limits.timeUntilNextAllowedBrowserAcquisition > 0) {
+          waitMs = Math.min(30_000, limits.timeUntilNextAllowedBrowserAcquisition + 1_000);
+        }
+      } catch {
+        // Ignore limits() error and use default backoff.
+      }
+      await new Promise((r) => setTimeout(r, waitMs));
+    }
+  }
+  throw lastError;
+}
+
+/**
  * One browser session renders every slide at once. Element screenshots keep
  * the exact 1080px canvas, so no scaling artefacts are introduced.
  */
@@ -229,10 +272,11 @@ export async function renderSlides(
   inspection?: ContentInspection[],
 ): Promise<RenderResult> {
   const started = Date.now();
-  const browser = await puppeteer.launch(env.BROWSER);
+  const browser = await acquireBrowser(env);
+  let page: Awaited<ReturnType<typeof browser.newPage>> | undefined;
 
   try {
-    const page = await browser.newPage();
+    page = await browser.newPage();
     await page.setViewport({ width: 1080, height: 1920, deviceScaleFactor: 1 });
     await page.setContent(html, { waitUntil: "load", timeout: 60_000 });
     await page.evaluate("Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 8000))])");
@@ -265,6 +309,11 @@ export async function renderSlides(
     }
     return { shots, previews, issues, browserMs: Date.now() - started };
   } finally {
-    await browser.close().catch(() => undefined);
+    await page?.close?.().catch(() => undefined);
+    if (typeof browser.disconnect === "function") {
+      await browser.disconnect().catch(() => browser.close?.().catch(() => undefined));
+    } else {
+      await browser.close?.().catch(() => undefined);
+    }
   }
 }
