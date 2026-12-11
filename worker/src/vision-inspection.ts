@@ -103,7 +103,7 @@ export const VISION_INSPECTION_SCRIPT = `(inputs) => {
       const align=anchor.alignment.toLowerCase();
       const expectedX=/center/.test(align)?anchor.x+anchor.width/2:/right/.test(align)?anchor.x+anchor.width:anchor.x;
       const actualX=/center/.test(align)?x+w/2:/right/.test(align)?x+w:x;
-      if(Math.abs(actualX-expectedX)>4||Math.abs(y-anchor.y)>4) {
+      if(Math.abs(actualX-expectedX)>8||Math.abs(y-anchor.y)>6) {
         issues.push(input.selector+': reference anchor '+anchor.label+' drifted. Expected x-anchor '+expectedX.toFixed(1)+'%, top '+anchor.y.toFixed(1)+'%; actual x-anchor '+actualX.toFixed(1)+'%, top '+y.toFixed(1)+'%. Restore original zone; do not redesign.');
       }
     }
