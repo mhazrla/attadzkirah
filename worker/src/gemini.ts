@@ -316,7 +316,7 @@ export async function visionJson<T>(env: Env, system: string, parts: VisionPart[
     try {
       const body: Record<string,unknown> = {
         systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts}],
-        generationConfig:{temperature:.2,maxOutputTokens:24576,responseMimeType:'application/json',responseSchema:schema,thinkingConfig:{thinkingLevel:'high'}},
+        generationConfig:{temperature:.2,maxOutputTokens:24576,responseMimeType:'application/json',responseSchema:schema,thinkingConfig:{thinkingLevel:'low'}},
       };
       let {res,data}=await sendWithRotation(model,env,body);
       if (res.status===400 && /thinking/i.test(data.error?.message??'')) {
@@ -582,7 +582,7 @@ async function call(
     generationConfig: {
       temperature: 0.4,
       topP: 0.9,
-      maxOutputTokens: 8192,
+      maxOutputTokens: 65536,
       responseMimeType: "application/json",
       responseSchema: request.referenceImage ? SCHEMA_WITH_DESIGN : SCHEMA,
       thinkingConfig: { thinkingLevel: "minimal" },
